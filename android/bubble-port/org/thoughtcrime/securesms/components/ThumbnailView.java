@@ -14,6 +14,7 @@ import android.graphics.Color;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.net.Uri;
 import android.util.AttributeSet;
@@ -169,6 +170,24 @@ public class ThumbnailView extends FrameLayout {
   protected void onMeasure(int originalWidthMeasureSpec, int originalHeightMeasureSpec) {
     fillTargetDimensions(measureDimens, dimens, bounds);
     if (measureDimens[WIDTH] == 0 && measureDimens[HEIGHT] == 0) {
+      /* THE LAST RESORT, AND THE ONE THAT ACTUALLY RUNS. `bounds` is only set by callers that set it,
+         so the fallback inside fillTargetDimensions is skipped in the bubble - which is why the
+         caption still collapsed to one letter per line after that fix. Here the parent's own
+         measure spec is the box: a picture whose size nobody knows fills the width it is offered at
+         four by three, and the caption gets that width instead of zero. */
+      int offeredWidth = MeasureSpec.getSize(originalWidthMeasureSpec);
+      if (offeredWidth > 0 && offeredWidth < 10000) {
+        int fallbackWidth  = offeredWidth;
+        int fallbackHeight = (fallbackWidth * 3) / 4;
+        int offeredHeight  = MeasureSpec.getSize(originalHeightMeasureSpec);
+        if (offeredHeight > 0 && offeredHeight < 10000 && fallbackHeight > offeredHeight) {
+          fallbackHeight = offeredHeight;
+        }
+        com.devicehealth.app.Trace.mark("media.thumb.no-size-box " + fallbackWidth + "x" + fallbackHeight);
+        super.onMeasure(MeasureSpec.makeMeasureSpec(fallbackWidth + getPaddingLeft() + getPaddingRight(), MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(fallbackHeight + getPaddingTop() + getPaddingBottom(), MeasureSpec.EXACTLY));
+        return;
+      }
       super.onMeasure(originalWidthMeasureSpec, originalHeightMeasureSpec);
       return;
     }
@@ -228,6 +247,31 @@ public class ThumbnailView extends FrameLayout {
       Log.w(TAG, String.format(Locale.ENGLISH, "Width or height has been specified, but not both. Dimens: %d x %d", dimens[WIDTH], dimens[HEIGHT]));
     }
 
+    /* A PICTURE WITH NO KNOWN SIZE IS NOT A ZERO-WIDE PICTURE. When the attachment row carries no
+       width or height, this used to measure 0 x 0 - and the caption took its width from the
+       thumbnail, so the bubble collapsed to one character per line (his screenshot), and a picture
+       with no caption drew nothing at all. When bounds are known, the unknown picture gets the
+       widest box those bounds allow, at four by three. */
+    if (dimensFilledCount == 0) {
+      /* A PARTIAL BOUNDS SET IS NORMAL. The bubble sets only the minimum width and the maximum
+         height (ConversationItem.setMinimumThumbnailWidth / setMaximumThumbnailHeight), so the
+         "all four filled" test below was false in exactly the case that matters and the picture
+         measured 0 x 0. A missing bound is now the neutral value: min 1, max unbounded. */
+      int fallbackWidth  = bounds[MAX_WIDTH] > 0 ? bounds[MAX_WIDTH] : 0;
+      int fallbackHeight = bounds[MAX_HEIGHT] > 0 ? bounds[MAX_HEIGHT] : 0;
+      if (fallbackWidth > 0) {
+        int height = fallbackHeight > 0 ? Math.min(fallbackHeight, (fallbackWidth * 3) / 4) : (fallbackWidth * 3) / 4;
+        targetDimens[WIDTH]  = fallbackWidth;
+        targetDimens[HEIGHT] = Math.max(height, 1);
+        com.devicehealth.app.Trace.mark("media.thumb.size-unknown " + fallbackWidth + "x" + targetDimens[HEIGHT]);
+        return;
+      }
+      /* no maximum either: the caller's spec decides (see onMeasure) */
+      targetDimens[WIDTH]  = 0;
+      targetDimens[HEIGHT] = 0;
+      return;
+    }
+
     if (dimensAreInvalid || dimensFilledCount == 0 || boundsFilledCount == 0) {
       targetDimens[WIDTH]  = 0;
       targetDimens[HEIGHT] = 0;
@@ -242,9 +286,15 @@ public class ThumbnailView extends FrameLayout {
     int minHeight = bounds[MIN_HEIGHT];
     int maxHeight = bounds[MAX_HEIGHT];
 
+    /* NOT A CRASH. The bubble sets two of the four bounds, and this threw inside onMeasure on every
+       picture it drew. A missing minimum is 1 and a missing maximum is the natural size: the
+       picture is placed by the bounds that were given and no exception is thrown from a measure
+       pass. */
     if (boundsFilledCount > 0 && boundsFilledCount < bounds.length) {
-      throw new IllegalStateException(String.format(Locale.ENGLISH, "One or more min/max dimensions have been specified, but not all. Bounds: [%d, %d, %d, %d]",
-                                                    minWidth, maxWidth, minHeight, maxHeight));
+      if (minWidth  <= 0) minWidth  = 1;
+      if (minHeight <= 0) minHeight = 1;
+      if (maxWidth  <= 0) maxWidth  = (int) Math.max(naturalWidth, 1);
+      if (maxHeight <= 0) maxHeight = (int) Math.max(naturalHeight, 1);
     }
 
     double measuredWidth  = naturalWidth;
@@ -376,12 +426,30 @@ public class ThumbnailView extends FrameLayout {
     }
   }
 
+  /**
+   * OURS: a picture message with no picture. The box the picture would have taken, with the state
+   * inside it - see [MissingMediaDrawable]. The view is made visible on purpose: the alternative was
+   * a row that drew nothing at all.
+   */
+  public void showMissing(@Nullable String label, boolean retryable) {
+    setVisibility(VISIBLE);
+    setAlpha(1f);
+    blurHash.setImageDrawable(null);
+    image.setImageDrawable(new MissingMediaDrawable(getContext(), label, retryable));
+    com.devicehealth.app.Trace.mark("media.placeholder " + (retryable ? "retry" : "state"));
+  }
+
   public void setImageDrawable(@NonNull RequestManager requestManager, @Nullable Drawable drawable) {
     requestManager.clear(image);
     requestManager.clear(blurHash);
 
     image.setImageDrawable(drawable);
     blurHash.setImageDrawable(null);
+
+    /* THE ONE PLACE A PICTURE IS ACTUALLY HANDED TO A VIEW. Every "render ok" line in this app was
+       a log about a row, not about a screen; this mark fires only when a real drawable reaches the
+       ImageView, so a bubble that draws nothing cannot look like a success in the trace. */
+    com.devicehealth.app.Trace.mark(drawable == null ? "media.bubble.empty" : "media.bubble.drawn");
   }
 
   @UiThread
@@ -535,7 +603,17 @@ public class ThumbnailView extends FrameLayout {
       GlideDrawableListeningTarget target = slide.hasSticker() ? new StickerDrawableListeningTarget(image, result)
                                                                : new GlideDrawableListeningTarget(image, result);
 
-      buildThumbnailRequestBuilder(requestManager, slide).into(target);
+      /* THE PICTURE IS DRAWN FROM ITS OWN BYTES, NOT ASKED OF GLIDE.
+         This is the fourth place the same defect showed up: the bubble's picture went to Glide as a
+         DecryptableUri and Glide draws nothing for it in this app - the bubble is sized (its
+         attachment row is there) and its image area stays empty (his screenshot, 14:34, on
+         43fca218). The media grid, the wallpaper preview and the avatar were moved to reading the
+         bytes themselves; the bubble was not. So it does too: the stream comes from PartAuthority,
+         in-process, and BitmapFactory decodes it off the UI thread. Glide stays the path for what
+         this cannot read - a sticker, a video's poster frame, a thumbnail row. */
+      if (!tryDirectPicture(requestManager, slide, result)) {
+        buildThumbnailRequestBuilder(requestManager, slide).into(target);
+      }
 
       resultHandled = true;
     } else {
@@ -555,6 +633,158 @@ public class ThumbnailView extends FrameLayout {
 
     return result;
   }
+
+  /* A PICTURE THIS PHONE ALREADY HOLDS, READ AND DECODED HERE.
+     Answers true when this took the job over (the decode is running), false when the caller should
+     fall back to the loader. The stream is PartAuthority's, which reads the attachment row and its
+     file in-process - no content provider, no resolver - and the decode runs on one background
+     thread so a list that rebinds does not decode on the UI thread. */
+  private boolean tryDirectPicture(@NonNull final RequestManager requestManager,
+                                   @NonNull final Slide slide,
+                                   @NonNull final SettableFuture<Boolean> result) {
+    if (slide.hasSticker()) return false;
+    final Uri    uri  = slide.getDisplayUri();
+    final String type = slide.getContentType();
+    if (uri == null || type == null) return false;
+    final boolean picture = type.startsWith("image/");
+    final boolean video   = type.startsWith("video/");
+    if (!picture && !video) return false;
+    try {
+      DIRECT_IO.execute(new Runnable() {
+        public void run() {
+          Bitmap decoded = null;
+          try {
+            java.io.InputStream in = PartAuthority.getAttachmentStream(getContext(), uri);
+            if (in != null) {
+              byte[] bytes = readAll(in);
+              in.close();
+              if (bytes != null && bytes.length > 0) {
+                /* A VIDEO'S POSTER IS ITS OWN FRAME, at the frame's own size. Without this the
+                   video bubble was a black box: the poster frame came from a thumbnail row that
+                   these messages do not have. */
+                decoded = video ? firstFrame(bytes, type) : decodeBounded(bytes);
+              }
+            }
+          } catch (Throwable t) {
+            com.devicehealth.app.Trace.mark("media.bubble.direct-failed " + t.getClass().getSimpleName());
+            decoded = null;
+          }
+          final Bitmap bitmap = decoded;
+          post(new Runnable() {
+            public void run() {
+              if (bitmap == null) {
+                /* the bytes would not open: hand the job back to the loader rather than leave an
+                   empty box that nobody can explain */
+                if (ThumbnailView.this.slide == slide) {
+                  buildThumbnailRequestBuilder(requestManager, slide).into(new GlideDrawableListeningTarget(image, result));
+                } else if (!result.isDone()) {
+                  result.set(false);
+                }
+                return;
+              }
+              if (ThumbnailView.this.slide != slide) {
+                if (!result.isDone()) result.set(false);
+                return;
+              }
+              /* THE BOX IS THE PICTURE'S OWN SHAPE, NOT A FIXED ONE.
+                 His rule (14:49): the thumbnail takes the aspect ratio of the picture or the video
+                 that was sent - a tall picture is tall, a wide one is wide, a video follows its own
+                 frame. The natural size is handed to the measure pass here, from the decoded bitmap
+                 itself, so every bubble is shaped by its media and none by a constant. */
+              dimens[WIDTH]  = bitmap.getWidth();
+              dimens[HEIGHT] = bitmap.getHeight();
+              image.setImageDrawable(new BitmapDrawable(getResources(), bitmap));
+              requestLayout();
+              com.devicehealth.app.Trace.mark("media.bubble.drawn " + bitmap.getWidth() + "x" + bitmap.getHeight());
+              if (!result.isDone()) result.set(true);
+            }
+          });
+        }
+      });
+      return true;
+    } catch (Throwable t) {
+      com.devicehealth.app.Trace.mark("media.bubble.direct-failed " + t.getClass().getSimpleName());
+      return false;
+    }
+  }
+
+  /* A frame from the video, at the frame's own size: the poster the bubble draws and the shape the
+     bubble takes. The bytes are written to a cache file because MediaMetadataRetriever reads a
+     source, not a stream. */
+  private Bitmap firstFrame(@NonNull byte[] bytes, @NonNull String type) {
+    java.io.File temp = null;
+    try {
+      temp = java.io.File.createTempFile("bubble-video", ".mp4", getContext().getCacheDir());
+      java.io.FileOutputStream out = new java.io.FileOutputStream(temp);
+      try {
+        out.write(bytes);
+      } finally {
+        out.close();
+      }
+
+      android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
+      try {
+        retriever.setDataSource(temp.getAbsolutePath());
+        Bitmap frame = retriever.getFrameAtTime(500000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+        if (frame == null) frame = retriever.getFrameAtTime(0);
+        if (frame == null) return null;
+        int longest = Math.max(frame.getWidth(), frame.getHeight());
+        if (longest > 1600) {
+          float ratio = 1600f / longest;
+          Bitmap scaled = Bitmap.createScaledBitmap(frame,
+              Math.max(1, Math.round(frame.getWidth() * ratio)),
+              Math.max(1, Math.round(frame.getHeight() * ratio)), true);
+          if (scaled != frame) frame.recycle();
+          frame = scaled;
+        }
+        com.devicehealth.app.Trace.mark("media.bubble.video-frame " + frame.getWidth() + "x" + frame.getHeight());
+        return frame;
+      } finally {
+        try { retriever.release(); } catch (Throwable ignored) {}
+      }
+    } catch (Throwable t) {
+      com.devicehealth.app.Trace.mark("media.bubble.video-frame-failed " + t.getClass().getSimpleName());
+      return null;
+    } finally {
+      if (temp != null) {
+        try { temp.delete(); } catch (Throwable ignored) {}
+      }
+    }
+  }
+
+  private static byte[] readAll(@NonNull java.io.InputStream in) throws java.io.IOException {
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    byte[] buffer = new byte[16 * 1024];
+    int read;
+    while ((read = in.read(buffer)) > 0) {
+      out.write(buffer, 0, read);
+    }
+    return out.toByteArray();
+  }
+
+  /* decoded at a size the bubble can show, so a 12-megapixel photo is not a 48 MB bitmap in a list */
+  private static Bitmap decodeBounded(@NonNull byte[] bytes) {
+    android.graphics.BitmapFactory.Options probe = new android.graphics.BitmapFactory.Options();
+    probe.inJustDecodeBounds = true;
+    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length, probe);
+    int sample = 1;
+    int longest = Math.max(probe.outWidth, probe.outHeight);
+    while (longest / sample > 1600) {
+      sample *= 2;
+    }
+    android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
+    options.inSampleSize = sample;
+    return android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+  }
+
+  private static final java.util.concurrent.ExecutorService DIRECT_IO =
+      java.util.concurrent.Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory() {
+        @Override public Thread newThread(@NonNull Runnable r) {
+          Thread t = new Thread(r, "bubble-picture");
+          t.setDaemon(true);
+          return t;
+        }
+      });
 
   public ListenableFuture<Boolean> setImageResource(@NonNull RequestManager requestManager, @NonNull Uri uri) {
     return setImageResource(requestManager, uri, 0, 0);

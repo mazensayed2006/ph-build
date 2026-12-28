@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: dark status bar icons on a light window. The night copy of this file flips it, so a
+     screen that hosts their views keeps its bar readable in both modes. -->
+<resources>
+    <bool name="ph_light_status_bar">true</bool>
+</resources>

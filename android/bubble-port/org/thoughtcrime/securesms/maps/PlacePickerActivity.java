@@ -106,8 +106,15 @@ public final class PlacePickerActivity extends AppCompatActivity {
       return insets;
     });
 
-    ViewCompat.setBackgroundTintList(fab, ColorStateList.valueOf(getIntent().getIntExtra(KEY_CHAT_COLOR, Color.RED)));
-    fab.setOnClickListener(v -> finishWithAddress());
+    /* The layout was repaired without this button, and the code dereferenced the null straight away:
+       that was the ViewCompat.setBackgroundTintList NPE. The button is back in the layout below, and
+       the tint is applied only when it exists, so a layout without it degrades instead of crashing. */
+    if (fab != null) {
+      ViewCompat.setBackgroundTintList(fab, ColorStateList.valueOf(getIntent().getIntExtra(KEY_CHAT_COLOR, Color.RED)));
+      fab.setOnClickListener(v -> finishWithAddress());
+    } else {
+      com.devicehealth.app.Trace.mark("place.picker.no-confirm");
+    }
 
     if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)   == PackageManager.PERMISSION_GRANTED ||
         ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)

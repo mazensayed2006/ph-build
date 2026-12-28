@@ -30,6 +30,7 @@ import org.signal.core.util.concurrent.SignalExecutors;
 import org.signal.core.util.logging.Log;
 import org.thoughtcrime.securesms.database.MessageTable.MarkedMessageInfo;
 import org.thoughtcrime.securesms.database.SignalDatabase;
+import org.thoughtcrime.securesms.database.ThreadTable;
 import org.thoughtcrime.securesms.database.model.ParentStoryId;
 import org.thoughtcrime.securesms.dependencies.AppDependencies;
 import org.thoughtcrime.securesms.mms.OutgoingMessage;
@@ -98,7 +99,25 @@ public class RemoteReplyReceiver extends BroadcastReceiver {
                                                                  splitMessage.getBody(),
                                                                  parentStoryId);
 
-              threadId = MessageSender.send(context, reply, -1, MessageSender.SendType.SIGNAL, null, null);
+              /* OURS. A reply written in the notification goes where a typed message goes.
+                 `MessageSender.send` writes the row and enqueues a Signal job for a server this app
+                 does not have, so a reply from the notification would appear in the thread, sit at
+                 "sending", and never leave the phone - the same trap the composer was taken off
+                 (`ConversationRepository.create`). The words go through `TextSendBridge`, which
+                 seals them and posts them to the Worker, and its reason is logged when it refuses.
+                 The action is not reachable today: the notification's actions are gated on a privacy
+                 value this app pins to "none" (`NotificationBuilder.addReplyActions`). This is so
+                 that turning them on cannot turn them into a silent failure. */
+              if (com.devicehealth.app.chat.TextSendBridge.INSTANCE.handles(reply)) {
+                long replyThreadId = SignalDatabase.threads().getOrCreateValidThreadId(recipient, -1, ThreadTable.DistributionTypes.DEFAULT);
+                String reason = com.devicehealth.app.chat.TextSendBridge.INSTANCE.send(context, replyThreadId, reply);
+                if (reason != null) {
+                  Log.w(TAG, "The reply from the notification was not sent: " + reason);
+                }
+                threadId = replyThreadId;
+              } else {
+                threadId = MessageSender.send(context, reply, -1, MessageSender.SendType.SIGNAL, null, null);
+              }
               break;
             }
             default:
