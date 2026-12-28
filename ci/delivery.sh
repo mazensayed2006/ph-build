@@ -128,18 +128,28 @@ clear_dialog() { # serial, prefix
 # screen it is on - here, over the sign-in form, after the password was typed. Run 52307903097 never
 # tapped it: both phones sat on that dialog and the gate reported "never reached the chat" for eight
 # minutes. It is one button, and the run dies without it.
+# NOT NOW BY DEFAULT (Main, 28/12 17:09). A freshly installed phone has no identity and the app offers
+# to make one; pressing MAKE A NEW KEY on BOTH phones re-keys both, the pair no longer matches, and the
+# app refuses with "The chat is not ready yet (registration: NullPointerException: no message at
+# AccountValues.getAciIdentityKey ...)" - a state no real user is ever in, created by the run itself
+# (52319078561). The account's published key is the one the other phone already knows, so the first
+# phase presses NOT NOW and leaves both identities alone. MINT_MODE=newkey is set only in the last
+# phase, where re-keying one phone is the point.
+MINT_MODE=${MINT_MODE:-now}
 mint() { # serial, prefix
-  local s=$1 p=$2
+  local s=$1 p=$2 label
   dump "$s" "$p-mint"
   if has "$p-mint" "gets a new key" || has "$p-mint" "MAKE A NEW KEY"; then
-    echo "the mint confirm is up on $s; tapping MAKE A NEW KEY"
+    if [ "$MINT_MODE" = "newkey" ]; then label="MAKE A NEW KEY"; else label="NOT NOW"; fi
+    echo "the mint confirm is up on $s; pressing [$label] (MINT_MODE=$MINT_MODE)"
     shot "$s" "$p-mint"
-    if ! tapbtn "$p-mint" "MAKE A NEW KEY" "$s"; then
-      # the dialog's right-hand action, measured on a 728x1578 screen
-      adb -s "$s" shell input tap 770 1385
+    if ! tapbtn "$p-mint" "$label" "$s"; then
+      # measured on a 728x1578 screen: NOT NOW at the dialog's left, MAKE A NEW KEY at its right
+      if [ "$label" = "NOT NOW" ]; then adb -s "$s" shell input tap 441 1385; else adb -s "$s" shell input tap 770 1385; fi
     fi
     sleep 6
     dump "$s" "$p-mint-after"; shot "$s" "$p-mint-after"
+    if has "$p-mint-after" "gets a new key"; then echo "STILL UP after [$label] on $s - the press did not take"; fi
     return 0
   fi
   return 1
@@ -528,7 +538,9 @@ if [ "${PH_PIN:-0}" = "1" ]; then
   ANDROID_SERIAL=$B PH_CI_USER="$PH_CI_USER_2" PH_CI_PASS="$PH_CI_PASS_2" \
     bash "$HERE/setup-fresh-install.sh" > "$W/pin-setup.log" 2>&1 \
     || fail "the cleared phone could not sign in again (see pin-setup.log)"
-  to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b2 || fail "B did not get back to the chat after re-keying"
+  # HERE and only here: this phone is meant to come up with a new key, so the dialog is answered with
+  # MAKE A NEW KEY. Everywhere else it is NOT NOW.
+  MINT_MODE=newkey to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b2 || fail "B did not get back to the chat after re-keying"
   dump $B b2-after; shot $B b2-after
   say "B re-keyed and signed back in"
 
