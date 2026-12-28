@@ -64,6 +64,13 @@ jobs:
         run: |
           set -euo pipefail
           android sdk install platform-tools emulator "system-images;android-34;google_apis;x86_64"
+          # OURS: the first run died at "adb: command not found" right after the device booted. The
+          # CLI installs platform-tools but does not put it on PATH for later steps, so the boot step
+          # could not even list its own device. The SDK's own answer is what is added, not a guess.
+          SDK=$(android info | sed -n 's/^sdk *//p' | head -1)
+          [ -n "$SDK" ] || SDK="$HOME/Android/Sdk"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          echo "adb will be taken from $SDK/platform-tools"
 
       - name: Boot the emulator
         run: |
