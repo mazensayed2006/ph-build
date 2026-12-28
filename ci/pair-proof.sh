@@ -82,47 +82,41 @@ account(){ # serial prefix
   # "Last scan" and no "Not scanned yet" at all, so the second half of the gesture has nothing to tap -
   # which is why five runs never opened the account screen. A scan writes that line, so one is run
   # first and Back returns to the health page.
-  # THE LINE MAY BE BELOW THE FOLD. The dump ends at the "Device scan" row at y 2269-2337 on a 2400-tall
-  # screen, so anything under it is simply not in the dump - which reads exactly like "the line does
-  # not exist". The page is scrolled to the bottom first and dumped again before any of that is
-  # believed.
+  # THE TWO VIEWS THE GESTURE NEEDS ARE AT OPPOSITE ENDS OF THE PAGE. The press that arms the entry is
+  # on the battery number at the very top; the tap that completes it is on the last-scan line, which
+  # sits under the "Device scan" row at the very bottom. Scrolling to one hides the other, which is why
+  # both earlier attempts failed in opposite directions. So: read the bottom coordinates once, come
+  # back to the top, arm the press, then scroll down and tap in the five seconds the arm stays alive.
+  local bp bx by sp sx sy cand hit=0
   adb -s $s shell input swipe 540 1800 540 600 300; sleep 2
   adb -s $s shell input swipe 540 1800 540 600 300; sleep 3
   dump $s $pre-hp 1
-  echo "--- the health page after scrolling to the bottom:"; tail -6 $W/$pre-hp-texts.txt
-
-  if ! has $pre-hp "Last scan" && ! has $pre-hp "Not scanned yet"; then
-    echo "--- no last-scan line yet: running one device scan so the account entry has a view to tap"
-    tapf $s "Device scan" $pre-hp || true
-    sleep 20
-    adb -s $s shell input keyevent 4; sleep 4
-    dump $s $pre-hp 2
-    echo "--- the health page after the scan reads:"; grep -i "scan" $W/$pre-hp-texts.txt | head -4
-  fi
-
-  local bp bx by cand hit=0
+  echo "--- the health page at the bottom reads:"; tail -4 $W/$pre-hp-texts.txt
+  for cand in "Last scan" "Not scanned yet"; do
+    sp=$(press "$pre-hp" "$cand"); { [ -z "$sp" ] || [ "$sp" = "0 0" ]; } && sp=$(fx "$pre-hp" "$cand")
+    [ -n "$sp" ] && [ "$sp" != "0 0" ] && { echo "--- [$cand] is at $sp when the page is at the bottom"; set -- $sp; sx=$1; sy=$2; break; }
+  done
+  # back to the top, where the battery number is
+  adb -s $s shell input swipe 540 700 540 1900 300; sleep 1
+  adb -s $s shell input swipe 540 700 540 1900 300; sleep 2
+  dump $s $pre-hp 1
   bp=$(press "$pre-hp" "100"); { [ -z "$bp" ] || [ "$bp" = "0 0" ]; } && bp=$(fx "$pre-hp" "100")
-  echo "--- the battery number is at: ${bp:-none}"
-  if [ -n "$bp" ] && [ "$bp" != "0 0" ]; then
+  echo "--- the battery number is at: ${bp:-none} (the last-scan tap point: ${sx:-none} ${sy:-none})"
+  if [ -n "$bp" ] && [ "$bp" != "0 0" ] && [ -n "$sx" ]; then
     set -- $bp; bx=$1; by=$2
-    # THE SECOND TAP IS ONE OF THREE VIEWS, AND ONLY THE RUN CAN SAY WHICH. The armed window is five
-    # seconds and is consumed by whatever is tapped, so each candidate gets its own fresh press.
-    for cand in "Last scan" "Not scanned yet" "Device scan"; do
-      adb -s $s shell input swipe $bx $by $bx $by 3600
-      sleep 1
-      sp=$(press "$pre-hp" "$cand"); { [ -z "$sp" ] || [ "$sp" = "0 0" ]; } && sp=$(fx "$pre-hp" "$cand")
-      echo "--- press held on the battery number, then tap [$cand] at: ${sp:-none}"
-      [ -z "$sp" ] || [ "$sp" = "0 0" ] && continue
-      set -- $sp; adb -s $s shell input tap $1 $2
-      sleep 7; dump $s $pre-menu 1
-      if has $pre-menu "Link a new phone" || has $pre-menu "Sign out"; then
-        echo "--- the account screen opened after tapping [$cand]"
-        hit=1; break
-      fi
-      echo "--- [$cand] did not open the account screen; it reads:"; sed -n '1,3p' $W/$pre-menu-texts.txt
-    done
+    adb -s $s shell input swipe $bx $by $bx $by 3600
+    adb -s $s shell input swipe 540 1800 540 600 300
+    adb -s $s shell input swipe 540 1800 540 600 300
+    adb -s $s shell input tap $sx $sy
+    echo "--- pressed the battery number at $bx $by, scrolled down, tapped $sx $sy"
+    sleep 8; dump $s $pre-menu 1
+    if has $pre-menu "Link a new phone" || has $pre-menu "Sign out"; then
+      echo "--- the account screen opened"; hit=1
+    else
+      echo "--- the account screen did not open; the screen reads:"; sed -n '1,3p' $W/$pre-menu-texts.txt
+    fi
   else
-    echo "--- the battery number is not in the dump, so the gesture cannot be armed"
+    echo "--- one of the two views was not found, so the gesture was not attempted"
   fi
   dump $s $pre-menu 2
   # the gesture is the door; if it did not open, the old path is still tried so a change on the health
