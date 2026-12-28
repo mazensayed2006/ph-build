@@ -21,7 +21,10 @@ import javax.crypto.spec.PBEKeySpec;
    which is exactly what is missing when the phone is offline, so the native copy lives in the same
    SharedPreferences file the rest of the native side uses ("ph"), and it is the only copy the app
    reads or writes. */
-final class PinStore {
+/* PUBLIC because the send path (chat/TextSendBridge.kt) asks it whether a record is stale before it
+   sends: a package-private class is invisible to Kotlin in another package, which is what failed the
+   23:35 build. The record itself is unchanged and still has one reader and one writer here. */
+public final class PinStore {
 
     static final String PREFS = "ph";
     /* deliberately the same name the web uses, so the prefs file reads as the same record */
@@ -60,6 +63,49 @@ final class PinStore {
         return normPin(pin).matches("^[0-9]{4,6}$");
     }
 
+    /* Whether the ACCOUNT has a PIN, as the server last said: "1" yes, "0" no, absent unknown.
+       The local record alone cannot answer it - a phone can hold a record for an account whose PIN
+       was cleared - and the door has to decide before it can reach the network. */
+    static final String KEY_ACCOUNT = "pin_on_account";
+
+    static boolean accountHasPin(Context c) {
+        try {
+            return "1".equals(prefs(c).getString(KEY_ACCOUNT, ""));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /* false only when the server has said, definitely, that there is no PIN on the account */
+    static boolean accountKnownNoPin(Context c) {
+        try {
+            return "0".equals(prefs(c).getString(KEY_ACCOUNT, ""));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    static void setAccountHasPin(Context c, boolean on) {
+        try {
+            prefs(c).edit().putString(KEY_ACCOUNT, on ? "1" : "0").apply();
+        } catch (Throwable t) {}
+    }
+
+    /**
+     * OURS: the one question every surface asks - "does this phone ask for a PIN?" - so the door, the
+     * recovery sheet and the sign-in cannot drift apart again.
+     *
+     * The account is the truth. The server saying the account has no PIN answers it outright,
+     * whatever this phone still holds: a record left behind by a cleared PIN is exactly the state
+     * that trapped people behind a lock nothing could verify. Otherwise the phone's own record
+     * decides, and an account that HAS a PIN is asked for it even before this phone has a record of
+     * it, because the server can verify what the phone cannot.
+     */
+    static boolean asksForPin(Context c, boolean serverSaysHasPin) {
+        if (accountKnownNoPin(c)) return false;
+        return has(c) || serverSaysHasPin;
+    }
+
     static boolean has(Context c) {
         try {
             String raw = prefs(c).getString(KEY, null);
@@ -71,7 +117,76 @@ final class PinStore {
 
     static void clear(Context c) {
         try {
-            prefs(c).edit().remove(KEY).apply();
+            prefs(c).edit().remove(KEY).remove(KEY_STALE).apply();
+        } catch (Throwable t) {}
+    }
+
+    /* THE RECORD THE SERVER HAS ALREADY DISOWNED.
+
+       A PIN changed on the web page leaves this phone holding digits that are no longer the
+       account's. The door opens on the local record now (that is the whole point of it being local),
+       so the server's disagreement has to be written down somewhere: this flag says "this record is
+       not the account's any more", and while it is set the door does not open on the local record -
+       the server decides, which is how the new digits get in. */
+    static final String KEY_STALE = "ph_pin_stale";
+
+    static boolean stale(Context c) {
+        try {
+            return "1".equals(prefs(c).getString(KEY_STALE, ""));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    static void markStale(Context c) {
+        try {
+            prefs(c).edit().putString(KEY_STALE, "1").apply();
+        } catch (Throwable t) {}
+    }
+
+    /* THE RECORD IS OUT OF DATE AND THE PHONE IS OFFLINE.
+
+       His requirement, applied to the one case where it and the lock pull apart: he wants into what is
+       already downloaded. So a stale record offline opens the chat READ-ONLY - sending is off until
+       the server has seen the new PIN - instead of locking him out of his own history. */
+    static final String KEY_READONLY = "ph_pin_readonly";
+
+    public static boolean readOnly(Context c) {
+        try {
+            return "1".equals(prefs(c).getString(KEY_READONLY, ""));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    static void setReadOnly(Context c, boolean on) {
+        try {
+            if (on) prefs(c).edit().putString(KEY_READONLY, "1").apply();
+            else prefs(c).edit().remove(KEY_READONLY).apply();
+        } catch (Throwable t) {}
+    }
+
+    /* WHEN THE SERVER LAST AGREED WITH THIS RECORD. A date a screen can show and a report can quote,
+       instead of "the record is old" being a feeling. */
+    static final String KEY_VERIFIED_AT = "ph_pin_verified_at";
+
+    static long lastVerifiedAt(Context c) {
+        try {
+            return Long.parseLong(prefs(c).getString(KEY_VERIFIED_AT, "0"));
+        } catch (Throwable t) {
+            return 0L;
+        }
+    }
+
+    static void markVerified(Context c) {
+        try {
+            prefs(c).edit().putString(KEY_VERIFIED_AT, Long.toString(System.currentTimeMillis())).apply();
+        } catch (Throwable t) {}
+    }
+
+    static void clearStale(Context c) {
+        try {
+            prefs(c).edit().remove(KEY_STALE).apply();
         } catch (Throwable t) {}
     }
 
@@ -128,7 +243,9 @@ final class PinStore {
             o.put("s", hex(salt));
             o.put("h", hex(hash));
             if (uid != null && uid.length() > 0) o.put("u", uid);
-            prefs(c).edit().putString(KEY, o.toString()).apply();
+            /* a record made from digits the server has just accepted is not stale */
+            prefs(c).edit().putString(KEY, o.toString()).remove(KEY_STALE).remove(KEY_READONLY)
+                .putString(KEY_VERIFIED_AT, Long.toString(System.currentTimeMillis())).apply();
             return true;
         } catch (Throwable t) {
             return false;

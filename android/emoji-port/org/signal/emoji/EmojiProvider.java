@@ -35,7 +35,15 @@ public class EmojiProvider {
 
   public static @Nullable EmojiParser.CandidateList getCandidates(@Nullable CharSequence text) {
     if (text == null) return null;
-    return new EmojiParser(EmojiSource.getLatest().getEmojiTree()).findCandidates(text);
+    /* OURS, main thread: this runs on every message row's setText. Asking for the data without
+       waiting means a row drawn before the background load finished shows its text without emoji
+       instead of the main thread parsing the emoji JSON inside a bind. */
+    EmojiSource source = EmojiSource.getLatestOrNull();
+    if (source == null) {
+      EmojiSource.warmInBackground();
+      return null;
+    }
+    return new EmojiParser(source.getEmojiTree()).findCandidates(text);
   }
 
   static  @Nullable Spannable emojify(@Nullable CharSequence text, @NonNull TextView tv, boolean jumboEmoji) {
@@ -102,7 +110,13 @@ public class EmojiProvider {
       return null;
     }
 
-    EmojiDrawInfo drawInfo = EmojiSource.getLatest().getEmojiTree().getEmoji(emoji, 0, emoji.length());
+    EmojiSource source = EmojiSource.getLatestOrNull();
+    if (source == null) {
+      EmojiSource.warmInBackground();
+      return null;
+    }
+
+    EmojiDrawInfo drawInfo = source.getEmojiTree().getEmoji(emoji, 0, emoji.length());
     return getEmojiDrawable(context, drawInfo, null, jumboEmoji);
   }
 
@@ -123,7 +137,11 @@ public class EmojiProvider {
     }
 
     final int           lowMemoryDecodeScale = DeviceProperties.isLowMemoryDevice(context) ? 2 : 1;
-    final EmojiSource   source               = EmojiSource.getLatest();
+    final EmojiSource   source               = EmojiSource.getLatestOrNull();
+    if (source == null) {
+      EmojiSource.warmInBackground();
+      return null;
+    }
     final EmojiDrawable drawable             = new EmojiDrawable(source, drawInfo, lowMemoryDecodeScale);
     final AtomicBoolean jumboLoaded          = new AtomicBoolean(false);
 

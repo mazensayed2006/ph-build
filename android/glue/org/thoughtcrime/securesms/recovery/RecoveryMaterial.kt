@@ -33,6 +33,17 @@ data class RecoveryMaterial(
   val dbSecret: ByteArray,
   /** Seals a peer's material for the owner. Part of the material, so restoring the owner restores control of every peer. */
   val escrowKey: ByteArray,
+  /**
+   * OURS: the app's own identity pair - the key `BodySeal` and `MediaCipher` seal every message and
+   * every file with. It is not Signal's identity (that is [aciIdentityPrivate]); it is the P-256
+   * pair this app made for itself.
+   *
+   * It travels here because the code is supposed to bring the messages back, and until v2 it did
+   * not: the account came back and every message stayed locked, because the key that opens them was
+   * never in the envelope. Empty in a v1 envelope, which is what an old one on the server decodes to.
+   */
+  val appIdentityPriv: String = "",
+  val appIdentityPub: String = "",
   val createdAt: Long = System.currentTimeMillis() / 1000
 ) {
 
@@ -54,11 +65,21 @@ data class RecoveryMaterial(
     .bytes(historyKey)
     .bytes(dbSecret)
     .bytes(escrowKey)
+    .string(appIdentityPriv)
+    .string(appIdentityPub)
     .u64(createdAt)
     .toByteArray()
 
-  /** The conversation key the attachment layer derives from, once the material is back. */
-  fun conversationKey(peer: String): ByteArray {
+  /**
+   * The key the recovery *history* snapshot is sealed with, once the material is back.
+   *
+   * Not the chat key, and the name used to say it was: this is HKDF over the identity private key
+   * with info `ph/conversation/v1`, while every message, file and avatar is sealed with the
+   * conversation key `MediaCipher` derives (`ph-conv-media-v1`, ECDH over the two identity keys).
+   * The two are different keys. Anything that seals a chat message must use `MediaCipher`; this one
+   * exists so one phone can hand its history to the other through the recovery material.
+   */
+  fun historyKey(peer: String): ByteArray {
     return RecoveryKdf.hkdf(
       ikm = aciIdentityPrivate,
       salt = RecoveryKdf.sha256(("ph/conv/v1|$aci|$peer").toByteArray(Charsets.UTF_8)),
@@ -73,7 +94,11 @@ data class RecoveryMaterial(
   }
 
   companion object {
-    const val VERSION = 1
+    /** v2 added the app's own identity pair. A v1 envelope still parses; it just brings no key. */
+    const val VERSION = 2
+
+    /** The oldest version this build can still read. */
+    const val VERSION_MIN = 1
     const val ENTROPY_POOL_LENGTH = 64
     private const val ALPHANUMERIC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
@@ -84,7 +109,7 @@ data class RecoveryMaterial(
     fun parse(bytes: ByteArray): RecoveryMaterial {
       val reader = ByteReader(bytes)
       val version = reader.u8()
-      check(version == VERSION) { "unknown material version: $version" }
+      check(version in VERSION_MIN..VERSION) { "unknown material version: $version" }
       val material = RecoveryMaterial(
         aci = reader.string(),
         pni = reader.string(),
@@ -102,6 +127,10 @@ data class RecoveryMaterial(
         historyKey = reader.bytes(),
         dbSecret = reader.bytes(),
         escrowKey = reader.bytes(),
+        /* v1 stopped here: an envelope sealed before the app key travelled in it has no pair, and a
+           restore from it brings the account back and says plainly that the messages are not in it */
+        appIdentityPriv = if (version >= 2) reader.string() else "",
+        appIdentityPub = if (version >= 2) reader.string() else "",
         createdAt = reader.u64()
       )
       reader.expectEnd()

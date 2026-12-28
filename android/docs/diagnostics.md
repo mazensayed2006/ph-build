@@ -104,3 +104,41 @@ so the ring can hold 50 marks plus the frames of a slow step.
 `android/check-all.sh` gates it, and `check-diagnostics.py` carries the report as a path of its own:
 `DiagReport.text` has to keep calling `Trace.mark("diag.report")`, or the build stops. Diagnostics
 are never removed for a release.
+
+## Media: one row per step
+
+Every media path writes one row per step to the worker's diag table (`POST /api/diag/client`), rid
+`media`, through `attach/MediaDiag`. The trace ring keeps the same line, but the ring dies with the
+process and never leaves the phone; the row is what a failure is read from.
+
+A row is `rid`, the step, and a small JSON of facts:
+
+| field | what it is |
+| --- | --- |
+| `result` | `ok`, `failed` or `skipped` |
+| `reason` | one word: an `AttachmentException` reason, `http-<status>:<code>`, `throwable:<Class>`, or the step's own word (`no-key`, `no-peer`, `too-big`, `refused`, `cancelled`, `no-stream:file`) |
+| `size` | bytes, when the step has them |
+| `mime` | the type the file was sent or received as |
+| `msg` | the worker's message id, or the local row id, when the step has one |
+
+Nothing else: no bytes, no keys, no password, no file path.
+
+The steps, in the order a picture takes them:
+
+```
+pick            pick.copy        outbox           edit.add         edit.render
+send            send.read        send.size        send.seal        send.upload
+upload.start    upload           send.row         send.attach      send.index
+send.done       send.state       outbox.worker    outbox.sent      send.sync
+bytes           key.publish      key.peer         key.derive       key
+seal            open             download         sync
+receive         receive.download receive.open     receive.write    receive.dimensions
+receive.row     receive.render   receive.notify
+voice.draft     voice.duration
+```
+
+A picture that does not appear can now be read straight down that list: which step has no row (the
+path never got there), and which step's row says `failed` and why.
+
+`avatar` is its own rid (`chat/AvatarDiag`), because the picture is its own path with its own
+seal.

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+  OURS: the panel the attachment sheet slides up on.
+
+  The sheet had no panel of its own: its background resolved to a transparent colour, so the chat's
+  wallpaper ran behind the icons and the labels and the sheet read as a hole with floating pictures in
+  it (his report, with Signal's screenshot beside it). This is the surface the app uses for a bar with
+  no wallpaper - solid, themed, and rounded at the top so it reads as a panel over the conversation
+  rather than a band cut across it.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/signal_colorBackground" />
+    <corners
+        android:topLeftRadius="20dp"
+        android:topRightRadius="20dp" />
+</shape>
