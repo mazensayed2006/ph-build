@@ -26,7 +26,11 @@
 #                       journey without destroying the install.)
 #   the other phone key PASS when the row opens and names the peer's key or says why it cannot.
 #
-# Needs: two booted devices, an APK, and an account both phones may use.
+# Needs: two booted devices, an APK, an account both phones may use, and ci/where.py next to this
+# script (the two-device gate already ships it and copies it into its work dir). Everything is driven
+# through adb plus where.py - the idiom ci/features.sh and ci/capture.sh use - so this runs inside the
+# two-device gate as it stands. It does NOT use Google's `android` CLI, which the single-device
+# device-journey job installs: that job boots one emulator, and one emulator cannot witness the other.
 #
 # Env:
 #   APK                 required
@@ -53,6 +57,7 @@ LINK_RESET_URL="${LINK_RESET_URL:-}"
 LINK_RESET_TOKEN="${LINK_RESET_TOKEN:-}"
 STEP_WAIT="${STEP_WAIT:-30}"
 
+HERE=$(cd "$(dirname "$0")" && pwd)
 W="$OUT/acct"
 mkdir -p "$OUT" "$W"
 SUMMARY="$OUT/account-page-journey.md"
@@ -78,58 +83,42 @@ step() { say ""; say "##### $*"; printf '\n## %s\n' "$*" >> "$SUMMARY"; }
 dev_of() { case "$1" in A) printf '%s' "$SERIAL_A";; B) printf '%s' "$SERIAL_B";; esac; }
 adb_of() { adb -s "$(dev_of "$1")"; }
 
-lay() { # lay <A|B> <name> -> $W/<name>.json
+# where.py is the gate's own locator: it reads a uiautomator dump and answers with coordinates.
+WHERE="$HERE/where.py"
+[ -f "$WHERE" ] || WHERE="$W/where.py"
+
+lay() { # lay <A|B> <name> -> $W/<name>.xml and $W/<name>-texts.txt
   local dev; dev=$(dev_of "$1")
-  android layout --flat --pretty --device "$dev" > "$W/$2.json" 2>/dev/null || true
-  [ -s "$W/$2.json" ]
+  adb -s "$dev" shell uiautomator dump /sdcard/$2.xml >/dev/null 2>&1
+  adb -s "$dev" pull /sdcard/$2.xml "$W/$2.xml" >/dev/null 2>&1
+  [ -s "$W/$2.xml" ] || return 1
+  python3 "$WHERE" "$W/$2.xml" texts > "$W/$2-texts.txt" 2>/dev/null || true
+  return 0
 }
 shot() { # shot <A|B> <name>
   local dev; dev=$(dev_of "$1")
-  android screen capture --device "$dev" -o "$OUT/$2.png" >/dev/null 2>&1 || true
+  adb -s "$dev" exec-out screencap -p > "$OUT/$2.png" 2>/dev/null
   [ -s "$OUT/$2.png" ] && say "  shot: $2.png"
 }
-texts() { jq -r '[.. | objects | select(has("text") or has("content-desc")) | (.text // .["content-desc"] // "")] | .[]' "$1" 2>/dev/null; }
-has() { texts "$1" | grep -qiF -- "$2"; }
-
-# the centre of the first node whose text or description contains the string
-center() { # center <layout.json> <substring>
-  jq -r --arg q "$2" '
-    def box:
-      if (.bounds|type) == "string" then
-        (.bounds | capture("\\[(?<x1>-?[0-9]+),(?<y1>-?[0-9]+)\\]\\[(?<x2>-?[0-9]+),(?<y2>-?[0-9]+)\\]")
-         | [ (.x1|tonumber), (.y1|tonumber), (.x2|tonumber), (.y2|tonumber) ])
-      elif (.bounds|type) == "object" then
-        [ (.bounds.left|tonumber), (.bounds.top|tonumber), (.bounds.right|tonumber), (.bounds.bottom|tonumber) ]
-      else empty end;
-    [ .. | objects | select(has("bounds"))
-      | select(((.text // "") | ascii_downcase | contains($q|ascii_downcase))
-            or ((.["content-desc"] // "") | ascii_downcase | contains($q|ascii_downcase)))
-      | { b: box } | select(.b != null)
-      | "\(((.b[0] + .b[2]) / 2) | floor) \(((.b[1] + .b[3]) / 2) | floor)" ][0] // "0 0"' "$1" 2>/dev/null
+texts() { # texts <name> : the words on the last dump of that name
+  cat "$W/${1%-texts.txt}-texts.txt" 2>/dev/null
 }
-
-tap_text() { # tap_text <A|B> <substring> [layout-name]
-  local dev name pos
-  dev=$(dev_of "$1"); name="${3:-tap}"; lay "$1" "$name" || return 1
-  pos=$(center "$W/$name.json" "$2")
+has() { texts "$1" | grep -qiF -- "$2"; }
+center() { # center <name> <substring> -> "x y" or "0 0"
+  python3 "$WHERE" "$W/$1.xml" find "$2" 2>/dev/null | head -1
+}
+tap_text() { # tap_text <A|B> <substring> [dump-name]
+  local dev pos
+  dev=$(dev_of "$1"); lay "$1" "${3:-tap}" || return 1
+  pos=$(center "${3:-tap}" "$2")
   if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then say "  MISS [$2] on $1"; return 1; fi
   adb -s "$dev" shell input tap $pos >/dev/null 2>&1
   say "  tap [$2] at $pos on $1"; sleep 2; return 0
 }
-
-long_press() { # long_press <A|B> <substring> [layout-name]
-  local dev pos
-  dev=$(dev_of "$1"); lay "$1" "${3:-press}" || return 1
-  pos=$(center "$W/${3:-press}.json" "$2")
-  if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then say "  MISS [$2] on $1"; return 1; fi
-  adb -s "$dev" shell input swipe $pos $pos 3500 >/dev/null 2>&1   # 3.5 s hold
-  say "  long-press [$2] at $pos on $1"; return 0
-}
-
 wait_text() { # wait_text <A|B> <substring> [seconds]
-  local dev deadline; dev=$(dev_of "$1"); deadline=$(( $(date +%s) + ${3:-$STEP_WAIT} ))
+  local deadline; deadline=$(( $(date +%s) + ${3:-$STEP_WAIT} ))
   while [ "$(date +%s)" -lt "$deadline" ]; do
-    if lay "$1" "wait-$1" && has "$W/wait-$1.json" "$2"; then return 0; fi
+    if lay "$1" "wait-$1" && has "wait-$1" "$2"; then return 0; fi
     sleep 2
   done
   return 1
@@ -144,8 +133,8 @@ launch() { # launch <A|B>
 open_account_page() { # open_account_page <A|B> : long-press the health card, then tap it
   lay "$1" "acct-$1-health" || return 1
   # the card the five taps use is the battery card; the account entry is a 3 s hold on it, then a tap
-  local pos; pos=$(center "$W/acct-$1-health.json" "Charging")
-  [ "$pos" = "0 0" ] && pos=$(center "$W/acct-$1-health.json" "Overall status")
+  local pos; pos=$(center "acct-$1-health" "Charging")
+  [ "$pos" = "0 0" ] && pos=$(center "acct-$1-health" "Overall status")
   [ "$pos" = "0 0" ] && return 1
   adb -s "$(dev_of "$1")" shell input swipe $pos $pos 3500 >/dev/null 2>&1
   sleep 1
@@ -159,14 +148,14 @@ signin() { # signin <A|B> <code-or-empty>
   launch "$1"
   # five taps on the battery card open the door
   lay "$1" "si-$1-home" || return 1
-  local pos; pos=$(center "$W/si-$1-home.json" "Charging")
-  [ "$pos" = "0 0" ] && pos=$(center "$W/si-$1-home.json" "Overall status")
+  local pos; pos=$(center "si-$1-home" "Charging")
+  [ "$pos" = "0 0" ] && pos=$(center "si-$1-home" "Overall status")
   [ "$pos" = "0 0" ] && { say "  no battery card on $1"; return 1; }
   for i in 1 2 3 4 5; do adb -s "$(dev_of "$1")" shell input tap $pos >/dev/null 2>&1; sleep 0.4; done
   wait_text "$1" "Sign in" 30 || { say "  the door did not answer on $1"; return 1; }
   lay "$1" "si-$1-form"
   local u p
-  u=$(center "$W/si-$1-form.json" "Username"); p=$(center "$W/si-$1-form.json" "Password")
+  u=$(center "si-$1-form" "Username"); p=$(center "si-$1-form" "Password")
   [ "$u" = "0 0" ] && { say "  no username field on $1"; return 1; }
   adb -s "$(dev_of "$1")" shell input tap $u >/dev/null 2>&1; sleep 1
   adb -s "$(dev_of "$1")" shell input text "$USER_" >/dev/null 2>&1; sleep 1
@@ -178,7 +167,7 @@ signin() { # signin <A|B> <code-or-empty>
       say "  no code link on $1"; return 1
     fi
     lay "$1" "si-$1-codeform"
-    local c; c=$(center "$W/si-$1-codeform.json" "Code from the other phone")
+    local c; c=$(center "si-$1-codeform" "Code from the other phone")
     [ "$c" = "0 0" ] && { say "  the code field did not open on $1"; return 1; }
     adb -s "$(dev_of "$1")" shell input tap $c >/dev/null 2>&1; sleep 1
     adb -s "$(dev_of "$1")" shell input text "$code" >/dev/null 2>&1; sleep 1
@@ -189,9 +178,9 @@ signin() { # signin <A|B> <code-or-empty>
   local deadline; deadline=$(( $(date +%s) + 240 ))
   while [ "$(date +%s)" -lt "$deadline" ]; do
     lay "$1" "si-$1-after" || { sleep 3; continue; }
-    has "$W/si-$1-after.json" "Device Health message" && { say "  $1 is in the chat"; return 0; }
-    has "$W/si-$1-after.json" "This phone has no key of its own" && { say "  $1 asks for a code (no identity)"; return 2; }
-    has "$W/si-$1-after.json" "This phone was removed from the account" && { say "  $1 says it was removed"; return 3; }
+    has "si-$1-after" "Device Health message" && { say "  $1 is in the chat"; return 0; }
+    has "si-$1-after" "This phone has no key of its own" && { say "  $1 asks for a code (no identity)"; return 2; }
+    has "si-$1-after" "This phone was removed from the account" && { say "  $1 says it was removed"; return 3; }
     sleep 3
   done
   say "  $1 did not reach the chat, a code field or the removal sentence"
@@ -205,7 +194,7 @@ code_from_a() { # code_from_a : A opens Link a new device and reads the 8 charac
   sleep 3; lay A "acct-a-codedlg" || return 1
   # the dialog's code is the only 8-character all-caps/number token on the screen
   local code
-  code=$(texts "$W/acct-a-codedlg.json" | tr -d ' ' | grep -Eo '^[0-9A-Z]{8}$' | head -1)
+  code=$(texts "acct-a-codedlg" | tr -d ' ' | grep -Eo '^[0-9A-Z]{8}$' | head -1)
   [ -n "$code" ] || { say "  no 8-character code in the dialog on A"; return 1; }
   printf '%s' "$code"
 }
@@ -220,8 +209,8 @@ if [ "$fail" -gt 0 ]; then
 fi
 say "  A=$SERIAL_A  B=$SERIAL_B"
 adb devices | sed -n '2,4p'
-android install --apks "$APK" --device "$SERIAL_A" || verdict FAIL "prep A" "install failed"
-android install --apks "$APK" --device "$SERIAL_B" || verdict FAIL "prep B" "install failed"
+adb -s "$SERIAL_A" install -r -g "$APK" >/dev/null 2>&1 || verdict FAIL "prep A" "install failed"
+adb -s "$SERIAL_B" install -r -g "$APK" >/dev/null 2>&1 || verdict FAIL "prep B" "install failed"
 shot A "00-a-launch"; shot B "00-b-launch"
 
 signin A ""; ra=$?
@@ -254,7 +243,7 @@ if open_account_page A; then
       verdict PASS "remove the device" "B says it was removed from the account"
     else
       shot B "01-b-after-remove"; lay B "01-b-after-remove"
-      verdict FAIL "remove the device" "B did not say it was removed within ${STEP_WAIT}s; B's screen reads: $(texts "$W/01-b-after-remove.json" | tr '\n' '|' | cut -c1-200)"
+      verdict FAIL "remove the device" "B did not say it was removed within ${STEP_WAIT}s; B's screen reads: $(texts "01-b-after-remove" | tr '\n' '|' | cut -c1-200)"
     fi
   else
     shot A "01-a-norow"; verdict FAIL "remove the device" "the row was not on A's account page"
@@ -285,16 +274,16 @@ fi
 step "2. lock (A) -> B must not change"
 if open_account_page A; then
   lay B "lock-b-before"; shot B "02-b-before"
-  before=$(texts "$W/lock-b-before.json" | sort -u)
+  before=$(texts "lock-b-before" | sort -u)
   if tap_text A "Lock the app" "lock-a-row"; then
     # set a PIN: two fields, 4-6 digits
     lay A "lock-a-form"
-    p1=$(center "$W/lock-a-form.json" "New PIN"); [ "$p1" = "0 0" ] && p1=$(center "$W/lock-a-form.json" "PIN")
+    p1=$(center "lock-a-form" "New PIN"); [ "$p1" = "0 0" ] && p1=$(center "lock-a-form" "PIN")
     if [ "$p1" != "0 0" ]; then
       adb -s "$SERIAL_A" shell input tap $p1 >/dev/null 2>&1; sleep 1
       adb -s "$SERIAL_A" shell input text "2468" >/dev/null 2>&1; sleep 1
       lay A "lock-a-form2"
-      p2=$(center "$W/lock-a-form2.json" "Confirm")
+      p2=$(center "lock-a-form2" "Confirm")
       [ "$p2" != "0 0" ] && { adb -s "$SERIAL_A" shell input tap $p2 >/dev/null 2>&1; sleep 1; adb -s "$SERIAL_A" shell input text "2468" >/dev/null 2>&1; sleep 1; }
       adb -s "$SERIAL_A" shell input keyevent 4 >/dev/null 2>&1; sleep 1
       tap_text A "Save" "lock-a-save" || true
@@ -302,7 +291,7 @@ if open_account_page A; then
     fi
     shot A "02-a-after-lock"
     lay B "lock-b-after"; shot B "02-b-after"
-    after=$(texts "$W/lock-b-after.json" | sort -u)
+    after=$(texts "lock-b-after" | sort -u)
     if [ "$before" = "$after" ]; then
       verdict PASS "lock" "B's screen is unchanged, which is what a lock on A's phone should do"
     else
@@ -330,10 +319,10 @@ tap_text A "Link state" "ls-a-row" || true
 sleep 3; lay A "03-a-state"; shot A "03-a-state"
 lay B "03-b-state"; shot B "03-b-state"
 a_unpaired=0; b_unpaired=0; a_unknown=0; b_unknown=0
-has "$W/03-a-state.json" "Not linked to another phone yet" && a_unpaired=1
-has "$W/03-b-state.json" "Not linked to another phone yet" && b_unpaired=1
-has "$W/03-a-state.json" "Could not check right now" && a_unknown=1
-has "$W/03-b-state.json" "Could not check right now" && b_unknown=1
+has "03-a-state" "Not linked to another phone yet" && a_unpaired=1
+has "03-b-state" "Not linked to another phone yet" && b_unpaired=1
+has "03-a-state" "Could not check right now" && a_unknown=1
+has "03-b-state" "Could not check right now" && b_unknown=1
 if [ -z "$LINK_RESET_URL" ]; then
   verdict BLOCKED "link state" "no LINK_RESET_URL, so the link could not be cleared; the row was read but nothing was proved"
 elif [ "$a_unknown" -eq 1 ] || [ "$b_unknown" -eq 1 ]; then
@@ -341,7 +330,7 @@ elif [ "$a_unknown" -eq 1 ] || [ "$b_unknown" -eq 1 ]; then
 elif [ "$a_unpaired" -eq 1 ] || [ "$b_unpaired" -eq 1 ]; then
   verdict PASS "link state" "the cleared link is named in words (A unpaired=$a_unpaired, B unpaired=$b_unpaired)"
 else
-  verdict FAIL "link state" "neither side named the cleared link; A reads: $(texts "$W/03-a-state.json" | tr '\n' '|' | cut -c1-160)"
+  verdict FAIL "link state" "neither side named the cleared link; A reads: $(texts "03-a-state" | tr '\n' '|' | cut -c1-160)"
 fi
 
 # ---------- 5. my recovery code ----------
@@ -349,8 +338,8 @@ fi
 step "5. my recovery code (A)"
 if open_account_page A && tap_text A "My recovery code" "rc-a-row"; then
   sleep 3; lay A "05-a-code"; shot A "05-a-code"
-  words=$(texts "$W/05-a-code.json" | tr -s ' \n' ' ' | grep -oE '\b[a-z]{3,8}\b' | wc -l)
-  if has "$W/05-a-code.json" "backed up" || [ "$words" -ge 24 ]; then
+  words=$(texts "05-a-code" | tr -s ' \n' ' ' | grep -oE '\b[a-z]{3,8}\b' | wc -l)
+  if has "05-a-code" "backed up" || [ "$words" -ge 24 ]; then
     verdict PASS "my recovery code" "the code is on A's screen ($words words visible)"
   else
     verdict FAIL "my recovery code" "no 24-word code and no backed-up sentence on A ($words words)"
@@ -362,24 +351,24 @@ fi
 # ---------- 6. restore on a new phone ----------
 
 step "6. restore on a new phone (A, same account)"
-WORDS=$(texts "$W/05-a-code.json" 2>/dev/null | tr '\n' ' ' | grep -oE '\b[a-z]{3,8}\b' | head -24 | tr '\n' ' ')
+WORDS=$(texts "05-a-code" | tr '\n' ' ' | grep -oE '\b[a-z]{3,8}\b' | head -24 | tr '\n' ' ')
 if [ -z "${WORDS// /}" ]; then
   verdict BLOCKED "restore on a new phone" "the 24 words were not read in step 5, so there is nothing to restore with"
 else
   if open_account_page A && tap_text A "Restore on a new phone" "rs-a-row"; then
     lay A "rs-a-form"
-    f=$(center "$W/rs-a-form.json" "Recovery code")
-    [ "$f" = "0 0" ] && f=$(center "$W/rs-a-form.json" "code")
+    f=$(center "rs-a-form" "Recovery code")
+    [ "$f" = "0 0" ] && f=$(center "rs-a-form" "code")
     if [ "$f" != "0 0" ]; then
       adb -s "$SERIAL_A" shell input tap $f >/dev/null 2>&1; sleep 1
       adb -s "$SERIAL_A" shell input text "$WORDS" >/dev/null 2>&1; sleep 1
       adb -s "$SERIAL_A" shell input keyevent 4 >/dev/null 2>&1; sleep 1
       tap_text A "Save" "rs-a-save" || tap_text A "Restore" "rs-a-save" || true
       sleep 8; lay A "06-a-after"; shot A "06-a-after"
-      if has "$W/06-a-after.json" "Restored" || has "$W/06-a-after.json" "restored"; then
+      if has "06-a-after" "Restored" || has "06-a-after" "restored"; then
         verdict PASS "restore on a new phone" "the words were accepted and the row says it restored"
       else
-        verdict FAIL "restore on a new phone" "the words were not accepted; A reads: $(texts "$W/06-a-after.json" | tr '\n' '|' | cut -c1-200)"
+        verdict FAIL "restore on a new phone" "the words were not accepted; A reads: $(texts "06-a-after" | tr '\n' '|' | cut -c1-200)"
       fi
     else
       verdict FAIL "restore on a new phone" "no code field in the restore dialog"
@@ -394,7 +383,7 @@ fi
 step "7. the other phone key (A)"
 if open_account_page A && tap_text A "The other phone key" "pk-a-row"; then
   sleep 3; lay A "07-a-key"; shot A "07-a-key"; lay B "07-b-key"; shot B "07-b-key"
-  if has "$W/07-a-key.json" "key" || has "$W/07-a-key.json" "Key"; then
+  if has "07-a-key" "key" || has "07-a-key" "Key"; then
     verdict PASS "the other phone key" "the row opens and says what the peer's key is (or why it cannot)"
   else
     verdict FAIL "the other phone key" "the row opened with nothing about the key on it"
