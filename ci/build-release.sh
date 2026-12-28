@@ -136,7 +136,12 @@ echo "== harness (android/harness.sh --variant debug)" >> "$LOG"
 if [ "${PH_HARNESS:-on}" = "off" ]; then
   echo "harness: SKIPPED for this gate build (PH_HARNESS=off) - the delivery build of this source runs it before anything ships" | tee -a "$LOG"
 else
-  if ! bash "$REPO/android/harness.sh" --variant debug --quiet >> "$LOG" 2>&1; then
+  # THE EXIT CODE, PRINTED. `if ! bash ...` hides it, and run 52300046230 then failed with no verdict
+  # line and nothing saying which way the harness went. This line makes that impossible.
+  HARNESS_EXIT=0
+  bash "$REPO/android/harness.sh" --variant debug --quiet >> "$LOG" 2>&1 || HARNESS_EXIT=$?
+  echo "harness: exit $HARNESS_EXIT" | tee -a "$LOG"
+  if [ "$HARNESS_EXIT" -ne 0 ]; then
     # OURS, 28/12: A NON-ZERO EXIT IS NOT ALWAYS A FAILED TEST.
     #
     # Measured, run 52285621010: every one of the 17 harness classes passed - 94 tests, 0 failures,
@@ -165,6 +170,13 @@ else
     # HarnessKeyValueStorage.kt, HarnessSignalDatabase.kt) and can never produce an XML. A test class
     # is a file with a @Test method in it; that is the set an XML must exist for. Counted at 41157a2e:
     # 17 files, 17 XML.
+    #
+    # NOTHING IN HERE MAY ABORT THE SCRIPT (run 52300046230, 28/12). Under `set -e` with `pipefail` a
+    # pipeline dies with its FIRST failing command: `ls "$RESULTS"/TEST-*.xml | wc -l` exits 2 when the
+    # glob matches nothing, and the build then stopped with no verdict line at all - the log went from
+    # the env block straight to the workflow's BUILD-FAIL handler. Reproduced locally on the same
+    # block. So every count runs with -e off, and the verdict prints whatever the counts came out as.
+    set +e
     CLASSES=$(grep -lE '^[[:space:]]*@Test' "$REPO"/android/app/src/test/java/com/devicehealth/app/harness/*.java \
                  "$REPO"/android/app/src/test/java/com/devicehealth/app/harness/*.kt 2>/dev/null | wc -l)
     XMLLIST=$(ls "$RESULTS"/TEST-*.xml 2>/dev/null | wc -l)
@@ -182,6 +194,7 @@ print(bad)
 PY2
 )
     SUMMARY=$(grep -m1 "checked," "$REPORT" 2>/dev/null || echo "no report")
+    set -e
     echo "harness verdict: report=[$SUMMARY] classes=$CLASSES xml=$XMLLIST failures+errors=$BAD" | tee -a "$LOG"
     if printf '%s' "$SUMMARY" | grep -q "(0 wiring, 0 new, 0 changed" &&
        [ "$BAD" = "0" ] && [ "$XMLLIST" -ge "$CLASSES" ]; then
@@ -204,9 +217,14 @@ PY2
     echo "=== gradle's own verdict ===" | tee -a "$LOG"
     grep -nE "non-zero exit value|Test process encountered|finished with|There were failing tests|FAILED$" "$LOG" | tail -12 | tee -a "$LOG" || true
     echo "=== the tail of the test stdout ===" | tee -a "$LOG"
-    find "$REPO/android/app/build/test-results" -name "*.txt" -o -name "*.log" 2>/dev/null | head -5 | while read -r f; do
+    # the list first, then the loop: `find ... | head -5 | while` dies of SIGPIPE on find under
+    # pipefail and takes the script with it before fail() can say what failed.
+    set +e
+    find "$REPO/android/app/build/test-results" \( -name "*.txt" -o -name "*.log" \) 2>/dev/null | head -5 > /tmp/harness-tail.txt
+    while read -r f; do
       echo "--- $f" | tee -a "$LOG"; tail -40 "$f" | tee -a "$LOG"
-    done
+    done < /tmp/harness-tail.txt
+    set -e
     fail "the JVM harness failed: $REPO/android/app/build/harness/report.txt"
   fi
 fi
