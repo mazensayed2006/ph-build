@@ -97,6 +97,40 @@ jobs:
           adb -s emulator-5554 install -r -g "$APK"
           adb -s emulator-5556 install -r -g "$APK"
 
+      # THE PHONES KEEP THEIR IDENTITY BETWEEN RUNS (Main, 28/12 17:46). A fresh emulator has no
+      # identity and a CI account's key is sealed to 24 words nobody has, so the app data directory is
+      # carried over from the newest run that saved one. Install first (it creates the directory and
+      # its uid), then restore over it.
+      - name: restore the phones from the last run that saved them
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/snap
+          got=0
+          for id in $(gh run list --repo "$GITHUB_REPOSITORY" --workflow read-diag.yml --limit 30 --json databaseId --jq '.[].databaseId'); do
+            if gh run download "$id" --repo "$GITHUB_REPOSITORY" -n ph-data -D /tmp/snap >/dev/null 2>&1; then
+              echo "snapshot found in run $id"; got=1; break
+            fi
+          done
+          if [ "$got" = "0" ]; then echo "no saved snapshot yet - this run starts from a bare install"; fi
+          bash ci/snapshot.sh restore emulator-5554 /tmp/snap/a.tgz || true
+          bash ci/snapshot.sh restore emulator-5556 /tmp/snap/b.tgz || true
+
+      # CAN THE APP TOKEN WRITE SECRETS? Asked, not assumed (Main, 28/12 17:46): reading the repo's
+      # secrets public key is the same permission the write needs, and this prints the status without
+      # touching anything.
+      - name: can PH_APP_TOKEN write repository secrets?
+        env:
+          T: ${{ secrets.PH_APP_TOKEN }}
+        run: |
+          set -uo pipefail
+          code=$(curl -s -o /tmp/pk.json -w '%{http_code}' -H "Authorization: token $T" \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/secrets/public-key")
+          echo "secrets public-key with PH_APP_TOKEN: HTTP $code"
+          if [ "$code" = "200" ]; then echo "PH_APP_TOKEN CAN write repository secrets"; else echo "PH_APP_TOKEN CANNOT write repository secrets"; fi
+
       - name: the read step, and nothing else
         env:
           PH_CI_USER: ${{ secrets.PH_CI_USER }}
@@ -104,6 +138,23 @@ jobs:
           PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
           PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
         run: bash ci/read-diag.sh
+
+      - name: keep the phones for the next run
+        if: always()
+        run: |
+          set -uo pipefail
+          bash ci/snapshot.sh save emulator-5554 /tmp/snap-a.tgz || true
+          bash ci/snapshot.sh save emulator-5556 /tmp/snap-b.tgz || true
+
+      - name: keep the phones as an artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ph-data
+          if-no-files-found: warn
+          path: |
+            /tmp/snap-a.tgz
+            /tmp/snap-b.tgz
 
       - name: keep the screens
         if: always()
