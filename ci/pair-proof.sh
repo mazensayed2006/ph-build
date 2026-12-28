@@ -72,10 +72,34 @@ account(){ # serial prefix
   adb -s $s shell am start -n com.devicehealth.app/.NativeHealthActivity >/dev/null 2>&1
   sleep 10; dump $s $pre-hp 4
   echo "--- the health page reads:"; sed -n '1,6p' $W/$pre-hp-texts.txt
-  if has $pre-hp "Options"; then
-    tapf $s "Options" $pre-hp || true; sleep 3; dump $s $pre-menu 3
-    echo "--- the menu reads:"; sed -n '1,8p' $W/$pre-menu-texts.txt
-    if has $pre-menu "Account"; then tapf $s "Account" $pre-menu || true; sleep 9; fi
+
+  # THE ACCOUNT SCREEN IS BEHIND A GESTURE, NOT A MENU (NativeHealthActivity.wireHiddenAccountEntry):
+  # a press held on the battery percentage for three seconds arms the entry, and a tap on the device
+  # scan row inside the next five seconds opens the account screen. The Options menu was the wrong
+  # door - it opens Settings, which has no account row (his decision, 12:17) - and that is where the
+  # hand-over proof stopped with "the new phone shows no six digits".
+  local bp sp bx by sx sy
+  bp=$(press "$pre-hp" "100%"); [ -z "$bp" ] || [ "$bp" = "0 0" ] && bp=$(fx "$pre-hp" "100%")
+  if [ -n "$bp" ] && [ "$bp" != "0 0" ]; then
+    set -- $bp; bx=$1; by=$2
+    adb -s $s shell input swipe $bx $by $bx $by 3600
+    sleep 1
+    sp=$(press "$pre-hp" "Device scan"); [ -z "$sp" ] || [ "$sp" = "0 0" ] && sp=$(fx "$pre-hp" "Device scan")
+    if [ -n "$sp" ] && [ "$sp" != "0 0" ]; then
+      set -- $sp; sx=$1; sy=$2
+      adb -s $s shell input tap $sx $sy
+    fi
+    sleep 9
+  fi
+  dump $s $pre-menu 2
+  # the gesture is the door; if it did not open, the old path is still tried so a change on the health
+  # screen cannot leave this proof with no way in at all
+  if ! has $pre-menu "Link a new phone" && ! has $pre-menu "Sign out"; then
+    echo "--- the gesture did not open the account screen, trying the Options menu"
+    if has $pre-hp "Options"; then
+      tapf $s "Options" $pre-hp || true; sleep 3; dump $s $pre-menu 3
+      if has $pre-menu "Account"; then tapf $s "Account" $pre-menu || true; sleep 9; fi
+    fi
   fi
   dump $s $pre 4; shot $s $pre
   echo "--- the account screen reads:"; sed -n '1,12p' $W/$pre-texts.txt
