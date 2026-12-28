@@ -56,6 +56,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # OURS: NO BUILD SHIPS WITH THE APP LOCK.
+      #
+      # He removed it and made it permanent (28/12 02:05): «ومفيش اي بيلد ينزل بيه ابدا». The way it
+      # would come back is a merge from an older branch, quietly, so the tree is checked here and the
+      # build fails in seconds instead of shipping it. The PIN classes are not the feature - the page's
+      # own web lock still uses them - so what is refused is the row, its label, and the gate the app
+      # put in front of the chat.
+      - name: the app lock must not be in this tree
+        run: |
+          set -euo pipefail
+          bad=0
+          for pat in 'R\.string\.native_settings_pin\b' 'R\.string\.native_dash_lock_row\b' 'PinStore\.asksForPin'; do
+            if grep -rIn --include='*.java' --include='*.kt' -E "$pat" android/; then
+              echo "REFUSING: the App lock is back in this tree (matched $pat). No build ships with it."
+              bad=1
+            fi
+          done
+          exit $bad
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
