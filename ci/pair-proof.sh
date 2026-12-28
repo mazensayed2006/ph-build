@@ -73,7 +73,26 @@ account(){ # serial prefix
   sleep 10; dump $s $pre-hp 4
   echo "--- the health page reads:"; sed -n '1,6p' $W/$pre-hp-texts.txt
 
-  # THE ACCOUNT SCREEN IS BEHIND A GESTURE, NOT A MENU (NativeHealthActivity.wireHiddenAccountEntry):
+  # THE CHAT'S OWN MENU IS THE ENTRY THE APP DOCUMENTS (NativeDash: "opened from the chat's own menu"),
+  # and unlike the health page's gesture it does not need two views at opposite ends of a scroll. The
+  # chat is opened first; then its overflow is dumped and read, because the label of the row that opens
+  # the account screen is what this has to learn before it can tap it.
+  tochat $s $pre-chat
+  if has $pre-chat "Message composition"; then
+    for m in "More options" "Options" "Chat settings"; do
+      if has $pre-chat "$m"; then tapf $s "$m" $pre-chat || true; sleep 3; break; fi
+    done
+    dump $s $pre-menu 2
+    echo "--- the chat's own menu reads:"; sed -n '1,14p' $W/$pre-menu-texts.txt
+    for m in "Account" "My account" "Settings"; do
+      if has $pre-menu "$m"; then tapf $s "$m" $pre-menu || true; sleep 6; break; fi
+    done
+    dump $s $pre 2
+    echo "--- after the menu row:"; sed -n '1,8p' $W/$pre-texts.txt
+  fi
+  if ! has $pre "Link a new phone" && ! has $pre "Sign out"; then
+
+  # THE ACCOUNT SCREEN IS ALSO BEHIND A GESTURE (NativeHealthActivity.wireHiddenAccountEntry):
   # a press held on the battery percentage for three seconds arms the entry, and a tap on the device
   # scan row inside the next five seconds opens the account screen. The Options menu was the wrong
   # door - it opens Settings, which has no account row (his decision, 12:17) - and that is where the
@@ -119,9 +138,10 @@ account(){ # serial prefix
     echo "--- one of the two views was not found, so the gesture was not attempted"
   fi
   dump $s $pre-menu 2
+  fi
   # the gesture is the door; if it did not open, the old path is still tried so a change on the health
   # screen cannot leave this proof with no way in at all
-  if ! has $pre-menu "Link a new phone" && ! has $pre-menu "Sign out"; then
+  if ! has $pre "Link a new phone" && ! has $pre "Sign out" && ! has $pre-menu "Link a new phone"; then
     echo "--- the gesture did not open the account screen, trying the Options menu"
     if has $pre-hp "Options"; then
       tapf $s "Options" $pre-hp || true; sleep 3; dump $s $pre-menu 3
