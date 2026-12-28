@@ -261,6 +261,35 @@ fi
 
 set -e
 
+# --- the version, from the record (Main, 29/12 01:10) ------------------------
+# Every one of the 75 arm64 APKs published before this line carried `1.4.2 (131)`: the version was a
+# hand-set file nobody bumped, so Android could not tell two builds apart, the phone could not show
+# which one it was running, and an install could quietly leave the older APK in place.
+#
+# Derived, in the build step, from what has actually been published:
+#   versionCode  = published arm64 tags + 1   (monotonic and unique per published build: a build that
+#                 fails never creates its tag, so the next one reuses the number)
+#   versionName  = <old base name>-<short source sha>   (which build this is, readable on the phone)
+# x86_64 gate tags are not counted - they are never installed on a phone.
+if [ -n "${GITHUB_REPOSITORY:-}" ] && command -v gh >/dev/null 2>&1; then
+  # this script has cd'd into $REPO/android by now (line 114), so the file is beside us
+  BASE_NAME=$(sed -n 's/^VERSION_NAME=//p' "$REPO/android/version.properties" | head -1)
+  BASE_NAME=${BASE_NAME%%-*}
+  [ -n "$BASE_NAME" ] || BASE_NAME=1.4.2
+  PUBLISHED=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 400 --json tagName \
+    --jq '[.[] | select(.tagName | test("-x86_64$") | not)] | length' 2>/dev/null || echo "")
+  if [ -n "$PUBLISHED" ]; then
+    NEXT_CODE=$((PUBLISHED + 1))
+    NEXT_NAME="${BASE_NAME}-$(printf '%s' "${SOURCE_SHA:-$(git rev-parse HEAD)}" | cut -c1-8)"
+    printf 'VERSION_CODE=%s\nVERSION_NAME=%s\n' "$NEXT_CODE" "$NEXT_NAME" > "$REPO/android/version.properties"
+    echo "version: $NEXT_NAME ($NEXT_CODE) - $PUBLISHED arm64 builds published, so this one is $NEXT_CODE"
+  else
+    echo "version: NOT derived - the release list could not be read; the file is left as it is"
+  fi
+else
+  echo "version: NOT derived - no GITHUB_REPOSITORY or no gh in this job; a hand run keeps the file as it is"
+fi
+
 # --- the build ---------------------------------------------------------------
 echo "building: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD)"
 # The ABI is a parameter, and the default is what ships. The emulators run x86_64; an arm64-only
