@@ -67,7 +67,10 @@ jobs:
         run: |
           set -euo pipefail
           bad=0
-          for pat in 'R\.string\.native_settings_pin\b' 'R\.string\.native_dash_lock_row\b' 'PinStore\.asksForPin'; do
+          # the row on the health settings, the row on the account screen, and the gate the app put
+          # in front of the chat. NOT every use of the PIN: the recovery words are still shown behind
+          # it, and the page's own web lock still verifies it, and neither of those is the App lock.
+          for pat in 'R\.string\.native_settings_pin\b' 'R\.string\.native_dash_lock_row\b' 'PinStore\.asksForPin\(a, PinStore\.accountHasPin'; do
             if grep -rIn --include='*.java' --include='*.kt' -E "$pat" android/; then
               echo "REFUSING: the App lock is back in this tree (matched $pat). No build ships with it."
               bad=1
