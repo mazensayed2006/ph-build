@@ -81,6 +81,21 @@ composer() { # prefix -> the composer's coordinates
 }
 fx() { python3 "$W/where.py" "$W/$1.xml" find "$2" 2>/dev/null; }
 tapxy() { adb -s "$3" shell input tap "$1" "$2"; }
+# THE BUTTON, NOT THE SENTENCE THAT MENTIONS IT. where.py's `find` is a case-insensitive substring
+# search over every node, so "MAKE A NEW KEY" matches the dialog's own message ("This phone will make
+# a new key now. Older messages...") first and the tap lands in the middle of a paragraph - measured
+# on run 52311892043: TAP [MAKE A NEW KEY] at 540 1200 while the button sits at 770 1385, and the
+# dialog was still up after every tap. `press` mode only considers clickable nodes and prefers an
+# exact text match.
+tapbtn() { # prefix, label, serial
+  local p
+  p=$(python3 "$W/where.py" "$W/$1.xml" press "$2" 2>/dev/null)
+  if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [press $2] on $1"; return 1; fi
+  adb -s "$3" shell input tap $p
+  echo "TAP [press $2] at $p on $3"
+  sleep 2
+  return 0
+}
 tapf() {
   local p
   p=$(fx "$1" "$2")
@@ -119,9 +134,9 @@ mint() { # serial, prefix
   if has "$p-mint" "gets a new key" || has "$p-mint" "MAKE A NEW KEY"; then
     echo "the mint confirm is up on $s; tapping MAKE A NEW KEY"
     shot "$s" "$p-mint"
-    if ! tapf "$p-mint" "MAKE A NEW KEY" "$s"; then
+    if ! tapbtn "$p-mint" "MAKE A NEW KEY" "$s"; then
       # the dialog's right-hand action, measured on a 728x1578 screen
-      adb -s "$s" shell input tap 526 892
+      adb -s "$s" shell input tap 770 1385
     fi
     sleep 6
     dump "$s" "$p-mint-after"; shot "$s" "$p-mint-after"
