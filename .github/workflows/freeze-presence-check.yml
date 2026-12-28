@@ -1,0 +1,59 @@
+name: freeze presence check
+
+# OURS: one question, measured instead of read.
+#
+# His report: after he turns Freeze updates off, the other phone shows him online for a moment and
+# then stays at the frozen moment even while he is online. The client holds no frozen state (it draws
+# exactly what /api/presence answers), so the answer is either the worker still handing the frozen
+# row, or a stale app_seen. This asks the worker the question with the two CI accounts, which is the
+# same code path his account takes: freeze the first, read presence as the second, unfreeze, read
+# again. Every answer is printed whole, so the line either proves the worker or proves the client.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  presence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      U1: ${{ secrets.PH_CI_USER }}
+      P1: ${{ secrets.PH_CI_PASS }}
+      U2: ${{ secrets.PH_CI_USER_2 }}
+      P2: ${{ secrets.PH_CI_PASS_2 }}
+    steps:
+      - name: freeze, unfreeze, and what the other phone is told each time
+        run: |
+          set -uo pipefail
+          BASE=https://phone-health-preview.studentmailmail28.workers.dev
+          login() {
+            local u=$1 p=$2 l=$3
+            curl -sS -o /tmp/login-$l.json -X POST "$BASE/api/login" -H 'content-type: application/json' \
+              --data "$(jq -n --arg u "$u" --arg p "$p" '{username:$u,password:$p}')"
+            jq -r '.token // empty' /tmp/login-$l.json > /tmp/tok-$l.txt
+            echo "login $l: token $( [ -s /tmp/tok-$l.txt ] && echo yes || echo NO ) needsCode $(jq -r '.needsCode // "no"' /tmp/login-$l.json)"
+          }
+          presence() { # label
+            echo "--- presence as the peer, $1"
+            curl -sS -H "authorization: Bearer $(cat /tmp/tok-two.txt)" "$BASE/api/presence" | jq -c .
+          }
+          freeze() { # on/off
+            echo "--- freeze $1"
+            curl -sS -X POST -H "authorization: Bearer $(cat /tmp/tok-one.txt)" \
+              -H 'content-type: application/json' --data "{\"on\":$1}" "$BASE/api/freeze" | jq -c .
+          }
+          login "$U1" "$P1" one
+          login "$U2" "$P2" two
+          [ -s /tmp/tok-one.txt ] && [ -s /tmp/tok-two.txt ] || { echo "REFUSED: one of the two accounts did not sign in"; exit 1; }
+
+          presence "before anything"
+          freeze true
+          presence "while frozen (must be the frozen moment, online false)"
+          sleep 12
+          presence "still frozen, twelve seconds later (must be the same moment)"
+          freeze false
+          presence "the first poll after unfreezing (must be live: online true if the phone is up)"
+          sleep 12
+          presence "twelve seconds after unfreezing"
