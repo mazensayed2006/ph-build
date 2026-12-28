@@ -82,6 +82,15 @@ account(){ # serial prefix
   # "Last scan" and no "Not scanned yet" at all, so the second half of the gesture has nothing to tap -
   # which is why five runs never opened the account screen. A scan writes that line, so one is run
   # first and Back returns to the health page.
+  # THE LINE MAY BE BELOW THE FOLD. The dump ends at the "Device scan" row at y 2269-2337 on a 2400-tall
+  # screen, so anything under it is simply not in the dump - which reads exactly like "the line does
+  # not exist". The page is scrolled to the bottom first and dumped again before any of that is
+  # believed.
+  adb -s $s shell input swipe 540 1800 540 600 300; sleep 2
+  adb -s $s shell input swipe 540 1800 540 600 300; sleep 3
+  dump $s $pre-hp 1
+  echo "--- the health page after scrolling to the bottom:"; tail -6 $W/$pre-hp-texts.txt
+
   if ! has $pre-hp "Last scan" && ! has $pre-hp "Not scanned yet"; then
     echo "--- no last-scan line yet: running one device scan so the account entry has a view to tap"
     tapf $s "Device scan" $pre-hp || true
