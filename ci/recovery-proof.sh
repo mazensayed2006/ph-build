@@ -47,6 +47,7 @@ signin(){ # serial user pass prefix
   start $s
   for i in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
   dump $s $pre-s1 8
+  echo "--- $pre first screen reads:"; sed -n '1,10p' $W/$pre-s1-texts.txt
   if has $pre-s1 "Username" || has $pre-s1 "Sign in"; then
     local Ux Px
     Ux=$(python3 $W/where.py $W/$pre-s1.xml class 'android.widget.EditText#0')
@@ -56,6 +57,7 @@ signin(){ # serial user pass prefix
     adb -s $s shell input keyevent 66; sleep 8
   fi
   dump $s $pre-mint 3
+  echo "--- $pre after the form reads:"; sed -n '1,10p' $W/$pre-mint-texts.txt
   if has $pre-mint "This phone gets a new key"; then tapf $s "MAKE A NEW KEY" $pre-mint || true; sleep 8; fi
 }
 
@@ -86,6 +88,7 @@ account(){ # serial prefix: the chat's own menu -> Account
     done
   fi
   dump $s $pre 4; shot $s $pre
+  echo "--- $pre reads:"; sed -n '1,10p' $W/$pre-texts.txt
 }
 
 echo "##### 0. install on both"

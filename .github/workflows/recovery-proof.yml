@@ -118,9 +118,9 @@ jobs:
             *)        TAG="apk-$SHA-x86_64" ;;
           esac
           echo "release: $TAG"
-          mkdir -p /tmp/pair
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --dir /tmp/pair
-          ls -l /tmp/pair
+          mkdir -p /tmp/rec
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --dir /tmp/rec
+          ls -l /tmp/rec
 
       - name: the code, the move, and the old body
         env:
@@ -136,7 +136,7 @@ jobs:
         with:
           name: pair-proof
           path: |
-            /tmp/pair/*.png
-            /tmp/pair/*.txt
-            /tmp/pair/*.xml
+            /tmp/rec/*.png
+            /tmp/rec/*.txt
+            /tmp/rec/*.xml
           if-no-files-found: warn
