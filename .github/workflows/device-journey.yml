@@ -91,6 +91,10 @@ jobs:
           # the names the proof workflows already use, not a guess with a suffix
           PH_CI_USER: ${{ secrets.PH_CI_USER }}
           PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+          # the other phone, so the journey can freeze that account from here and photograph what the
+          # header draws while it is frozen (step 4b)
+          PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
+          PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
         run: |
           set -euo pipefail
           APK="$(ls apk/*.apk | head -1)"

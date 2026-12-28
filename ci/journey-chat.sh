@@ -112,6 +112,53 @@ if ! wait_layout_until "$OUT/02-chat-open.json" \
 fi
 shot "02-chat-open"
 
+step "4b. the presence line: live, frozen, and back"
+# HIS REPORT (28/12 12:20): with Freeze on, the online/last-seen sentence under the name disappears on
+# her phone instead of holding the moment the switch was turned on; with it off she sees him online.
+# The worker's answer is measured from the host and is correct, so this captures what the app DRAWS in
+# each state - the header's title and subtitle text, plus a screen - by freezing the other account from
+# here while the chat is open on the device. It captures and decides nothing; it is not a pass/fail
+# step, and it needs the two CI accounts to be each other's peer.
+BASE="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}"
+freeze_login() { # user pass -> token
+  jq -n --arg u "$1" --arg p "$2" '{username:$u,password:$p}' \
+    | curl -sS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null \
+    | jq -r '.token // empty' 2>/dev/null
+}
+freeze_set() { # token on
+  curl -sS -X POST "$BASE/api/freeze" -H "Authorization: Bearer $1" \
+    -H 'content-type: application/json' -d "{\"on\":$2}" 2>/dev/null | jq -c '.' 2>/dev/null
+}
+header_line() { # header_line <file> <label>
+  layout "$1"
+  local title subtitle
+  title=$(nodes "$1" | jq -r '[.[] | select((.["resource-id"] // "") | endswith(":id/title"))][0] | .text // .["content-desc"] // "<none>"')
+  subtitle=$(nodes "$1" | jq -r '[.[] | select((.["resource-id"] // "") | endswith(":id/subtitle"))][0] | .text // .["content-desc"] // "<none>"')
+  printf '  %-8s title=%q presence=%q\n' "$2" "${title:-<empty>}" "${subtitle:-<empty>}"
+  printf -- '- **%s**: title `%s` presence `%s`\n' "$2" "${title:-<empty>}" "${subtitle:-<empty>}" >> "$SUMMARY"
+}
+if [ -z "${PH_CI_USER_2:-}" ] || [ -z "${PH_CI_PASS_2:-}" ]; then
+  echo "  the other account is not in this job; the freeze line was not captured"
+else
+  T2=$(freeze_login "$PH_CI_USER_2" "$PH_CI_PASS_2")
+  if [ -z "$T2" ]; then
+    echo "  could not sign in as the other account; the freeze line was not captured"
+  else
+    sleep 7
+    header_line "$OUT/07-line-live.json" "live"
+    shot "07-line-live"
+    echo "  freeze on: $(freeze_set "$T2" true)"
+    sleep 9
+    header_line "$OUT/07-line-frozen.json" "frozen"
+    shot "07-line-frozen"
+    echo "  freeze off: $(freeze_set "$T2" false)"
+    sleep 9
+    header_line "$OUT/07-line-back.json" "back"
+    shot "07-line-back"
+    echo "  07-freeze-line captured (a screenshot and a dump per state; nothing here can fail the journey)"
+  fi
+fi
+
 step "5. type the message"
 if [ -n "$INPUT_SELECTOR" ]; then
   SEL="$INPUT_SELECTOR"
