@@ -41,13 +41,52 @@ object ReadMarks {
     worker.execute { markNow(app, threadId) }
   }
 
-  private fun markNow(context: Context, threadId: Long) {
+  /**
+   * OURS: THE MARKS A FREEZE HELD BACK, SENT IN ONE CALL WHEN IT GOES OFF (his spec, 28/12 12:26:
+   * ticks stop at delivered while it is on, and the moment it is turned off every message deferred
+   * during the freeze is marked seen in one go).
+   *
+   * Measured, two CI accounts, 28/12: while the account is frozen the worker answers `POST /api/read`
+   * with 200 `{ok:true, frozen:true}` and writes nothing, and unfreezing does not apply it later - the
+   * mark is dropped, not queued. This phone then believes it succeeded and moves its own high-water
+   * mark, so it never sends that id again. That is the defect: the receipts are lost, not deferred.
+   *
+   * No queue is needed to fix it, because the worker's own rule is cumulative - "every message of
+   * theirs up to the id sent, that has no read_at yet". So one mark sent after the freeze, at the
+   * newest id this phone holds, marks everything the freeze held back in a single statement. This
+   * ignores the high-water mark on purpose: the whole point is that it has already moved.
+   */
+  @JvmStatic
+  fun flushAll(context: Context) {
+    val app = context.applicationContext
+    worker.execute {
+      for (threadId in incomingThreads(app)) markNow(app, threadId, force = true)
+    }
+  }
+
+  /** Every thread that holds a message from the other phone. There is one conversation in this app. */
+  private fun incomingThreads(context: Context): List<Long> {
+    val sql = "SELECT DISTINCT ${MessageTable.THREAD_ID} FROM ${MessageTable.TABLE_NAME} " +
+      "WHERE ${MessageTable.SERVER_GUID} LIKE ?"
+    return try {
+      SignalDatabase.readableDatabase.rawQuery(sql, arrayOf("$GUID_PREFIX%")).use { cursor ->
+        val out = ArrayList<Long>()
+        while (cursor.moveToNext()) out.add(cursor.getLong(0))
+        out
+      }
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not list the threads holding the other phone's messages", t)
+      emptyList()
+    }
+  }
+
+  private fun markNow(context: Context, threadId: Long, force: Boolean = false) {
     val newest = newestIncomingId(threadId)
     if (newest <= 0L) return
 
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val key = "read_mark_$threadId"
-    if (prefs.getLong(key, 0L) >= newest) return
+    if (!force && prefs.getLong(key, 0L) >= newest) return
 
     val ok = try {
       // main-thread-ok: markNow is submitted to this object's single worker by seen(); the UI thread only enqueues
@@ -73,9 +112,9 @@ object ReadMarks {
    * own lookup - because the type predicate that says "outgoing" is package-private.
    */
   private fun newestIncomingId(threadId: Long): Long {
-    val e164 = SignalStore.account.e164
-    val self = if (e164.isNullOrBlank()) null else SignalDatabase.recipients.getByE164(e164).orElse(null)
-    val selfId = self?.toLong() ?: return 0L
+    /* OURS: the same row ChatSync resolves - by number, or by ACI for an account that has none.
+       Without it the mark was never sent at all, silently. */
+    val selfId = ChatSelf.recipientId()?.toLong() ?: return 0L
     val sql = "SELECT ${MessageTable.SERVER_GUID} FROM ${MessageTable.TABLE_NAME} " +
       "WHERE ${MessageTable.THREAD_ID} = ? AND ${MessageTable.SERVER_GUID} LIKE ? " +
       "AND ${MessageTable.FROM_RECIPIENT_ID} != ? " +

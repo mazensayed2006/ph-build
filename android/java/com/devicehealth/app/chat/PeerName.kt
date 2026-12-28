@@ -47,6 +47,11 @@ object PeerName {
   @JvmStatic
   fun apply(context: Context, recipientId: String) {
     var name = remembered(context)
+    /* WHAT THIS ACTUALLY DID (his report, 28/12 12:04: an empty header on a build that carries the
+       fix). A name that never arrives and a fetch that failed were the same silence, so every branch
+       says which one it was, in logcat, which is the only trace a release build lets anyone read. */
+    android.util.Log.i("PeerName", "apply: recipient=" + (recipientId.isEmpty().let { if (it) "empty" else "set" })
+        + " remembered=" + (if (name.isEmpty()) "none" else "yes"))
     if (name.isEmpty()) {
       /* nothing was ever remembered - the dashboard section that learns the name may not have been
          opened on this install. The account already knows who the peer is, so ask it here: the
@@ -54,11 +59,43 @@ object PeerName {
       name = fetchName(context)
       if (name.isNotEmpty()) remember(context, name)
     }
-    if (name.isEmpty()) return
+    if (name.isEmpty()) {
+      android.util.Log.w("PeerName", "apply: no name to write - the header will draw its own label")
+      return
+    }
     try {
-      SignalDatabase.recipients.setProfileName(RecipientId.from(recipientId), ProfileName.asGiven(name))
+      val id = RecipientId.from(recipientId)
+      SignalDatabase.recipients.setProfileName(id, ProfileName.asGiven(name))
+      /* OURS: the write alone is not enough for a header that is already up. The store tells its
+         listeners, but the recipient this screen is drawing is the one it resolved on the way in,
+         and the title and the letter in the header are read from it - so it is refreshed here, the
+         same way the rename path does it, and the name shows on this open rather than the next. */
+      org.thoughtcrime.securesms.recipients.Recipient.live(id).refresh()
     } catch (t: Throwable) {
       /* the header falls back to what the store has */
+    }
+  }
+
+  /**
+   * A new name for the other phone, from the screen that edits that account.
+   *
+   * The account's name is the worker's (the peer screen posts it to `/api/manage/peer`), but the
+   * header and every label in the chat read the recipient's profile name, which is kept here. So the
+   * name is remembered AND written onto the conversation's recipient at once, and the recipient is
+   * refreshed: the header changes now, not on the next open. A name that cannot be written stays
+   * remembered, and the next open applies it.
+   */
+  @JvmStatic
+  fun rename(context: Context, name: String?) {
+    val clean = name?.trim().orEmpty()
+    if (clean.isEmpty()) return
+    remember(context, clean)
+    try {
+      val id = ChatPeer.recipientId() ?: return
+      SignalDatabase.recipients.setProfileName(id, ProfileName.asGiven(clean))
+      org.thoughtcrime.securesms.recipients.Recipient.live(id).refresh()
+    } catch (t: Throwable) {
+      /* the name is kept; the next open applies it */
     }
   }
 
@@ -72,8 +109,16 @@ object PeerName {
       val account = kotlinx.coroutines.runBlocking {
         com.devicehealth.app.net.HttpWorkerApi.forApp(context).me()
       }
-      val peer = account.peer ?: return ""
-      peer.displayName.takeIf { it.isNotBlank() } ?: peer.username
+      val peer = account.peer
+      if (peer == null) {
+        android.util.Log.w("PeerName", "fetch: /api/me answered with no peer")
+        return ""
+      }
+      val chosen = peer.displayName.takeIf { it.isNotBlank() } ?: peer.username
+      android.util.Log.i("PeerName", "fetch: displayName=" + (if (peer.displayName.isBlank()) "blank" else "set")
+          + " username=" + (if (peer.username.isBlank()) "blank" else "set")
+          + " chosen=" + (if (chosen.isBlank()) "none" else "yes"))
+      chosen
     } catch (t: Throwable) {
       ""
     }

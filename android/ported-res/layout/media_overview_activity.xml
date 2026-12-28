@@ -6,6 +6,12 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
+    <!-- OURS: NO inverse_primary ON A BLACK SCREEN. This layout painted its sort label, its sort
+         arrow and the grid/list toggle with `signal_inverse_primary`, which this app defines as
+         core_black - so on the screen's black background "Newest", the arrow and the toggle were
+         black on black, and the tab indicator was too. Their dark theme defines that colour light;
+         ours aliases it to black for other screens, so the fix belongs here rather than in the
+         resource: the foregrounds are the theme's text colours, and the indicator is the accent. -->
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/appBarLayout"
         android:layout_width="0dp"
@@ -31,7 +37,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/signal_colorBackground"
-            app:tabIndicatorColor="@color/signal_inverse_primary"
+            app:tabIndicatorColor="@color/signal_colorPrimary"
             app:tabIndicatorFullWidth="false"
             app:tabMode="scrollable"
             app:tabSelectedTextColor="@color/signal_text_primary"
@@ -58,7 +64,7 @@
             android:layout_marginBottom="12dp"
             android:gravity="center_vertical"
             android:textAppearance="@style/TextAppearance.Signal.Body1.Bold"
-            android:textColor="@color/signal_inverse_primary"
+            android:textColor="@color/signal_text_primary"
             android:textStyle="bold"
             app:layout_constraintStart_toStartOf="@+id/sorting"
             app:layout_constraintTop_toTopOf="parent"
@@ -70,7 +76,7 @@
             android:layout_height="16dp"
             android:layout_marginStart="8dp"
             android:importantForAccessibility="no"
-            android:tint="@color/signal_inverse_primary"
+            android:tint="@color/signal_text_primary"
             app:layout_constraintBottom_toBottomOf="@+id/sort_order"
             app:layout_constraintStart_toEndOf="@+id/sort_order"
             app:layout_constraintTop_toTopOf="@+id/sort_order"
@@ -98,7 +104,7 @@
                 android:contentDescription="@string/MediaOverviewActivity_Grid_view_description"
                 android:focusable="true"
                 android:gravity="center_vertical"
-                android:tint="@color/signal_inverse_primary"
+                android:tint="@color/signal_text_primary"
                 android:visibility="visible"
                 app:srcCompat="@drawable/symbol_grid_square_24" />
 
@@ -112,7 +118,7 @@
                 android:contentDescription="@string/MediaOverviewActivity_List_view_description"
                 android:focusable="true"
                 android:gravity="center_vertical"
-                android:tint="@color/signal_inverse_primary"
+                android:tint="@color/signal_text_primary"
                 android:visibility="gone"
                 app:srcCompat="@drawable/symbol_list_bullet_24" />
 

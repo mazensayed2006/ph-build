@@ -62,13 +62,16 @@ public class CrashActivity extends Activity {
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         buttons.setGravity(Gravity.CENTER);
 
-        /* the crash goes out with the rest of the run: the same file the report screen shares,
-           built from here so the person looking at the crash does not have to find another screen */
+        /* the crash goes out with the rest of the run: the full record, built from here so the
+           person looking at the crash does not have to find another screen. This is the deliberate
+           action the full record lives behind - the neutral Share on Diagnostics is a different
+           button on a different screen, and a crash is exactly the case where the trace is the
+           point. */
         Button share = new Button(this);
         share.setText(R.string.diag_share);
         share.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
-                DiagActivity.shareFrom(CrashActivity.this);
+                DiagActivity.fullFrom(CrashActivity.this);
             }
         });
         buttons.addView(share);
