@@ -41,8 +41,10 @@ jobs:
               | jq -r --argjson id "$2" '(.messages // []) | map(select(.id == $id)) | (.[0] // {}) | {readAt: (.readAt // null), deliveredAt: (.deliveredAt // null), mine: .mine} | tostring'
           }
           echo "=== a message from the second account, then a read mark sent WHILE FROZEN"
-          MSG=$(curl -sS -X POST "$B/api/send" -H "Authorization: Bearer $T2" -H 'content-type: application/json' \
-                -d "{\"kind\":\"text\",\"body\":\"receipt probe $(date +%s)\"}" | jq -r '.id // empty')
+          SENT=$(curl -sS -X POST "$B/api/send" -H "Authorization: Bearer $T2" -H 'content-type: application/json' \
+                -d "{\"kind\":\"text\",\"body\":\"receipt probe $(date +%s)\"}")
+          echo "send answered: $SENT"
+          MSG=$(printf '%s' "$SENT" | jq -r '(.id // .msg.id // .message.id // .mid // empty)')
           echo "sent id=$MSG"
           [ -n "$MSG" ] || { echo "the send did not return an id"; exit 1; }
           echo "freeze on: $(curl -sS -X POST "$B/api/freeze" -H "Authorization: Bearer $T1" -H 'content-type: application/json' -d '{"on":true}')"
