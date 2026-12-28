@@ -81,66 +81,21 @@ class RefreshOwnProfileJob private constructor(parameters: Parameters) : BaseJob
 
   @Throws(Exception::class)
   override fun onRun() {
+    /* OURS. There is no Signal profile to refresh: the own profile in this app is the worker's
+       account row, and the bridge answers 404 to every `/v1/profile/...` (src/bridge.js). The name and
+       the picture the app shows are read from `GET /api/me` (NativeProfile, NativeAccount), and they
+       are written by ProfileUtil.uploadProfile -> WorkerProfile, so there is nothing here to fetch.
+       The job still finishes cleanly rather than retrying a 404 forever; if a Signal profile ever
+       becomes readable again, this is the one place that has to stop returning early.
+
+       Left behind, deliberately: the about/emoji, badges, phone-number-sharing and profile-key
+       credential handling that lived in the body of this method. None of it is displayed anywhere in
+       this app, and none of it can be verified without a Signal server. */
     if (!SignalStore.account.isRegistered || SignalStore.account.aci == null) {
       Log.w(TAG, "Not yet registered!")
       return
     }
-
-    if ((SignalStore.svr.hasPin() || SignalStore.account.restoredAccountEntropyPool || SignalStore.account.restoredAccountEntropyPoolFromPrimary) && !SignalStore.svr.hasOptedOut() && SignalStore.storageService.lastSyncTime == 0L) {
-      Log.i(TAG, "Registered with PIN or AEP but haven't completed storage sync yet.")
-      return
-    }
-
-    if (!SignalStore.registration.hasUploadedProfile && SignalStore.account.isPrimaryDevice) {
-      Log.i(TAG, "Registered but haven't uploaded profile yet.")
-      return
-    }
-
-    val self = Recipient.self()
-
-    val profileAndCredential: ProfileAndCredential
-    try {
-      profileAndCredential = ProfileUtil.retrieveProfileSync(context, self, getRequestType(self), false)
-    } catch (e: IllegalStateException) {
-      Log.w(TAG, "Unexpected exception result from profile fetch. Skipping.")
-      return
-    }
-
-    val profile = profileAndCredential.getProfile()
-
-    if (Util.isEmpty(profile.name) &&
-      Util.isEmpty(profile.avatar) &&
-      Util.isEmpty(profile.about) &&
-      Util.isEmpty(profile.aboutEmoji)
-    ) {
-      Log.w(TAG, "The profile we retrieved was empty! Ignoring it.")
-
-      if (!self.profileName.isEmpty()) {
-        Log.w(TAG, "We have a name locally. Scheduling a profile upload.")
-        AppDependencies.jobManager.add(ProfileUploadJob.create())
-      } else {
-        Log.w(TAG, "We don't have a name locally, either!")
-      }
-
-      return
-    }
-
-    setProfileName(profile.name)
-    setProfileAbout(profile.about, profile.aboutEmoji)
-    setProfileAvatar(ProfileAvatarUrl.fromPath(profile.avatar))
-    setProfileCapabilities(profile.capabilities)
-    setProfileBadges(profile.badges)
-    ensureUnidentifiedAccessCorrect(profile.unidentifiedAccess, profile.unrestrictedUnidentifiedAccess)
-    ensurePhoneNumberSharingIsCorrect(profile.phoneNumberSharing)
-
-    profileAndCredential.getExpiringProfileKeyCredential()
-      .ifPresent { setExpiringProfileKeyCredential(self, ProfileKeyUtil.getSelfProfileKey(), it) }
-
-    SignalStore.registration.hasDownloadedProfile = true
-
-    StoryOnboardingDownloadJob.enqueueIfNeeded()
-
-    checkUsernameIsInSync()
+    Log.i(TAG, "Own profile is the worker account row; nothing to refresh from Signal.")
   }
 
   override fun onShouldRetry(e: Exception): Boolean {

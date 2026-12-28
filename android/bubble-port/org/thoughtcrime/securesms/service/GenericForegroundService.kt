@@ -49,7 +49,7 @@ class GenericForegroundService : Service() {
     private const val ACTION_STOP = "stop"
 
     private val NEXT_ID = AtomicInteger()
-    private val DEFAULT_ENTRY = Entry("", null, NotificationChannels.getInstance().OTHER, R.drawable.ic_notification, -1, 0, 0, false)
+    private val DEFAULT_ENTRY = Entry("", null, NotificationChannels.getInstance().OTHER, R.drawable.ic_notification_device, -1, 0, 0, false)
 
     /**
      * Waits for {@param delayMillis} ms before starting the foreground task.

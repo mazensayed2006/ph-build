@@ -52,7 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      SOURCE_SHA: 231fa93995f98a50fa86bf4d67db35b0416ca35b
+      SOURCE_SHA: 30e987d2386a9a1d2c4a8531dd21b8c1d412461b
     steps:
       - uses: actions/checkout@v4
 
