@@ -1,0 +1,67 @@
+name: freeze probe
+
+# WHAT THE WORKER ANSWERS FOR A FROZEN ACCOUNT, read from the other side.
+#
+# His report (28/12 12:20): with Freeze on, the online/last-seen line disappears on her phone instead
+# of holding the moment the switch was turned on. The app draws "online", "last seen <clock>" or
+# nothing, and only from the peer block of GET /api/presence - so this asks the worker the same
+# question her phone asks, before, during and after a freeze on the other account, and prints the
+# block. No emulator, no APK: three logins and nine requests.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: ask the worker what a frozen account looks like from the other phone
+        env:
+          PH_BASE: https://phone-health-preview.studentmailmail28.workers.dev
+          U1: ${{ secrets.PH_CI_USER }}
+          P1: ${{ secrets.PH_CI_PASS }}
+          U2: ${{ secrets.PH_CI_USER_2 }}
+          P2: ${{ secrets.PH_CI_PASS_2 }}
+        run: |
+          set -u
+          login() { # user pass -> token on stdout
+            jq -n '{username: env.U, password: env.P}' \
+              | U="$1" P="$2" jq -n '{username: env.U, password: env.P}' > /tmp/b.json
+            U="$1" P="$2" bash -c 'jq -n "{username: env.U, password: env.P}"' > /tmp/b.json
+            curl -sS -X POST "$PH_BASE/api/login" -H 'content-type: application/json' --data @/tmp/b.json
+          }
+          echo "=== who the two accounts are"
+          echo "u1=${U1:0:3}... u2=${U2:0:3}..."
+          R1=$(login "$U1" "$P1"); T1=$(printf '%s' "$R1" | jq -r '.token // empty')
+          R2=$(login "$U2" "$P2"); T2=$(printf '%s' "$R2" | jq -r '.token // empty')
+          if [ -z "$T1" ] || [ -z "$T2" ]; then
+            echo "login failed: u1=$(printf '%s' "$R1" | head -c 200) u2=$(printf '%s' "$R2" | head -c 200)"
+            exit 1
+          fi
+          echo "both logged in"
+          pres() { # token label
+            echo "--- presence seen by $2:"
+            curl -sS "$PH_BASE/api/presence" -H "Authorization: Bearer $1" \
+              | jq -c '{ok, peer: (.peer // null)}'
+          }
+          freeze() { # token on label
+            echo "--- freeze on=$2 by $3:"
+            curl -sS -X POST "$PH_BASE/api/freeze" -H "Authorization: Bearer $1" \
+              -H 'content-type: application/json' -d "{\"on\":$2}" | jq -c '.'
+          }
+          echo "=== before anything"
+          pres "$T2" "u2 (looking at u1)"
+          echo "=== freeze on, on u1"
+          freeze "$T1" true "u1"
+          sleep 2
+          pres "$T2" "u2 (looking at u1, u1 frozen)"
+          pres "$T1" "u1 (looking at u2, should be unaffected)"
+          echo "=== freeze off, on u1"
+          freeze "$T1" false "u1"
+          sleep 2
+          pres "$T2" "u2 (looking at u1, u1 unfrozen)"
+          echo "=== leave u1 unfrozen"
+          curl -sS "$PH_BASE/api/me" -H "Authorization: Bearer $T1" | jq -c '{frozenAt: (.frozenAt // .user.frozenAt // null)}' || true
