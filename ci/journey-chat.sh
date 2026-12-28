@@ -158,6 +158,28 @@ fi
 shot "04-sent"
 ok "message '$MESSAGE' is present in the conversation layout"
 
+# OURS: THE ATTACHMENT SHEET, OPEN, WITH NOTHING ASSERTED.
+#
+# His report is that the sheet's labels are missing or clipped, and no run has ever had the sheet open -
+# the icons in the last screenshot are the keyboard's own toolbar, not our sheet. So this opens it,
+# captures the screen and the layout dump, and decides nothing. It stays out of the pass/fail path until
+# we know what it shows, and the name is the point: 05-attach-sheet.
+(
+  set +e
+  echo
+  echo "## 05-attach-sheet (recorded, not judged)"
+  if android input tap ${DEV[@]+"${DEV[@]}"} 'id=*attach*' 2>/dev/null; then
+    echo "  tapped the attach button by selector"
+  else
+    echo "  no attach selector matched; tapping attach_button's reported centre on a 1080x2400 layout"
+    adb ${ANDROID_SERIAL:+-s "$ANDROID_SERIAL"} shell input tap 990 1438
+  fi
+  sleep 3
+  layout "$OUT/05-attach-sheet.json"
+  shot "05-attach-sheet"
+  echo "  05-attach-sheet captured (a screenshot and a dump; nothing here can fail the journey)"
+) || true
+
 printf '\nJourney passed.\n' >> "$SUMMARY"
 cat "$SUMMARY"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"; fi
