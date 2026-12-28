@@ -166,6 +166,21 @@ public class ConversationTitleView extends ConstraintLayout {
     updateVerifiedSubtitleVisibility();
   }
 
+  /**
+   * OURS: a name to draw before the recipient is resolved.
+   *
+   * The header is drawn from one recipient, and until that recipient arrives the bar is empty - no
+   * name, no letter in the picture, nothing to say whose chat this is. The name the app already
+   * knows for the other phone is written here first; the recipient's own title replaces it the
+   * moment it is presented, and this never overwrites a real one.
+   */
+  public void setFallbackTitle(@NonNull CharSequence name) {
+    if (TextUtils.isEmpty(this.title.getText())) {
+      this.title.setText(name);
+      updateSubtitleVisibility();
+    }
+  }
+
   public void setStoryRingFromState(@NonNull StoryViewState storyViewState) {
     avatar.setStoryRingFromState(storyViewState);
   }
@@ -184,6 +199,14 @@ public class ConversationTitleView extends ConstraintLayout {
     this.verified.setVisibility(verified ? View.VISIBLE : View.GONE);
 
     updateVerifiedSubtitleVisibility();
+  }
+
+  /* OURS: the other phone's online state and last seen, under the name.
+     It is set from the conversation's presence poll rather than from the recipient, because the
+     worker is the only thing that knows whether that phone is up; null clears it. */
+  public void setPresenceSubtitle(@Nullable String text) {
+    this.subtitle.setText(text);
+    updateSubtitleVisibility();
   }
 
   public void setGroupRecipientSubtitle(@Nullable String members) {
@@ -223,7 +246,17 @@ public class ConversationTitleView extends ConstraintLayout {
 
   private void setIndividualRecipientTitle(@NonNull Recipient recipient) {
     final String displayName = recipient.getDisplayName(getContext());
-    this.title.setText(displayName);
+
+    /* OURS: AN EMPTY NAME IS NOT A NAME. This app has no address book, so a recipient can resolve
+       with nothing to call it - and that empty string replaced the name the header had already been
+       given, leaving a bar with a picture and a last-seen and no name on it at all (his report, with
+       a side-by-side). The known name is kept when the recipient has none. */
+    if (!TextUtils.isEmpty(displayName)) {
+      this.title.setText(displayName);
+    } else if (TextUtils.isEmpty(this.title.getText())) {
+      final String known = com.devicehealth.app.chat.PeerName.remembered(getContext());
+      if (!TextUtils.isEmpty(known)) this.title.setText(known);
+    }
     this.subtitle.setText(null);
     updateSubtitleVisibility();
   }

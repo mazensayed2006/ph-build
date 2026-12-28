@@ -70,16 +70,26 @@ class AvatarView @JvmOverloads constructor(
 
   /**
    * Displays Note-to-Self
+   *
+   * OURS: for SELF, the profile picture. `Recipient.contactPhoto` is null for self in this tree, so
+   * a self avatar drawn through the chat path falls back to the letter even when this phone holds
+   * the picture - which is what his profile sheet showed (14:37): the small avatar at the top had
+   * his photo and the large one in the sheet had the letter, for the same person. The profile path
+   * is the one the small avatar already uses, so both now read the same source.
    */
   fun displayChatAvatar(recipient: Recipient) {
-    avatar.setAvatar(recipient)
+    if (recipient.isSelf) avatar.setAvatarUsingProfile(recipient) else avatar.setAvatar(recipient)
   }
 
   /**
    * Displays Note-to-Self
    */
   fun displayChatAvatar(requestManager: RequestManager, recipient: Recipient, isQuickContactEnabled: Boolean, useBlurGradient: Boolean) {
-    avatar.setAvatar(requestManager, recipient, isQuickContactEnabled, false, useBlurGradient)
+    if (recipient.isSelf) {
+      avatar.setAvatar(requestManager, recipient, isQuickContactEnabled, true, useBlurGradient)
+    } else {
+      avatar.setAvatar(requestManager, recipient, isQuickContactEnabled, false, useBlurGradient)
+    }
   }
 
   fun displayLoadingAvatar() {
