@@ -33,7 +33,12 @@ install_and_signin() { # serial, user, pass, prefix
   local s=$1 u=$2 p=$3 pre=$4
   adb -s "$s" install -r -g "$APK" >/dev/null 2>&1
   adb -s "$s" shell pm clear com.devicehealth.app >/dev/null 2>&1
-  PH_SERIAL=$s PH_USER=$u PH_PASS=$p bash "$HERE/setup-fresh-install.sh" > "$W/$pre-setup.log" 2>&1 || echo "setup on $s: see $pre-setup.log"
+  # THE SCRIPT'S OWN CONTRACT, AND ITS OWN DEVICE. It reads PH_CI_USER/PH_CI_PASS and calls plain `adb`,
+  # which with two emulators attached answers "more than one device" and does nothing at all - measured
+  # on the first run of this script: both phones stayed on the launcher, every tap missed, and the dumps
+  # were identical. ANDROID_SERIAL is what adb honours.
+  ANDROID_SERIAL=$s PH_CI_USER=$u PH_CI_PASS=$p bash "$HERE/setup-fresh-install.sh" > "$W/$pre-setup.log" 2>&1 \
+    || echo "setup on $s: see $pre-setup.log"
   # the chat is one tap from the health page
   for j in 1 2 3 4 5; do adb -s "$s" shell input tap 500 400; sleep 1; done
   sleep 8

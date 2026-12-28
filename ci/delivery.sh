@@ -424,7 +424,10 @@ if [ "${PH_PIN:-0}" = "1" ]; then
   echo "##### PIN 2: B re-keys - pm clear, sign in, MAKE A NEW KEY (no reinstall)"
   sh $B pm clear com.devicehealth.app >/dev/null 2>&1
   sleep 2
-  PH_SERIAL=$B bash "$HERE/setup-fresh-install.sh" > "$W/pin-setup.log" 2>&1 \
+  # ANDROID_SERIAL, not PH_SERIAL: setup-fresh-install.sh calls plain `adb`, and with two emulators
+  # attached that answers "more than one device" and does nothing. It also reads PH_CI_USER/PH_CI_PASS.
+  ANDROID_SERIAL=$B PH_CI_USER="$PH_CI_USER_2" PH_CI_PASS="$PH_CI_PASS_2" \
+    bash "$HERE/setup-fresh-install.sh" > "$W/pin-setup.log" 2>&1 \
     || fail "the cleared phone could not sign in again (see pin-setup.log)"
   to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b2 || fail "B did not get back to the chat after re-keying"
   dump $B b2-after; shot $B b2-after
