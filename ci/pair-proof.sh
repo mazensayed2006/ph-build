@@ -90,7 +90,7 @@ account(){ # serial prefix
     dump $s $pre 2
     echo "--- after the menu row:"; sed -n '1,8p' $W/$pre-texts.txt
   fi
-  if ! has $pre "Link a new phone" && ! has $pre "Sign out"; then
+  if ! has $pre "Pairing" && ! has $pre "Sign out"; then
 
   # THE ACCOUNT SCREEN IS ALSO BEHIND A GESTURE (NativeHealthActivity.wireHiddenAccountEntry):
   # a press held on the battery percentage for three seconds arms the entry, and a tap on the device
@@ -129,7 +129,7 @@ account(){ # serial prefix
     adb -s $s shell "input swipe $bx $by $bx $by 3600; input swipe 540 1800 540 600 300; input swipe 540 1800 540 600 300; input tap $sx $sy"
     echo "--- pressed the battery number at $bx $by, scrolled down, tapped $sx $sy"
     sleep 8; dump $s $pre-menu 1
-    if has $pre-menu "Link a new phone" || has $pre-menu "Sign out"; then
+    if has $pre-menu "Pairing" || has $pre-menu "Sign out"; then
       echo "--- the account screen opened"; hit=1
     else
       echo "--- the account screen did not open; the screen reads:"; sed -n '1,3p' $W/$pre-menu-texts.txt
@@ -141,7 +141,7 @@ account(){ # serial prefix
   fi
   # the gesture is the door; if it did not open, the old path is still tried so a change on the health
   # screen cannot leave this proof with no way in at all
-  if ! has $pre "Link a new phone" && ! has $pre "Sign out" && ! has $pre-menu "Link a new phone"; then
+  if ! has $pre "Pairing" && ! has $pre "Sign out" && ! has $pre-menu "Pairing"; then
     echo "--- the gesture did not open the account screen, trying the Options menu"
     if has $pre-hp "Options"; then
       tapf $s "Options" $pre-hp || true; sleep 3; dump $s $pre-menu 3
@@ -190,7 +190,7 @@ fi
 
 echo "##### 2. A is the NEW phone: open the account screen and the hand-over row"
 account $A a-dash
-tapf $A "Link a new phone" a-dash || echo "MISS the hand-over row on the account screen"
+tapf $A "Pairing" a-dash || echo "MISS the Pairing row on the account screen"
 sleep 3; dump $A a-choose 3
 tapf $A "NEW phone" a-choose || tapf $A "ده التليفون الجديد" a-choose || true
 sleep 4; dump $A a-code 3; shot $A a-code
@@ -200,7 +200,7 @@ echo "the six digits on A: ${CODE:-none}"
 
 echo "##### 3. B is the OLD phone: take the code"
 account $B b-dash
-tapf $B "Link a new phone" b-dash || echo "MISS the hand-over row on B"
+tapf $B "Pairing" b-dash || echo "MISS the hand-over row on B"
 sleep 3; dump $B b-choose 3
 tapf $B "OLD phone" b-choose || tapf $B "ده التليفون القديم" b-choose || true
 sleep 4; dump $B b-enter 3; shot $B b-enter
