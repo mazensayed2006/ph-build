@@ -88,13 +88,17 @@ jobs:
           fi
           bash ci/journey-chat.sh
 
+      # THE PICTURES ARE THE POINT, SO THEY ARE KEPT EVEN WHEN THE JOURNEY FAILS - especially then.
+      # The first run stopped at "open the conversation" and its artifact was never uploaded, which is
+      # the one case the screenshots exist for.
       - name: Keep the screenshots and the layout dumps
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: journey-screenshots
-          path: journey-artifacts/
-          if-no-files-found: error
+          path: |
+            journey-artifacts/
+          if-no-files-found: warn
 
       - name: Say it out loud when a screenshot is missing
         if: always()
