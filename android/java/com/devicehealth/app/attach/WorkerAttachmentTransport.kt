@@ -39,7 +39,10 @@ class WorkerAttachmentTransport(
         mime: String,
         name: String,
         onProgress: (Long, Long) -> Unit,
-        isCancelled: () -> Boolean
+        isCancelled: () -> Boolean,
+        /* this transport pieces the file itself and does not go through /api/up, so there is nothing
+           to resume against; the parameter is here so both transports answer the same interface */
+        resumeKey: String?
     ): String {
         com.devicehealth.app.Trace.mark("media.upload")
         val bytes = seal.bytes
@@ -82,6 +85,16 @@ class WorkerAttachmentTransport(
                 }
             }
             if (got == 0L) throw AttachmentException(AttachmentException.Reason.EMPTY)
+            /* A BODY THAT ENDS EARLY IS NOT A FILE. The worker says how long the body is and the read
+               can still stop short - a read timeout mid-stream, a proxy that closes - and the bytes
+               that did arrive are a real beginning: they carry the `E` and the `3` of the envelope,
+               so they read as a sealed file, are kept, and fail GCM on every attempt after. The
+               length was read and never compared, so a truncated transfer was indistinguishable from
+               a whole one. Compare it: a short body is a failed download and the next attempt asks
+               again. */
+            if (total > 0L && got != total) {
+                throw AttachmentException(AttachmentException.Reason.PART, "short body " + got + "/" + total)
+            }
             val bytes = out.toByteArray()
             val alg = c.getHeaderField("x-media-alg") ?: ""
             val iv = c.getHeaderField("x-media-iv") ?: ""

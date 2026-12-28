@@ -62,6 +62,12 @@ final class NativeSignOut {
     static void wipeLocal(Context c) {
         if (c == null) return;
         final Context app = c.getApplicationContext();
+        /* OURS: the identity is not the session.
+           The blob holding this phone's key pair - and the 24 words inside it - used to live in 'ph',
+           so this clear took it, and the next sign-in made a different key: every message and file
+           sealed before the sign-out stopped opening. It has its own file now, and this moves it
+           there before anything is cleared. A phone that has no identity keeps having none. */
+        try { IdentityKey.keep(app); } catch (Throwable ignored) {}
         /* 'ph' holds the session copy the watch service reads, the PIN record (PinStore), the sealed
            bridge password (StoreAccount.COPY_KEY), the notification permission flag and the shade's
            one line; 'ph_web' is the page's own key copy (WebSession). Both go. */
@@ -71,6 +77,11 @@ final class NativeSignOut {
         /* the store: the account row the transport authenticates with, and what the seeder compares
            against the link */
         try { org.thoughtcrime.securesms.bridge.BridgeWipe.forgetAccount(app); } catch (Throwable ignored) {}
+        /* OURS, 2026-12-28: the perf numbers are this account's run, not the next one's. They are
+           timings only, and they sit in files/ like trace.txt does, but a file that outlives a
+           sign-out is uploaded under whichever bearer signs in next - so it goes here, with the rest
+           of the account. One line, and the file is rewritten by the next run. */
+        try { new java.io.File(app.getFilesDir(), "perf.txt").delete(); } catch (Throwable ignored) {}
     }
 
     private static void cancel(Context c, Class<?> receiver, int requestCode) {

@@ -238,7 +238,10 @@ open class SignalDatabase(private val context: Application, databaseSecret: Data
 
     @JvmStatic
     @VisibleForTesting
-    fun setSignalDatabaseInstanceForTesting(signalDatabase: SignalDatabase) {
+    fun setSignalDatabaseInstanceForTesting(signalDatabase: SignalDatabase?) {
+      /* Nullable so a test can take its store back out again. Without that, a store installed by one
+         test class stays in the static for every later class in the same Robolectric sandbox, and
+         those classes then touch a database that belonged to a sandbox that is gone. */
       this.instance = signalDatabase
     }
 

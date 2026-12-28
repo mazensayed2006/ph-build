@@ -7,6 +7,8 @@ import android.content.res.Configuration;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.media.ExifInterface;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -31,6 +33,8 @@ import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.devicehealth.app.attach.MediaDiag;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -45,6 +49,37 @@ import java.util.concurrent.Executors;
    and sent from here. No other app opens, nothing is copied into the page. */
 public class MediaPickerActivity extends Activity {
 
+    /* OURS, 2026-12-25: a picked picture is prepared before it is stored.
+       The picker used to write the picked bytes straight to the cache and pass them on: a twelve
+       megapixel file went up as it came, sideways if its EXIF said so, in whatever format the
+       gallery handed over. The port has no crop screen and their crop screen was what bounded and
+       normalised the file, so the work is done here - decoded once, bounded, rotated the way the
+       file asks, re-encoded as a JPEG - and the answer says what the file now is instead of what it
+       was picked as. Videos, PNGs and GIFs still go as they came: a video is not re-encoded on the
+       way out (the trim screen owns that), and re-encoding a PNG or a GIF would trade its alpha or
+       its animation for bytes saved. */
+    private static final int MAX_EDGE = 2048;
+    private static final int MAX_BYTES = 1_500_000;
+
+    /** What a picked file became on disk: where it is, the type it was written as, and its size. */
+    /** The exception's own words. `getSimpleName()` alone threw away the one thing that says why. */
+    private static String msg(Throwable t) {
+        if (t == null) return "null";
+        StringBuilder b = new StringBuilder(t.getClass().getSimpleName());
+        if (t.getMessage() != null) b.append(": ").append(t.getMessage());
+        if (t.getCause() != null && t.getCause() != t) {
+            b.append(" <- ").append(t.getCause().getClass().getSimpleName());
+            if (t.getCause().getMessage() != null) b.append(": ").append(t.getCause().getMessage());
+        }
+        return b.toString();
+    }
+
+    static class Prepared {
+        String path;
+        String mime;
+        long size;
+    }
+
     static class Item {
         long id;
         String name;
@@ -55,6 +90,9 @@ public class MediaPickerActivity extends Activity {
         String album;
         boolean video;
         Uri uri;
+        /* the volume the row was listed on. The uri used to be built against EXTERNAL_CONTENT_URI for
+           every row, and a uri built against the wrong volume is a stream that will not open. */
+        String volume;
     }
 
     private final List<Item> all = new ArrayList<Item>();
@@ -292,10 +330,41 @@ public class MediaPickerActivity extends Activity {
                 granted(OurMediaGrants.STORAGE));
     }
 
+    /* A PERMISSION ANSWER IS NOT WORTH A BINDER ROUND TRIP ON THE MAIN THREAD. His phone stalled for
+       3095 ms inside PermissionManager.checkPermissionUncached -> BinderProxy.transactNative, on this
+       screen. Each checkSelfPermission is a call into the system; asked three times in the pick path
+       it is a freeze that reads as a broken app. The answer is kept and refreshed off the main
+       thread when the screen resumes, so the hot path reads a field. */
+    private final java.util.HashMap<String, Boolean> permCache = new java.util.HashMap<String, Boolean>();
+
     private boolean granted(String permission) {
+        Boolean known;
+        synchronized (permCache) { known = permCache.get(permission); }
+        if (known != null) return known;
+        return refreshPermission(permission);
+    }
+
+    /** Asks the system once, keeps the answer, and returns it. */
+    private boolean refreshPermission(String permission) {
+        boolean ok = true;
         try {
-            return checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED;
-        } catch (Throwable t) { return true; }
+            ok = checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        } catch (Throwable t) {
+            ok = true;
+        }
+        synchronized (permCache) { permCache.put(permission, ok); }
+        return ok;
+    }
+
+    /** The four the picker cares about, asked on a worker thread. */
+    private void refreshPermissions() {
+        refreshPermission(OurMediaGrants.IMAGES);
+        refreshPermission(OurMediaGrants.VIDEO);
+        refreshPermission(OurMediaGrants.PARTIAL);
+        refreshPermission(OurMediaGrants.STORAGE);
+        refreshPermission("android.permission.READ_MEDIA_IMAGES");
+        refreshPermission("android.permission.READ_MEDIA_VISUAL_USER_SELECTED");
+        refreshPermission("android.permission.READ_EXTERNAL_STORAGE");
     }
 
     @Override
@@ -308,25 +377,49 @@ public class MediaPickerActivity extends Activity {
     private void load() {
         all.clear();
         try {
-            String[] ip = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
+            String[] ipVol = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
+                    MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE,
+                    MediaStore.MediaColumns.DATE_ADDED, MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME,
+                    "volume_name"};
+            String[] ipBare = {MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
                     MediaStore.MediaColumns.MIME_TYPE, MediaStore.MediaColumns.SIZE,
                     MediaStore.MediaColumns.DATE_ADDED, MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME};
-            Cursor c = getContentResolver().query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ip, null, null,
-                    MediaStore.MediaColumns.DATE_ADDED + " DESC");
-            while (c != null && c.moveToNext() && all.size() < 2500) {
-                Item it = new Item();
-                it.id = c.getLong(0);
-                it.name = c.getString(1) == null ? "" : c.getString(1);
-                it.mime = c.getString(2) == null ? "image/jpeg" : c.getString(2);
-                it.size = c.getLong(3);
-                it.date = c.getLong(4);
-                it.album = c.getString(5) == null ? "" : c.getString(5);
-                it.video = false;
-                it.uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, it.id);
-                all.add(it);
+            String[][] imagePlans = {ipVol, ipBare};
+            for (int plan = 0; plan < imagePlans.length; plan++) {
+                String[] ip = imagePlans[plan];
+                java.util.List<Item> imgs = new ArrayList<Item>();
+                Cursor c = null;
+                boolean ok = false;
+                try {
+                    c = getContentResolver().query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ip, null, null,
+                            MediaStore.MediaColumns.DATE_ADDED + " DESC");
+                    while (c != null && c.moveToNext() && imgs.size() < 2500) {
+                        Item it = new Item();
+                        it.id = c.getLong(0);
+                        it.name = c.getString(1) == null ? "" : c.getString(1);
+                        it.mime = c.getString(2) == null ? "image/jpeg" : c.getString(2);
+                        it.size = c.getLong(3);
+                        it.date = c.getLong(4);
+                        it.album = c.getString(5) == null ? "" : c.getString(5);
+                        it.video = false;
+                        it.volume = ip.length > 6 ? c.getString(6) : null;
+                        it.uri = it.volume == null || it.volume.length() == 0
+                                ? ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, it.id)
+                                : ContentUris.withAppendedId(MediaStore.Images.Media.getContentUri(it.volume), it.id);
+                        imgs.add(it);
+                    }
+                    ok = true;
+                } catch (Throwable t) {
+                    MediaDiag.step("pick.list", "failed", "images: " + msg(t));
+                    ok = false;
+                } finally {
+                    try { if (c != null) c.close(); } catch (Exception e) {}
+                }
+                if (ok) { all.addAll(imgs); break; }
             }
-            try { if (c != null) c.close(); } catch (Exception e) {}
-        } catch (Throwable t) {}
+        } catch (Throwable t) {
+            MediaDiag.step("pick.list", "failed", "images: " + msg(t));
+        }
 
         /* the video half of the library. it asks for DURATION first, and if the store refuses that
            column it asks again without it: the query used to be one try whose failure was swallowed,
@@ -693,34 +786,77 @@ public class MediaPickerActivity extends Activity {
             if (found != null) chosen.add(found);
         }
 
+        MediaDiag.step("pick", "ok", "n=" + chosen.size());
         pool.execute(new Runnable() {
             @Override
             public void run() {
+                /* WHAT THE PICK ACTUALLY HAS: the volume each row lives on, its size and mime, and
+                   which photo permission the app holds. A uri built against the wrong volume, or
+                   partial access on Android 14, is the whole bug and it is invisible without these
+                   four facts. Gathered HERE, on the worker thread: the permission checks are binder
+                   calls, and three of them on the main thread is a three-second freeze. */
+                StringBuilder facts = new StringBuilder("sdk=" + android.os.Build.VERSION.SDK_INT);
+                facts.append(" images=").append(granted("android.permission.READ_MEDIA_IMAGES"));
+                facts.append(" selected=").append(granted("android.permission.READ_MEDIA_VISUAL_USER_SELECTED"));
+                facts.append(" storage=").append(granted("android.permission.READ_EXTERNAL_STORAGE"));
+                for (Item it : chosen) {
+                    facts.append(" [id=").append(it.id).append(" vol=").append(it.volume)
+                         .append(" size=").append(it.size).append(" mime=").append(it.mime).append("]");
+                }
+                MediaDiag.step("pick", "info", facts.toString());
                 JSONArray out = new JSONArray();
                 try {
                     for (Item it : chosen) {
-                        String p = copy(it);
-                        if (p == null) continue;
+                        Prepared prepared = copy(it);
+                        if (prepared == null) continue;
                         JSONObject o = new JSONObject();
-                        o.put("path", p);
-                        o.put("mime", it.mime);
+                        o.put("path", prepared.path);
+                        o.put("mime", prepared.mime);
                         o.put("name", it.name);
-                        o.put("size", it.size);
+                        o.put("size", prepared.size);
                         o.put("kind", it.video ? "video" : "image");
                         o.put("dur", it.dur);
                         out.put(o);
                     }
-                } catch (Throwable t) { }
+                    if (out.length() == 0 && !chosen.isEmpty()) {
+                        final String words = L("الصورة دي مش قابلة للاستخدام", "That picture could not be used");
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (isFinishing()) return;
+                                Toast.makeText(MediaPickerActivity.this, words, Toast.LENGTH_LONG).show();
+                            }
+                        });
+                    }
+                } catch (Throwable t) {
+                    MediaDiag.step("pick", "failed", msg(t));
+                }
+                MediaDiag.step("pick", "ok", "copied=" + out.length());
+
+                /* HOW MANY HE ACTUALLY PICKED, AND HOW MANY LEFT THE SCREEN. "multi-select does not
+                   work" is two different faults - a picker that returns one, or a send that drops the
+                   rest - and this line is what tells them apart from his own trace. */
+                com.devicehealth.app.Trace.mark("pick.result n=" + out.length() + " chosen=" + chosen.size());
 
                 final Intent r = new Intent();
                 r.putExtra("picked", out.toString());
                 r.putExtra("caption", caption);
+                /* NOTHING COPIED IS NOT A SEND. This used to come back RESULT_OK with an empty list,
+                   so the caller sent the caption alone and the picture vanished without a word. The
+                   pick now ends as cancelled, and the reason is in the pick.* rows above. */
+                final boolean nothingCopied = out.length() == 0 && !chosen.isEmpty();
 
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
                         if (isFinishing()) return;
                         sending = false;
+                        if (nothingCopied) {
+                            MediaDiag.step("pick", "cancelled", "nothing was copied, so no message is sent - the reason is in the pick.open/pick.copy rows");
+                            setResult(RESULT_CANCELED, r);
+                            finish();
+                            return;
+                        }
                         setResult(RESULT_OK, r);
                         finish();
                     }
@@ -729,10 +865,30 @@ public class MediaPickerActivity extends Activity {
         });
     }
 
-    private String copy(Item it) {
+    private Prepared copy(Item it) {
+        if (!it.video && !isKeptAsItIs(it)) {
+            try {
+                Prepared prepared = preparePicture(it);
+                if (prepared != null) {
+                    MediaDiag.step("pick.prepare", "ok", "", prepared.size, prepared.mime);
+                    return prepared;
+                }
+                MediaDiag.step("pick.prepare", "failed", "undecodable", it.size, it.mime == null ? "" : it.mime);
+                return null;
+            } catch (Throwable t) {
+                MediaDiag.step("pick.prepare", "failed", t.getClass().getSimpleName(), it.size, it.mime == null ? "" : it.mime);
+                return null;
+            }
+        }
         try {
-            java.io.InputStream in = getContentResolver().openInputStream(it.uri);
-            if (in == null) return null;
+            java.io.InputStream in = openStream(it);
+            if (in == null) {
+                /* the last route: the provider's own decoder, at a size big enough to be the picture */
+                Prepared fromThumb = copyFromThumbnail(it);
+                if (fromThumb != null) return fromThumb;
+                MediaDiag.step("pick.copy", "failed", "no-stream: every route failed - the pick.open rows above say which and why", it.size, it.mime == null ? "" : it.mime);
+                return null;
+            }
             String ext = ".bin";
             if (it.mime != null && it.mime.contains("video")) ext = ".mp4";
             else if (it.mime != null && it.mime.contains("png")) ext = ".png";
@@ -745,8 +901,204 @@ public class MediaPickerActivity extends Activity {
             while ((n = in.read(buf)) > 0) fo.write(buf, 0, n);
             try { in.close(); } catch (Exception e) {}
             try { fo.close(); } catch (Exception e) {}
-            return f.getAbsolutePath();
-        } catch (Throwable t) { return null; }
+            MediaDiag.step("pick.copy", "ok", "", f.length(), it.mime == null ? "" : it.mime);
+            Prepared prepared = new Prepared();
+            prepared.path = f.getAbsolutePath();
+            prepared.mime = it.mime == null || it.mime.length() == 0 ? (it.video ? "video/mp4" : "image/jpeg") : it.mime;
+            prepared.size = f.length();
+            return prepared;
+        } catch (Throwable t) {
+            MediaDiag.step("pick.copy", "failed", msg(t), it.size, it.mime == null ? "" : it.mime);
+            return null;
+        }
+    }
+
+    /**
+     * OURS: the bytes of a picked item, by every route this phone has.
+     *
+     * `getContentResolver().openInputStream(uri)` throwing is what made every gallery picture go out
+     * with no media: the copy returned null, the message was sent text-only, and nothing said why.
+     * Each route now reports its own exception text, and a route that works is used.
+     */
+    private java.io.InputStream openStream(Item it) {
+        try {
+            java.io.InputStream in = getContentResolver().openInputStream(it.uri);
+            if (in != null) { MediaDiag.step("pick.open", "ok", "openInputStream " + it.uri); return in; }
+        } catch (Throwable t) {
+            MediaDiag.step("pick.open", "failed", "openInputStream " + it.uri + " -> " + msg(t));
+        }
+        try {
+            android.os.ParcelFileDescriptor pfd = getContentResolver().openFileDescriptor(it.uri, "r");
+            if (pfd != null) {
+                MediaDiag.step("pick.open", "ok", "openFileDescriptor " + it.uri);
+                return new java.io.FileInputStream(pfd.getFileDescriptor());
+            }
+        } catch (Throwable t) {
+            MediaDiag.step("pick.open", "failed", "openFileDescriptor " + it.uri + " -> " + msg(t));
+        }
+        if (it.volume != null && it.volume.length() > 0) {
+            try {
+                Uri alt = ContentUris.withAppendedId(
+                        it.video ? MediaStore.Video.Media.getContentUri(it.volume) : MediaStore.Images.Media.getContentUri(it.volume),
+                        it.id);
+                java.io.InputStream in = getContentResolver().openInputStream(alt);
+                if (in != null) { MediaDiag.step("pick.open", "ok", "rebuilt on volume " + it.volume + ": " + alt); return in; }
+            } catch (Throwable t) {
+                MediaDiag.step("pick.open", "failed", "rebuilt on volume " + it.volume + " -> " + msg(t));
+            }
+        }
+        try {
+            Cursor c = getContentResolver().query(it.uri, new String[]{MediaStore.MediaColumns.DATA}, null, null, null);
+            String path = null;
+            try { if (c != null && c.moveToFirst()) path = c.getString(0); } finally { try { if (c != null) c.close(); } catch (Exception e) {} }
+            if (path != null) {
+                java.io.File f = new java.io.File(path);
+                MediaDiag.step("pick.open", "info", "DATA " + path + " exists=" + f.exists() + " readable=" + f.canRead());
+                if (f.exists()) { MediaDiag.step("pick.open", "ok", "FileInputStream " + path); return new java.io.FileInputStream(f); }
+            }
+        } catch (Throwable t) {
+            MediaDiag.step("pick.open", "failed", "DATA -> " + msg(t));
+        }
+        return null;
+    }
+
+    /** The provider's own thumbnail decoder, asked for a picture big enough to be the one he picked. */
+    private Prepared copyFromThumbnail(Item it) {
+        if (it.video) return null;
+        if (android.os.Build.VERSION.SDK_INT < 29) return null;
+        try {
+            Bitmap b = getContentResolver().loadThumbnail(it.uri, new android.util.Size(2048, 2048), null);
+            if (b == null) { MediaDiag.step("pick.thumb", "failed", "loadThumbnail returned null for " + it.uri); return null; }
+            java.io.File f = new java.io.File(getCacheDir(), "thumb_" + System.currentTimeMillis() + "_" + it.id + ".jpg");
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+            b.compress(Bitmap.CompressFormat.JPEG, 92, fo);
+            try { fo.close(); } catch (Exception e) {}
+            Prepared p = new Prepared();
+            p.path = f.getAbsolutePath();
+            p.mime = "image/jpeg";
+            p.size = f.length();
+            MediaDiag.step("pick.thumb", "ok", "loadThumbnail " + b.getWidth() + "x" + b.getHeight() + " -> " + p.size + " bytes");
+            return p;
+        } catch (Throwable t) {
+            MediaDiag.step("pick.thumb", "failed", msg(t));
+            return null;
+        }
+    }
+
+
+    /** PNG keeps its transparency and GIF its animation; only a still photo is re-encoded. */
+    private boolean isKeptAsItIs(Item it) {
+        String mime = it.mime == null ? "" : it.mime.toLowerCase(Locale.US);
+        return mime.contains("png") || mime.contains("gif");
+    }
+
+    /**
+     * OURS: the picked picture, bounded and upright, as the JPEG that goes up.
+     *
+     * Returns null when the file is not a picture this phone can decode - the caller refuses the pick
+     * with the picker's own words instead of uploading a file nothing can draw. The uri is read
+     * three times on purpose: the header read consumes the stream, and the grant is good while this
+     * screen is up.
+     */
+    private Prepared preparePicture(Item it) throws Exception {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        java.io.InputStream header = getContentResolver().openInputStream(it.uri);
+        if (header == null) return null;
+        try { BitmapFactory.decodeStream(header, null, bounds); } finally { try { header.close(); } catch (Exception e) {} }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight);
+        java.io.InputStream body = getContentResolver().openInputStream(it.uri);
+        if (body == null) return null;
+        Bitmap decoded;
+        try { decoded = BitmapFactory.decodeStream(body, null, options); } finally { try { body.close(); } catch (Exception e) {} }
+        if (decoded == null) return null;
+
+        Bitmap upright = rotate(decoded, orientation(it.uri));
+        Bitmap bounded = scaleDown(upright, MAX_EDGE);
+        byte[] bytes = encode(bounded);
+        if (bounded != upright) bounded.recycle();
+        if (upright != decoded) upright.recycle();
+        decoded.recycle();
+        if (bytes == null) return null;
+
+        java.io.File f = new java.io.File(getCacheDir(), "pick_" + System.currentTimeMillis() + "_" + it.id + ".jpg");
+        java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+        try { fo.write(bytes); } finally { try { fo.close(); } catch (Exception e) {} }
+
+        Prepared prepared = new Prepared();
+        prepared.path = f.getAbsolutePath();
+        prepared.mime = "image/jpeg";
+        prepared.size = f.length();
+        return prepared;
+    }
+
+    /** The largest power of two that still leaves the long edge at or above [MAX_EDGE]. */
+    private int sampleSize(int width, int height) {
+        int longest = Math.max(width, height);
+        int sample = 1;
+        while (longest / (sample * 2) >= MAX_EDGE) sample *= 2;
+        return sample;
+    }
+
+    private Bitmap scaleDown(Bitmap bitmap, int edge) {
+        int longest = Math.max(bitmap.getWidth(), bitmap.getHeight());
+        if (longest <= edge) return bitmap;
+        float ratio = (float) edge / longest;
+        int width = Math.max(1, (int) (bitmap.getWidth() * ratio));
+        int height = Math.max(1, (int) (bitmap.getHeight() * ratio));
+        return Bitmap.createScaledBitmap(bitmap, width, height, true);
+    }
+
+    /** What the file says about which way up it is; a file that says nothing is upright. */
+    private int orientation(Uri uri) {
+        java.io.InputStream in = null;
+        try {
+            in = getContentResolver().openInputStream(uri);
+            if (in == null) return ExifInterface.ORIENTATION_NORMAL;
+            return new ExifInterface(in).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL);
+        } catch (Throwable t) {
+            MediaDiag.step("pick.prepare", "orientation", t.getClass().getSimpleName());
+            return ExifInterface.ORIENTATION_NORMAL;
+        } finally {
+            try { if (in != null) in.close(); } catch (Exception e) {}
+        }
+    }
+
+    private Bitmap rotate(Bitmap bitmap, int orientation) {
+        Matrix matrix = new Matrix();
+        switch (orientation) {
+            case ExifInterface.ORIENTATION_ROTATE_90: matrix.postRotate(90f); break;
+            case ExifInterface.ORIENTATION_ROTATE_180: matrix.postRotate(180f); break;
+            case ExifInterface.ORIENTATION_ROTATE_270: matrix.postRotate(270f); break;
+            case ExifInterface.ORIENTATION_FLIP_HORIZONTAL: matrix.postScale(-1f, 1f); break;
+            case ExifInterface.ORIENTATION_FLIP_VERTICAL: matrix.postScale(1f, -1f); break;
+            case ExifInterface.ORIENTATION_TRANSPOSE: matrix.postRotate(90f); matrix.postScale(-1f, 1f); break;
+            case ExifInterface.ORIENTATION_TRANSVERSE: matrix.postRotate(270f); matrix.postScale(-1f, 1f); break;
+            default: return bitmap;
+        }
+        try {
+            Bitmap rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+            return rotated == null ? bitmap : rotated;
+        } catch (Throwable t) {
+            MediaDiag.step("pick.prepare", "rotate", t.getClass().getSimpleName());
+            return bitmap;
+        }
+    }
+
+    /** JPEG at 85, falling to 70 and then 60, until it fits under [MAX_BYTES]. */
+    private byte[] encode(Bitmap bitmap) {
+        int[] qualities = {85, 70, 60};
+        byte[] bytes = null;
+        for (int quality : qualities) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out);
+            bytes = out.toByteArray();
+            if (bytes.length <= MAX_BYTES) break;
+        }
+        return bytes;
     }
 
     @Override
@@ -765,5 +1117,12 @@ public class MediaPickerActivity extends Activity {
     protected void onResume() {
         super.onResume();
         Recents.show(this);
+        /* the answers change on resume and nowhere else that matters: refresh them here, off the
+           main thread, so nothing in the pick path has to ask the system */
+        try {
+            pool.execute(new Runnable() {
+                @Override public void run() { refreshPermissions(); }
+            });
+        } catch (Throwable ignored) {}
     }
 }

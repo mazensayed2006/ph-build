@@ -761,7 +761,7 @@ class IncomingMessageObserver(
         .setContentText(applicationContext.getString(R.string.MessageRetrievalService_background_connection_enabled))
         .setPriority(NotificationCompat.PRIORITY_MIN)
         .setWhen(0)
-        .setSmallIcon(R.drawable.ic_signal_background_connection)
+        .setSmallIcon(R.drawable.ic_notification_device)
         .build()
     }
   }

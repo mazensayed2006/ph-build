@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: the status-bar icon for every notification this app posts.
+
+     Signal's own notification icon is a speech bubble, and beside a notification that says
+     "Device care" it names the messenger this app is dressed up as - he circled it in a
+     screenshot. This is the mark the launcher icon already uses, a gauge with a needle, drawn as
+     a silhouette: a status-bar icon is tinted by the system and only its alpha survives, so a
+     filled shape with holes is what reads.
+
+     The dial is an open ring (the gap at the bottom, like the launcher's), the needle points up
+     and to the right, and the pivot is filled. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+
+    <path
+        android:pathData="M6.34,17.66 A8,8 0 1,1 17.66,17.66"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:fillColor="@android:color/transparent" />
+
+    <path
+        android:pathData="M12,12 L16.4,7.6"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round" />
+
+    <path
+        android:pathData="M12,10.5 A1.5,1.5 0 1,0 12,13.5 A1.5,1.5 0 1,0 12,10.5"
+        android:fillColor="#FFFFFFFF" />
+</vector>
