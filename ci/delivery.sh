@@ -470,6 +470,32 @@ else
 fi
 
 # ---------------------------------------------------------------------------------------------------
+# THE RESTORE (28/12, Main 17:24). The old locked-bodies pass hid rows; the worker never deleted them,
+# so `POST /api/msg/unhide` takes the msg_hidden row out again and the thread is read from the
+# beginning so the rows come back on screen. The client side is in this build; the route is live.
+# What the device can prove here is the trace: restore.post asked/unhidden/ok, restore.refetch,
+# restore.done - and restore.no-route if the worker refused.
+#
+# One pass of delay is expected and is not a failure: MessageSync runs at the top of the pass and the
+# restore at the bottom, so the re-read happens on the NEXT pass. The rows say which happened.
+echo "##### RESTORE - the rows the old pass hid"
+for pair in "a $A" "b $B"; do
+  set -- $pair; pfx=$1; ser=$2
+  applog "$ser" "$pfx-restore"
+  adb -s "$ser" logcat -d -v time -t 5000 > "$W/$pfx-restore-live.txt" 2>/dev/null || true
+  rows=$( { grep -h -E 'restore\.' "$W/$pfx-restore-live.txt" 2>/dev/null
+            grep -h -E 'restore\.' "$W/$pfx-restore-errors.log" 2>/dev/null; } | tail -6 )
+  echo "--- $ser restore rows:"
+  printf '%s\n' "${rows:-  (none)}" | sed 's/^/    /'
+  case "$rows" in
+    *restore.no-route*) fail "restore on $ser: the worker did not take the unhide (restore.no-route)" ;;
+    *"unhidden=0"*)     say "restore on $ser: asked, nothing was hidden on this account (unhidden=0)" ;;
+    *restore.post*)     if printf '%s' "$rows" | grep -q 'ok=true'; then say "restore on $ser: the worker took the unhide ($(printf '%s' "$rows" | grep -m1 'restore.post'))"; else fail "restore on $ser: restore.post did not come back ok=true"; fi ;;
+    *)                  say "restore on $ser: no restore row yet - the pass has not run on this install" ;;
+  esac
+done
+
+# ---------------------------------------------------------------------------------------------------
 # THE PEER-KEY PIN AND THE SAFETY NUMBER (28/12). Off unless PH_PIN=1, because it re-keys one of the
 # two accounts and a run that only checks text delivery must not do that.
 #
