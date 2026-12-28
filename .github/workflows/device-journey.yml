@@ -82,10 +82,9 @@ jobs:
           set -euo pipefail
           APK="$(ls apk/*.apk | head -1)"
           export APK
-          if [ -n "${{ inputs.setup }}" ]; then
-            export SETUP_SCRIPT="$PWD/${{ inputs.setup }}"
-            echo "first-run setup: $SETUP_SCRIPT"
-          fi
+          # a fresh install has no session, so the journey cannot reach the chat without this
+          export SETUP_SCRIPT="$PWD/ci/setup-fresh-install.sh"
+          echo "first-run setup: $SETUP_SCRIPT"
           bash ci/journey-chat.sh
 
       # THE PICTURES ARE THE POINT, SO THEY ARE KEPT EVEN WHEN THE JOURNEY FAILS - especially then.
