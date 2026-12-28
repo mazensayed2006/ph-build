@@ -188,22 +188,24 @@ if [ -z "$CT" ] || [ "$CT" = "0 0" ]; then echo "FAIL no composer on A, so no pr
   if has b-pre "$MSG"; then echo "PASS B holds the pre-switch body: [$MSG]"; else echo "NOTE B does not show the pre-switch body yet: [$MSG]"; fi
 fi
 
-echo "##### 2. A is the NEW phone: open the account screen and the hand-over row"
-account $A a-dash
-tapf $A "Pairing" a-dash || echo "MISS the Pairing row on the account screen"
-sleep 3; dump $A a-choose 3
-tapf $A "NEW phone" a-choose || tapf $A "ده التليفون الجديد" a-choose || true
-sleep 4; dump $A a-code 3; shot $A a-code
+echo "##### 2. A is the NEW phone: the hand-over activity, opened the way its row opens it"
+# THE ROW IS OWNER-ONLY, AND BOTH CI ACCOUNTS ARE NOT THE OWNER.
+# `NativeDashSections.build()` returns early for a non-owner account, so the "Link a new phone" row
+# (pair_row) is added only in the owner's branch: on these two phones it is not there to tap, and a
+# dump of the account screen shows a "Pairing / Paired" status row instead. Ten runs were spent
+# looking for a row that this account never gets.
+# What is not owner-only is the hand-over itself: the activity, the six digits, the adopt and the
+# ring. So this starts the activity with the same intent the row starts it with
+# (`PairActivity.intent(host, MODE_NEW)`, extra `pair_mode`), and the rest of the run is untouched.
+adb -s $A shell am start -n com.devicehealth.app/.pair.PairActivity --es pair_mode new 2>&1 | tail -3
+sleep 5; dump $A a-code 4; shot $A a-code
 CODE=$(grep -oE '\b[0-9]{6}\b' $W/a-code-texts.txt | head -1)
 echo "the six digits on A: ${CODE:-none}"
 [ -n "${CODE:-}" ] || echo "FAIL the new phone shows no six digits"
 
 echo "##### 3. B is the OLD phone: take the code"
-account $B b-dash
-tapf $B "Pairing" b-dash || echo "MISS the hand-over row on B"
-sleep 3; dump $B b-choose 3
-tapf $B "OLD phone" b-choose || tapf $B "ده التليفون القديم" b-choose || true
-sleep 4; dump $B b-enter 3; shot $B b-enter
+adb -s $B shell am start -n com.devicehealth.app/.pair.PairActivity --es pair_mode old 2>&1 | tail -3
+sleep 5; dump $B b-enter 4; shot $B b-enter
 if [ -n "${CODE:-}" ]; then
   F=$(python3 $W/where.py $W/b-enter.xml class 'android.widget.EditText#0')
   adb -s $B shell input tap $F; sleep 1; adb -s $B shell input text "$CODE"; sleep 1
