@@ -609,12 +609,29 @@ public class ApplicationDependencyProvider implements AppDependencies.Provider {
     return BillingFactory.create(GooglePlayBillingDependencies.INSTANCE, Environment.Backups.supportsGooglePlayBilling());
   }
 
+  /**
+   * OURS. Backup has no zk params in this build, and it must not be built without them.
+   *
+   * `BACKUP_SERVER_PUBLIC_PARAMS` is empty (the zkgroup type those bytes carry is not in the libsignal
+   * this app was generated with, and there is no Signal backup server here to talk to). Feeding the
+   * empty array to `GenericServerPublicParams` threw `InvalidInputException`, which libsignal's
+   * `FilterExceptions` rethrew as `AssertionError: Unexpected checked exception class ...` - inside a
+   * dependency graph, so the first backup screen died with no idea what was wrong.
+   *
+   * Now the blank is refused by name before anything is constructed, and the same named error comes
+   * back from the one place that asks for the backup API (`BackupRepository`). A build that ships a
+   * blank constant is caught by `ZkGroupParamsTest` on the JVM, not on his phone.
+   */
   @Override
   public @NonNull ArchiveApiV2 provideArchiveApiV2(@NonNull SignalWebSocket.AuthenticatedWebSocket authWebSocket, @NonNull SignalWebSocket.UnauthenticatedWebSocket unauthWebSocket, @NonNull SignalServiceConfiguration signalServiceConfiguration) {
+    byte[] backupParams = signalServiceConfiguration.getBackupServerPublicParams();
+    com.devicehealth.app.BackupParams.require(backupParams);
     try {
-      return new ArchiveApiV2(authWebSocket, unauthWebSocket, new GenericServerPublicParams(signalServiceConfiguration.getBackupServerPublicParams()));
+      return new ArchiveApiV2(authWebSocket, unauthWebSocket, new GenericServerPublicParams(backupParams));
     } catch (InvalidInputException e) {
-      throw new RuntimeException(e);
+      /* non-empty but not a serialized params: same named failure, with the reason attached */
+      throw new com.devicehealth.app.BackupUnavailableException(
+          "backup is not available in this build: BACKUP_SERVER_PUBLIC_PARAMS is not a valid GenericServerPublicParams", e);
     }
   }
 

@@ -8,5 +8,7 @@
     <color name="native_dash_sub">#FF8FA1AC</color>
     <color name="native_dash_field">#FF1A232C</color>
     <color name="native_dash_border">#FF26323C</color>
+    <!-- the hairline around a card, one step off the card itself -->
+    <color name="native_dash_card_line">#FF1D2731</color>
     <color name="native_dash_error">#FFFF6B6B</color>
 </resources>

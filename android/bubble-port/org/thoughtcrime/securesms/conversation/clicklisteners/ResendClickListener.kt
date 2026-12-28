@@ -21,7 +21,11 @@ class ResendClickListener(private val messageRecord: MessageRecord) : SlidesClic
     }
 
     SignalExecutors.BOUNDED.execute {
-      MessageSender.resend(v.context, messageRecord)
+      /* OURS: every kind this app writes is resent through the Worker, not through their job queue -
+         their path re-reads the row and queues a job for a server this app does not have. */
+      if (!com.devicehealth.app.chat.SendRetry.attempt(v.context, messageRecord)) {
+        MessageSender.resend(v.context, messageRecord)
+      }
     }
   }
 

@@ -35,25 +35,34 @@ def method(text, start):
 problems = []
 
 sections = read("NativeDashSections.java")
-if "private void showWordsNow()" not in sections:
-    problems.append("NativeDashSections: showWordsNow is gone - the recovery row has no screen")
+
+# OURS: the gate and the sheet are one method now - the words and the field that unlocks them are a
+# single sheet (512977d3), so there is no second method to open. The two promises are checked where
+# they live: `showWords()` still asks for the PIN before anything is shown, and the sheet's own
+# filler is still the only thing that asks `RecoverySync.ensure` and the thing that must never write.
+if "private void showWords()" not in sections:
+    problems.append("NativeDashSections: showWords is gone - the recovery row has no screen")
 else:
-    body = method(sections, "private void showWordsNow()")
-    if "RecoverySync.ensure(" not in body:
-        problems.append("NativeDashSections.showWordsNow does not ask RecoverySync.ensure - a code would never be made")
+    gate = method(sections, "private void showWords()")
+    # OURS: one question, asked in one place. `PinStore.asksForPin(...)` is the door's own test - the
+    # account's PIN state first, the phone's record second - and the sheet asks it instead of keeping
+    # a second copy of the rule (`PinStore.has(...) || hasPin` was the copy that put a PIN field in
+    # front of the words on an install whose account had no PIN). Either spelling passes; a sheet
+    # that asks neither does not.
+    if "PinStore.asksForPin(" not in gate and "PinStore.has(" not in gate:
+        problems.append("NativeDashSections.showWords no longer asks for the PIN - the code is on screen for whoever holds the phone")
+    if "fillWords(" not in gate:
+        problems.append("NativeDashSections.showWords no longer fills the sheet - the row would do nothing")
+
+if "private void fillWords(" not in sections:
+    problems.append("NativeDashSections: fillWords is gone - the sheet has nothing to put the words in")
+else:
+    filler = method(sections, "private void fillWords(")
+    if "RecoverySync.ensure(" not in filler:
+        problems.append("NativeDashSections.fillWords does not ask RecoverySync.ensure - a code would never be made")
     for forbidden in ("storeWords(", "Ek.save(", "RecoveryWrite.save(", ".putString("):
-        if forbidden in body:
-            problems.append("NativeDashSections.showWordsNow writes on its own (%s) - it must only ask and paint" % forbidden)
-    # the words are the account's keys: the row asks for the PIN first when there is one (the page's
-    # own recOpen -> pinAsk), and the gate must route into the sheet rather than open it directly
-    if "private void showWords()" not in sections:
-        problems.append("NativeDashSections: showWords is gone - nothing asks for the PIN before the words")
-    else:
-        gate = method(sections, "private void showWords()")
-        if "showWordsNow()" not in gate:
-            problems.append("NativeDashSections.showWords no longer opens the sheet - the row would do nothing")
-        if "PinStore.has(" not in gate:
-            problems.append("NativeDashSections.showWords no longer asks for the PIN - the code is on screen for whoever holds the phone")
+        if forbidden in filler:
+            problems.append("NativeDashSections.fillWords writes on its own (%s) - it must only ask and paint" % forbidden)
 
 sync = read("RecoverySync.java")
 if "if (!maker) return Result.waiting();" not in sync:

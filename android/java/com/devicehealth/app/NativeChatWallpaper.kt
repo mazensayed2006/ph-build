@@ -180,12 +180,38 @@ object NativeChatWallpaper {
     override fun isSameSource(chatWallpaper: ChatWallpaper): Boolean =
       chatWallpaper is PhotoWall && chatWallpaper.dataUrl == dataUrl
 
+    /**
+     * OURS: never decode on the caller's thread.
+     *
+     * The conversation draws its wallpaper on the main thread (`presentWallpaper` ->
+     * `chatWallpaper.loadInto`), and this picture is a data URL of up to a couple of megabytes:
+     * base64 + `BitmapFactory` for a full-screen bitmap is seconds of work on a slow phone, and the
+     * phone watches for exactly that - the main-thread stall reports are this. So a picture that is
+     * not already in memory paints nothing this frame and arrives a frame later.
+     */
     override fun loadInto(imageView: ImageView) {
       val picture = bitmap()
-      if (picture == null) imageView.setImageDrawable(null) else imageView.setImageBitmap(picture)
+      if (picture != null) {
+        imageView.setImageBitmap(picture)
+        return
+      }
+      imageView.setImageDrawable(null)
+      if (!decoding.compareAndSet(false, true)) return
+      val view = java.lang.ref.WeakReference(imageView)
+      Thread({
+        com.devicehealth.app.Trace.mark("wallpaper.decode.start")
+        val decoded = decode()
+        com.devicehealth.app.Trace.mark("wallpaper.decode.end")
+        decoding.set(false)
+        val target = view.get() ?: return@Thread
+        target.post {
+          if (target.width > 0 || decoded != null) target.setImageBitmap(decoded)
+        }
+      }, "wallpaper-photo").start()
     }
 
-    private fun bitmap(): Bitmap? {
+    /** The picture, decoded once and kept: the same data URL is the same bitmap. */
+    private fun decode(): Bitmap? {
       val previous = cache
       if (previous != null && previous.first == dataUrl) return previous.second
       val bytes = try {
@@ -197,6 +223,15 @@ object NativeChatWallpaper {
       cache = dataUrl to bitmap
       return bitmap
     }
+
+    /** the decoded picture when it is already in memory, and nothing otherwise - see [loadInto] */
+    private fun bitmap(): Bitmap? {
+      val previous = cache
+      return if (previous != null && previous.first == dataUrl) previous.second else null
+    }
+
+    /** one decode at a time: a redraw that arrives mid-decode must not start a second one */
+    private val decoding = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private companion object {
       /** One decoded picture, for the screen and the conversation that draw the same one. */

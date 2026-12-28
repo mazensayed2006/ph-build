@@ -68,7 +68,7 @@ object MediaSendLauncher {
     message: CharSequence?,
     isReply: Boolean
   ): Intent {
-    return ourIntent(context, OurMediaSendActivity.MODE_GALLERY, recipientId, isReply)
+    return ourIntent(context, OurMediaSendActivity.MODE_GALLERY, recipientId, isReply, media)
   }
 
   @JvmStatic
@@ -78,7 +78,7 @@ object MediaSendLauncher {
     recipientId: RecipientId,
     message: CharSequence?
   ): Intent {
-    return ourIntent(context, OurMediaSendActivity.MODE_GALLERY, recipientId, isReply = false)
+    return ourIntent(context, OurMediaSendActivity.MODE_GALLERY, recipientId, isReply = false, media = media)
   }
 
   @JvmStatic
@@ -120,8 +120,24 @@ object MediaSendLauncher {
    * Their media-send screens are not in this tree, so the intent used to be empty - an attach button
    * that did nothing. It now points at [OurMediaSendActivity].
    */
-  private fun ourIntent(context: Context, mode: String, recipientId: RecipientId?, isReply: Boolean): Intent {
-    return OurMediaSendActivity.intent(context, mode, recipientId?.toLong() ?: 0L, isReply)
+  private fun ourIntent(
+    context: Context,
+    mode: String,
+    recipientId: RecipientId?,
+    isReply: Boolean,
+    media: List<Media> = emptyList()
+  ): Intent {
+    val intent = OurMediaSendActivity.intent(context, mode, recipientId?.toLong() ?: 0L, isReply)
+    /* The item the caller already has - a thumbnail from the attach strip, or a share - goes with it.
+       Their flow opens the editor on the tapped item; without this the screen opened the gallery with
+       nothing selected, which is what a tapped thumbnail did here. */
+    if (media.isNotEmpty()) {
+      intent.putStringArrayListExtra(
+        OurMediaSendActivity.EXTRA_MEDIA,
+        ArrayList(media.map { it.uri.toString() })
+      )
+    }
+    return intent
   }
 
 }

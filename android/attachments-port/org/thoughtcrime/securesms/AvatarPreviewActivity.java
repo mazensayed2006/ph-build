@@ -75,6 +75,20 @@ public final class AvatarPreviewActivity extends PassphraseRequiredActivity {
   @Override
   protected void onCreate(Bundle savedInstanceState, boolean ready) {
     super.onCreate(savedInstanceState, ready);
+    /* A PREVIEW IS NOT WORTH THE APP. Tapping the big avatar on the profile sheet opened this screen
+       and the process died on the spot (his phone, 14:38: "it tries to open the preview and closes
+       itself"). Whatever throws in here - a transition resource, a dependency that is not wired, a
+       recipient that has not resolved - is now caught, written to the trace, and the screen leaves
+       instead of taking the conversation with it. */
+    try {
+      showPreview();
+    } catch (Throwable t) {
+      com.devicehealth.app.Trace.fail("avatar.preview.failed", t);
+      finish();
+    }
+  }
+
+  private void showPreview() {
 
     setTheme(R.style.TextSecure_MediaPreview);
     setContentView(R.layout.contact_photo_preview_activity);
@@ -112,6 +126,27 @@ public final class AvatarPreviewActivity extends PassphraseRequiredActivity {
 
       Resources resources = this.getResources();
       int       maxSize   = Math.max(resources.getDisplayMetrics().widthPixels, resources.getDisplayMetrics().heightPixels);
+
+      /* THE PICTURE THIS PHONE HOLDS, DRAWN WITHOUT THE LOADER. The avatar file is on disk and the
+         loader cannot open it in this app (the same route as the bubble, the grid and the wallpaper),
+         so the bytes are read and decoded here. Glide stays for everything else. */
+      byte[] bytes = null;
+      try {
+        bytes = org.thoughtcrime.securesms.profiles.AvatarHelper.getAvatarBytes(context, recipientId);
+      } catch (Throwable t) {
+        com.devicehealth.app.Trace.mark("avatar.preview.bytes-failed " + t.getClass().getSimpleName());
+      }
+      if (bytes != null && bytes.length > 0) {
+        Bitmap decoded = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+        if (decoded != null) {
+          avatar.setImageDrawable(RoundedBitmapDrawableFactory.create(resources, decoded));
+          startPostponedEnterTransition();
+          com.devicehealth.app.Trace.mark("avatar.preview.drawn " + decoded.getWidth() + "x" + decoded.getHeight());
+          title.setText(recipient.getDisplayName(context));
+          return;
+        }
+        com.devicehealth.app.Trace.mark("avatar.preview.undecodable");
+      }
 
       Glide.with(this)
               .asBitmap()

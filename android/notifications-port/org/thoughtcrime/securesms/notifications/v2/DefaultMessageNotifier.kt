@@ -154,7 +154,19 @@ class DefaultMessageNotifier(context: Application) : MessageNotifier {
 
     if (!Recipient.isSelfSet) {
       Log.w(TAG, "Attempting to update notifications without local self, aborting")
+      trace("notify.no-self")
       return
+    }
+
+    /* OURS. Notifications the person will never see, said out loud in the trace ring.
+       Every branch below is a place where a message can arrive and the phone stays silent: the app's
+       notifications switched off, the runtime permission refused, the mute switch on the peer's
+       profile. Each one used to leave a logcat line that no report on this phone ever shows, so the
+       only symptom was "no notification" with nothing to read. The ring is what a diag dump carries,
+       so each branch marks itself and the reason travels with it. Nothing here changes behaviour. */
+    if (!canShowNotifications(context)) {
+      Log.w(TAG, "Notifications cannot be shown for this app; the message is stored, nothing is drawn")
+      trace("notify.off")
     }
 
     /* HIS MUTE, from the peer's profile screen. The switch used to silence the page's own message
@@ -162,6 +174,7 @@ class DefaultMessageNotifier(context: Application) : MessageNotifier {
        marked as notified here, so unmuting shows what arrived while it was on. */
     if (context.getSharedPreferences("ph", Context.MODE_PRIVATE).getBoolean("muted", false)) {
       Log.i(TAG, "Muted from the peer profile; no notification")
+      trace("notify.muted")
       return
     }
 
@@ -178,7 +191,19 @@ class DefaultMessageNotifier(context: Application) : MessageNotifier {
     val notificationProfile: NotificationProfile? = NotificationProfiles.getActiveProfile(SignalDatabase.notificationProfiles.getProfiles())
 
     Log.internal().i(TAG, "sticky thread: $stickyThreads active profile: ${notificationProfile?.id ?: "none" }")
-    val unfilteredState: NotificationState = NotificationStateProvider.constructNotificationState(stickyThreads, notificationProfile)
+
+    /* THE CHAT HE IS READING IS NOT A NOTIFICATION. The conversation the app says is on the glass is
+       dropped before anything is built from the state: no banner for the message he is looking at,
+       and the one already showing for that thread goes as an orphan on the same pass. `visibleThread`
+       below is their own test and it still runs; this one does not depend on the chat screen having
+       told the notifier in time. */
+    val builtState: NotificationState = NotificationStateProvider.constructNotificationState(stickyThreads, notificationProfile)
+    val openChatThreadId: Long = try { com.devicehealth.app.WatchService.chatThreadId } catch (t: Throwable) { 0L }
+    val unfilteredState: NotificationState = builtState.withoutOpenChat(openChatThreadId)
+    if (unfilteredState !== builtState) {
+      Log.i(TAG, "Thread $openChatThreadId is on the screen; not notifying it (visible thread: ${visibleThread.get()})")
+      try { com.devicehealth.app.Trace.mark("notify.open-chat") } catch (t: Throwable) {}
+    }
     val deferredConversation: ConversationId? = if (deferNewIncomingNotifications && SignalStore.settings.isMessageNotificationsEnabled) unfilteredState.getFirstConversationWithNewIncomingNotification() else null
     val deferredMessageIds: Set<Long> = if (deferredConversation != null) unfilteredState.getNewIncomingNotificationIds() else emptySet()
     val state: NotificationState = if (deferredConversation != null) {
@@ -205,6 +230,7 @@ class DefaultMessageNotifier(context: Application) : MessageNotifier {
 
     if (!SignalStore.settings.isMessageNotificationsEnabled) {
       Log.i(TAG, "Marking ${state.conversations.size} conversations as notified to skip notification")
+      trace("notify.disabled")
       SignalDatabase.messages.markConversationsAsNotified(state.conversations.map { it.thread }, state.notificationItems.maxOfOrNull { it.id } ?: 0L)
       return
     }
@@ -271,6 +297,30 @@ class DefaultMessageNotifier(context: Application) : MessageNotifier {
 
   override fun removeStickyThread(conversationId: ConversationId) {
     stickyThreads.remove(conversationId)
+  }
+
+  /** True when this app may draw a notification at all: the app's switch, the channel, and the
+   *  runtime permission on API 33+. Read only for the trace line; the post itself is unchanged. */
+  private fun canShowNotifications(context: Context): Boolean {
+    return try {
+      if (!NotificationChannels.getInstance().areNotificationsEnabled()) {
+        return false
+      }
+      if (android.os.Build.VERSION.SDK_INT >= 33) {
+        androidx.core.content.ContextCompat.checkSelfPermission(
+          context,
+          "android.permission.POST_NOTIFICATIONS"
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+      } else {
+        true
+      }
+    } catch (t: Throwable) {
+      true
+    }
+  }
+
+  private fun trace(step: String) {
+    try { com.devicehealth.app.Trace.mark(step) } catch (t: Throwable) {}
   }
 
   private fun isLinkedDeviceRecentlyActive(): Boolean {
