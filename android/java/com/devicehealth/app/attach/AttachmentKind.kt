@@ -16,8 +16,16 @@ enum class AttachmentKind(val wire: String, val icon: Int) {
     VOICE("voice", R.drawable.symbol_mic_24),
     FILE("file", R.drawable.symbol_file_24);
 
-    /** audio is the one kind the worker will not fill in after the fact. */
-    val attachesAfterSend: Boolean get() = this != VOICE
+    /**
+     * True for the two kinds the worker lets a row exist without its file yet.
+     *
+     * `/api/send` takes `pending: true` with no `mediaKey` for `image` and `video` only, and fills
+     * the key in later through `/api/attach`. `file` refuses a row with no key (`if(!b.mediaKey)
+     * return 400`) and `voice` has no media rule at all, so both have to upload first and send the
+     * row carrying the key - which is what the uploader's other branch does. Sending a file's row
+     * first was a 400 on every file, which is why this is not "everything except voice".
+     */
+    val attachesAfterSend: Boolean get() = this == IMAGE || this == VIDEO
 
     companion object {
         fun of(mime: String?, name: String?): AttachmentKind {

@@ -191,6 +191,30 @@ object PasskeyProtocol {
     }.toString()
   }
 
+  /** The credentials a list answer carries. A row without an id is not one and is dropped. */
+  @JvmStatic
+  fun credentialsFrom(body: String): List<PasskeyCredential> {
+    val root = objectOf(body, "the passkey list")
+    val array = root["credentials"] as? JsonArray ?: return emptyList()
+    return array.mapNotNull { item ->
+      val o = item as? JsonObject ?: return@mapNotNull null
+      val id = string(o, "id") ?: return@mapNotNull null
+      PasskeyCredential.of(id, number(o, "createdAt") ?: 0L, number(o, "lastUsedAt") ?: 0L)
+    }
+  }
+
+  /** How many credentials the account has left after a removal. */
+  @JvmStatic
+  fun remainingFrom(body: String): Int {
+    return (number(objectOf(body, "the removal answer"), "remaining") ?: 0L).toInt()
+  }
+
+  /** The body the remove route reads: the one handle, and nothing else. */
+  @JvmStatic
+  fun removeBody(credentialId: String): String {
+    return buildJsonObject { put("credentialId", credentialId) }.toString()
+  }
+
   /** The session `login/verify` hands back, which is the same bearer `/v1/recovery` takes. */
   @JvmStatic
   fun sessionFrom(body: String): String {

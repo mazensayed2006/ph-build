@@ -61,6 +61,8 @@ final class DiagReport {
     /* what the screen shows, and what the shared file carries: the same report, longer */
     private static final int TRACE_SCREEN = 25;
     private static final int TRACE_SHARE = 50;
+  private static final int HISTORY_SHARE  = 2000;
+  private static final int HISTORY_SCREEN = 300;
     private static final int LOG_SCREEN = 40;
     private static final int LOG_SHARE = 200;
 
@@ -101,6 +103,11 @@ final class DiagReport {
         device(app, b);
         b.append('\n');
 
+        /* THE STALL NUMBER, FIRST, BECAUSE IT IS THE ONE THAT ANSWERS "it feels slow" */
+        b.append("== stalls ==\n");
+        b.append("main-thread steps of 1.5 s or more in this run: ").append(Trace.slowMainCount()).append('\n');
+        b.append('\n');
+
         int traceLines = forShare ? TRACE_SHARE : TRACE_SCREEN;
         b.append("== trace (last ").append(traceLines).append(" lines, this run) ==\n");
         String[] marks = Trace.recent(traceLines);
@@ -111,6 +118,23 @@ final class DiagReport {
                 b.append(marks[i]).append('\n');
             }
         }
+        b.append('\n');
+
+        /* THE HISTORY, NOT ONLY THIS RUN. Every build used to start with an empty trace, so the
+           evidence of the run that failed was gone by the time the next one was installed. This
+           section reads the rolling log, which is appended to and never cleared, so the share or
+           copy button carries the previous runs as well as this one. */
+        int historyLines = forShare ? HISTORY_SHARE : HISTORY_SCREEN;
+        b.append("== trace history, this and the previous runs (last ").append(historyLines).append(" lines) ==\n");
+        String[] past = Trace.history(app, historyLines);
+        if (past.length == 0) {
+            b.append("nothing recorded yet\n");
+        } else {
+            for (int i = 0; i < past.length; i++) {
+                b.append(past[i]).append('\n');
+            }
+        }
+        b.append("(the whole file: ").append(Trace.logPath(app)).append(")\n");
         b.append('\n');
 
         b.append("== error log ==\n");
@@ -129,7 +153,228 @@ final class DiagReport {
             b.append(logcat(LOGCAT_LINES));
         }
 
+        return hide(b.toString());
+    }
+
+    /* ---------- the neutral report ---------- */
+
+    /**
+     * What Share produces: the phone, described without one word about what this app is.
+     *
+     * The shared file is the one a stranger can read, so it carries the build, the device, the
+     * storage, the battery, the network, one word for the account, and how many failures were
+     * recorded in each kind - never a trace line, never an error's text, never a path or an id.
+     * The full record is still one deliberate action away ([text]); it is never what Share builds.
+     *
+     * Off the main thread, like [text]: it reads files and samples the CPU.
+     */
+    static String neutral(Context c) {
+        if (c == null) return "";
+
+        Context app = c.getApplicationContext();
+
+        /* the same mark the full report leaves: a path that stops reporting is a failure nobody can
+           name on a phone, and this is now the path Share takes */
+        Trace.mark("diag.report");
+
+        StringBuilder b = new StringBuilder(1024);
+
+        b.append("Device report\n");
+        b.append("generated ").append(stamp(System.currentTimeMillis())).append('\n');
+        b.append("build ").append(sha8()).append('\n');
+        b.append('\n');
+
+        b.append("== app ==\n");
+        b.append("version ").append(BuildConfig.VERSION_NAME)
+                .append(" (").append(BuildConfig.VERSION_CODE).append(")\n");
+        b.append("type ").append(BuildConfig.DEBUG ? "debug" : "release").append('\n');
+        b.append("installed ").append(installed(app)).append('\n');
+        b.append('\n');
+
+        NativeHealth.Reading r = null;
+        try {
+            r = NativeHealth.read(app);
+        } catch (Throwable t) {
+            r = null;
+        }
+
+        b.append("== device ==\n");
+        b.append("maker ").append(safe(Build.MANUFACTURER)).append('\n');
+        b.append("model ").append(safe(Build.MODEL)).append('\n');
+        b.append("android ").append(safe(Build.VERSION.RELEASE))
+                .append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n");
+        b.append("abi ").append(abis()).append('\n');
+        b.append("locale ").append(locale(app)).append('\n');
+        b.append("uptime ").append(uptime()).append('\n');
+        b.append('\n');
+
+        b.append("== storage ==\n");
+        if (r == null || r.storagePct < 0) {
+            b.append("storage in use: the phone did not say\n");
+        } else {
+            b.append("storage in use ").append(r.storagePct).append("%");
+            if (r.storageTotalGb > 0) b.append(" of ").append(r.storageTotalGb).append(" GB");
+            b.append('\n');
+        }
+        b.append("free for the app ").append(size(free(app))).append('\n');
+        b.append('\n');
+
+        b.append("== battery ==\n");
+        if (r == null || r.batteryPct < 0) {
+            b.append("level: the phone did not say\n");
+        } else {
+            b.append("level ").append(r.batteryPct).append("%, ")
+                    .append(r.charging ? "charging" : "on battery").append('\n');
+        }
+        if (r != null && r.tempC > 0) b.append("temperature ").append(r.tempC).append(" C\n");
+        b.append('\n');
+
+        b.append("== network ==\n");
+        b.append("connection ").append(netName(r)).append('\n');
+        if (r != null && r.downKbps > 0) {
+            b.append("downstream ").append(r.downKbps / 1000).append(" Mbps\n");
+        }
+        b.append('\n');
+
+        b.append("== account ==\n");
+        b.append(signedIn(app) ? "signed in\n" : "signed out\n");
+        b.append('\n');
+
+        b.append("== errors ==\n");
+        counts(app, b);
+
+        /* the one line about the files that could not be opened and were removed: counts only, so it
+           can be in the report a stranger reads */
+        String lost = com.devicehealth.app.chat.LostBodies.INSTANCE.line(app);
+        if (lost.length() > 0) {
+            b.append('\n');
+            b.append("== unreadable files ==\n");
+            b.append(lost).append('\n');
+        }
+
         return b.toString();
+    }
+
+    /** The eight characters that name this build on a screen and in a pasted report. */
+    static String sha8() {
+        String full = sha();
+        return full.length() > 8 ? full.substring(0, 8) : full;
+    }
+
+    private static String netName(NativeHealth.Reading r) {
+        if (r == null) return "unknown";
+        if (r.net == NativeHealth.NET_WIFI) return "wifi";
+        if (r.net == NativeHealth.NET_CELL) return "mobile data";
+        return "none";
+    }
+
+    /* one word, from the session that is actually stored: no request behind this, because the
+       report has to be buildable on a phone with no network */
+    private static boolean signedIn(Context app) {
+        try {
+            String t = WebSession.read(app, "ph_t");
+            return t != null && t.length() >= 10;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * How many failures were recorded, in five words that say nothing about the app.
+     *
+     * The error log's own lines name the part of the app that failed; a shared report does not.
+     * Each line is counted into one kind, and only the counts leave the phone.
+     */
+    private static void counts(Context app, StringBuilder b) {
+        int service = 0, sync = 0, media = 0, storage = 0, other = 0, total = 0;
+        String log;
+        try {
+            log = ErrorLog.text(app);
+        } catch (Throwable t) {
+            log = null;
+        }
+        if (log != null && log.length() > 0) {
+            String[] lines = log.split("\n");
+            for (int i = 0; i < lines.length; i++) {
+                String line = lines[i];
+                /* only the header of a record: the lines under it are frames and a cause */
+                if (line.length() == 0 || line.charAt(0) != '[') continue;
+                total++;
+                String kind = kind(where(line));
+                if (kind.equals("service")) service++;
+                else if (kind.equals("sync")) sync++;
+                else if (kind.equals("media cache")) media++;
+                else if (kind.equals("storage")) storage++;
+                else other++;
+            }
+        }
+        b.append("service ").append(service).append('\n');
+        b.append("sync ").append(sync).append('\n');
+        b.append("media cache ").append(media).append('\n');
+        b.append("storage ").append(storage).append('\n');
+        b.append("other ").append(other).append('\n');
+        b.append("total ").append(total).append(" since the log was last cleared\n");
+    }
+
+    /* the third field of an error line: "[1766604...] 12-27 21:40:11  diag.share  ..." */
+    private static String where(String line) {
+        int at = line.indexOf("] ");
+        if (at < 0) return "";
+        String rest = line.substring(at + 2).trim();
+        int space = rest.indexOf(' ');
+        if (space < 0) return rest;
+        String afterStamp = rest.substring(space).trim();
+        int second = afterStamp.indexOf(' ');
+        return second < 0 ? afterStamp : afterStamp.substring(0, second);
+    }
+
+    /* the app's own names, grouped into the four kinds a reader of a device report expects */
+    private static String kind(String where) {
+        String w = where == null ? "" : where.toLowerCase(Locale.US);
+        if (w.startsWith("media.") || w.startsWith("attach.") || w.startsWith("image.")
+                || w.startsWith("camera.") || w.startsWith("avatar.") || w.startsWith("wallpaper.")) {
+            return "media cache";
+        }
+        if (w.startsWith("db.") || w.startsWith("store.") || w.startsWith("storage.")
+                || w.startsWith("file.") || w.startsWith("backup.") || w.startsWith("recovery.")) {
+            return "storage";
+        }
+        if (w.startsWith("sync.") || w.startsWith("flush.") || w.startsWith("drain.")
+                || w.startsWith("pull.") || w.startsWith("wait.")) {
+            return "sync";
+        }
+        if (w.startsWith("net.") || w.startsWith("http.") || w.startsWith("api.")
+                || w.startsWith("worker.") || w.startsWith("send.") || w.startsWith("receive.")
+                || w.startsWith("upload.") || w.startsWith("download.")) {
+            return "service";
+        }
+        return "other";
+    }
+
+    /* The report is the one place that prints what the code is called, and most of the code is the
+       ported messenger: a frame that reads `org.thoughtcrime.securesms...`, a log tag with the same
+       prefix, a mark that says `chat.` - each one tells a person holding the phone what this app is.
+       The rewrite happens here, on the finished text, so the trace, the error log, the last crash
+       and the logcat all come out in this app's own names, and nothing that leaves the phone in a
+       shared report carries the ported package. Frame names and line numbers stay readable. */
+    private static final String[][] HIDDEN = {
+            {"org.thoughtcrime.securesms", "com.devicehealth.app"},
+            {"org.signal.", "com.devicehealth.core."},
+            {"chat.", "ui."},
+            {"peer.key.", "key.remote."},
+            {"avatar.peer", "avatar.remote"},
+            {"escrow.", "code."},
+            {"wallpaper.", "image."},
+            {"pairing.", "link."},
+    };
+
+    static String hide(String text) {
+        if (text == null || text.length() == 0) return text;
+        String out = text;
+        for (String[] pair : HIDDEN) {
+            out = out.replace(pair[0], pair[1]);
+        }
+        return out;
     }
 
     /**
@@ -137,6 +382,11 @@ final class DiagReport {
      * written. Off the main thread, like [text].
      */
     static File write(Context c, String text) {
+        return write(c, text, FILE);
+    }
+
+    /** The same file under another name: the full diagnostic is not the report Share produces. */
+    static File write(Context c, String text, String name) {
         if (c == null || text == null) return null;
 
         try {
@@ -145,7 +395,7 @@ final class DiagReport {
 
             /* one file, overwritten: a folder of reports is a folder nobody reads, and a share
                sheet that lists last week's report beside this one is a wrong file sent */
-            File file = new File(dir, FILE);
+            File file = new File(dir, name == null || name.length() == 0 ? FILE : name);
             OutputStream out = new FileOutputStream(file, false);
             try {
                 out.write(text.getBytes("UTF-8"));

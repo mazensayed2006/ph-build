@@ -577,14 +577,7 @@ class ArchiveAttachmentReconciliationJob private constructor(
       return
     }
 
-    val notification: Notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().FAILURES)
-      .setSmallIcon(R.drawable.ic_notification)
-      .setContentTitle("[Internal-only] Archive reconciliation found an error!")
-      .setContentText("Tap to send a debug log")
-      .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, SubmitDebugLogActivity::class.java), PendingIntentFlags.mutable()))
-      .build()
-
-    NotificationManagerCompat.from(context).notify(NotificationIds.RECONCILIATION_ERROR, notification)
+    Log.i(TAG, "Archive reconciliation error recorded; nothing is posted for it.")
   }
 
   private class RepairTally {
