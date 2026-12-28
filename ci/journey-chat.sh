@@ -180,6 +180,71 @@ ok "message '$MESSAGE' is present in the conversation layout"
   echo "  05-attach-sheet captured (a screenshot and a dump; nothing here can fail the journey)"
 ) || true
 
+# OURS: 06-ALL MEDIA, OPENED AND CAPTURED, NOTHING ASSERTED.
+#
+# The see-all media row has been code-complete and unproven for days, and what he asked for is exactly
+# what a screenshot shows: the row is there and its labels are readable. So this opens the chat's own
+# menu, walks to the chat settings screen, captures it, then taps the see-all row and captures what it
+# opens - the grid, if it has one. Out of the pass/fail path, like 05, until a run has shown what it
+# actually draws.
+(
+  set +e
+  echo
+  echo "## 06-all-media (recorded, not judged)"
+  MENU_SEL=$(nodes "$OUT/04-sent.json" 2>/dev/null | jq -r '
+    [.[] | select((.["content-desc"] // "") | test("More options|Options";"i"))][0] as $n
+    | if $n == null then empty
+      elif ($n["resource-id"] // "") != "" then "id=\($n["resource-id"])"
+      elif ($n["content-desc"] // "") != "" then "desc=\($n["content-desc"])"
+      else empty end' 2>/dev/null)
+  if [ -n "${MENU_SEL:-}" ]; then
+    android input tap ${DEV[@]+"${DEV[@]}"} "$MENU_SEL" 2>/dev/null || true
+  else
+    echo "  no overflow button in the last dump; trying the reported centre of the menu button"
+    adb ${ANDROID_SERIAL:+-s "$ANDROID_SERIAL"} shell input tap 1032 211
+  fi
+  sleep 3
+  layout "$OUT/06-menu.json"
+  # "Chat settings" is the row that opens the screen; its own menu also carries All media on some
+  # builds, so the tap is tried here first and the settings screen is the fallback.
+  SET_SEL=$(nodes "$OUT/06-menu.json" 2>/dev/null | jq -r '
+    [.[] | select((.text // "") | test("^Chat settings$|^إعدادات المحادثة$";"i"))][0] as $n
+    | if $n == null then empty
+      elif ($n["resource-id"] // "") != "" then "id=\($n["resource-id"])"
+      elif (.text // "") != "" then "text=\(.text)"
+      else empty end' 2>/dev/null)
+  if [ -n "${SET_SEL:-}" ]; then
+    android input tap ${DEV[@]+"${DEV[@]}"} "$SET_SEL" 2>/dev/null || true
+    sleep 4
+  fi
+  layout "$OUT/06-settings.json"
+  shot "06-settings"
+  echo "  the settings screen's rows:"
+  jq -r '.[] | select((.text // "") != "") | "    \(.text)"' "$OUT/06-settings.json" 2>/dev/null | head -20
+  # the see-all row, by whatever it is called on this build
+  MEDIA_SEL=$(nodes "$OUT/06-settings.json" 2>/dev/null | jq -r '
+    [.[] | select(((.text // "") + " " + (.["content-desc"] // "")) | test("All media|See all|Media|الوسائط";"i"))][0] as $n
+    | if $n == null then empty
+      elif ($n["resource-id"] // "") != "" then "id=\($n["resource-id"])"
+      elif (.text // "") != "" then "text=\(.text)"
+      elif (.["content-desc"] // "") != "" then "desc=\(.["content-desc"])"
+      else empty end' 2>/dev/null)
+  if [ -n "${MEDIA_SEL:-}" ]; then
+    echo "  the see-all media row: $MEDIA_SEL"
+    android input tap ${DEV[@]+"${DEV[@]}"} "$MEDIA_SEL" 2>/dev/null || true
+    sleep 5
+    layout "$OUT/06-all-media.json"
+    shot "06-all-media"
+    echo "  after the row, the screen carries:"
+    jq -r '.[] | select((.text // "") != "") | "    \(.text)"' "$OUT/06-all-media.json" 2>/dev/null | head -20
+  else
+    echo "  no see-all media row in the settings dump"
+    cp "$OUT/06-settings.json" "$OUT/06-all-media.json" 2>/dev/null || true
+    shot "06-all-media"
+  fi
+  echo "  06-all-media captured (screenshots and dumps; nothing here can fail the journey)"
+) || true
+
 printf '\nJourney passed.\n' >> "$SUMMARY"
 cat "$SUMMARY"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"; fi
