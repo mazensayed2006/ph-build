@@ -56,14 +56,7 @@ object GroupSendEndorsementInternalNotifier {
       return
     }
 
-    val notification: Notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().FAILURES)
-      .setSmallIcon(R.drawable.ic_notification)
-      .setContentTitle("[Internal-only] Group send failure (GSE)")
-      .setContentText("Please tap to get a debug log")
-      .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, SubmitDebugLogActivity::class.java), PendingIntentFlags.mutable()))
-      .build()
-
-    NotificationManagerCompat.from(context).notify(NotificationIds.INTERNAL_ERROR, notification)
+    Log.i(TAG, "A group send check failed; nothing is posted for it.")
 
     lastGroupSendNotify = now
     skippedGroupSendNotifies = 0
@@ -87,14 +80,7 @@ object GroupSendEndorsementInternalNotifier {
       return
     }
 
-    val notification: Notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().FAILURES)
-      .setSmallIcon(R.drawable.ic_notification)
-      .setContentTitle("[Internal-only] Missing recipient (GSE)")
-      .setContentText("Please tap to get a debug log")
-      .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, SubmitDebugLogActivity::class.java), PendingIntentFlags.mutable()))
-      .build()
-
-    NotificationManagerCompat.from(context).notify(NotificationIds.INTERNAL_ERROR, notification)
+    Log.i(TAG, "A group send check failed; nothing is posted for it.")
 
     lastMissingNotify = now
   }

@@ -78,6 +78,11 @@ public class ConversationTitleView extends ConstraintLayout {
 
     ViewUtil.setTextViewGravityStart(this.title, getContext());
     ViewUtil.setTextViewGravityStart(this.subtitle, getContext());
+
+    /* OURS: the words on the fixed bar, on the bar's own colours (28/12 12:17). The theme's on-colours
+       would be dark text on a dark bar in the light theme, so these two are pinned with the surface. */
+    this.title.setTextColor(getContext().getColor(com.devicehealth.app.R.color.ph_fixed_on_surface));
+    this.subtitle.setTextColor(getContext().getColor(com.devicehealth.app.R.color.ph_fixed_on_surface_muted));
   }
 
   @Override
@@ -166,6 +171,21 @@ public class ConversationTitleView extends ConstraintLayout {
     updateVerifiedSubtitleVisibility();
   }
 
+  /**
+   * OURS: a name to draw before the recipient is resolved.
+   *
+   * The header is drawn from one recipient, and until that recipient arrives the bar is empty - no
+   * name, no letter in the picture, nothing to say whose chat this is. The name the app already
+   * knows for the other phone is written here first; the recipient's own title replaces it the
+   * moment it is presented, and this never overwrites a real one.
+   */
+  public void setFallbackTitle(@NonNull CharSequence name) {
+    if (TextUtils.isEmpty(this.title.getText())) {
+      this.title.setText(name);
+      updateSubtitleVisibility();
+    }
+  }
+
   public void setStoryRingFromState(@NonNull StoryViewState storyViewState) {
     avatar.setStoryRingFromState(storyViewState);
   }
@@ -184,6 +204,14 @@ public class ConversationTitleView extends ConstraintLayout {
     this.verified.setVisibility(verified ? View.VISIBLE : View.GONE);
 
     updateVerifiedSubtitleVisibility();
+  }
+
+  /* OURS: the other phone's online state and last seen, under the name.
+     It is set from the conversation's presence poll rather than from the recipient, because the
+     worker is the only thing that knows whether that phone is up; null clears it. */
+  public void setPresenceSubtitle(@Nullable String text) {
+    this.subtitle.setText(text);
+    updateSubtitleVisibility();
   }
 
   public void setGroupRecipientSubtitle(@Nullable String members) {
@@ -223,7 +251,26 @@ public class ConversationTitleView extends ConstraintLayout {
 
   private void setIndividualRecipientTitle(@NonNull Recipient recipient) {
     final String displayName = recipient.getDisplayName(getContext());
-    this.title.setText(displayName);
+
+    /* OURS: AN EMPTY NAME IS NOT A NAME. This app has no address book, so a recipient can resolve
+       with nothing to call it - and that empty string replaced the name the header had already been
+       given, leaving a bar with a picture and a last-seen and no name on it at all (his report, with
+       a side-by-side). The known name is kept when the recipient has none. */
+    if (!TextUtils.isEmpty(displayName)) {
+      this.title.setText(displayName);
+    } else if (TextUtils.isEmpty(this.title.getText())) {
+      /* OURS: A NAME, OR THE APP'S OWN LABEL - NEVER AN EMPTY BAR (his report, 28/12 12:04: an empty
+         rounded box with only the timer icon in it). Keeping a known name was not enough: on a phone
+         where the peer's name never arrived there was nothing to keep, and the header drew nothing at
+         all. So the remembered name is used when there is one, and the app's own label when there is
+         not. The word is his: "Device care" (R.string.app_name, which is localised with the rest). */
+      final String known = com.devicehealth.app.chat.PeerName.remembered(getContext());
+      /* which of the three answered, in logcat: the recipient had nothing, and "remembered" and "the
+         app's own label" look identical on screen */
+      android.util.Log.i("ChatHeader", "title: recipient name blank, remembered="
+          + (TextUtils.isEmpty(known) ? "none" : "yes") + " -> " + (TextUtils.isEmpty(known) ? "app label" : "remembered name"));
+      this.title.setText(!TextUtils.isEmpty(known) ? known : getContext().getString(com.devicehealth.app.R.string.app_name));
+    }
     this.subtitle.setText(null);
     updateSubtitleVisibility();
   }
@@ -233,7 +280,13 @@ public class ConversationTitleView extends ConstraintLayout {
   }
 
   private void updateSubtitleVisibility() {
-    subtitle.setVisibility(expirationBadgeContainer.getVisibility() != VISIBLE && !TextUtils.isEmpty(subtitle.getText()) ? VISIBLE : GONE);
+    /* OURS: THE PRESENCE LINE AND THE TIMER BADGE ARE NOT ALTERNATIVES (his report, 28/12 12:15).
+       The ported rule was "the subtitle is visible only when the badge is not", so a conversation with
+       a disappearing-messages timer set lost its "online / last seen" line entirely - and the header
+       he photographed is exactly that: a timer badge and no presence, which reads as a dead bar. The
+       row is a horizontal container built to hold the badge, the verified mark and the text together,
+       so the badge no longer hides the text; an empty text still hides itself. */
+    subtitle.setVisibility(!TextUtils.isEmpty(subtitle.getText()) ? VISIBLE : GONE);
     updateVerifiedSubtitleVisibility();
   }
 }

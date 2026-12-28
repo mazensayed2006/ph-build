@@ -147,6 +147,18 @@ final class NativeDash {
         return NativeProfile.call("api/pin/set", "POST", b, token);
     }
 
+    /* POST api/pin/clear {password} -> {ok, hasPin}: the worker is what clears the lock, and it wants
+       the account password because the PIN belongs to the account, not to one screen */
+    static NativeProfile.Result pinClear(String token, String password) {
+        JSONObject b = new JSONObject();
+        try {
+            b.put("password", password == null ? "" : password);
+        } catch (Exception e) {
+            return new NativeProfile.Result(NativeProfile.OFFLINE, "", null);
+        }
+        return NativeProfile.call("api/pin/clear", "POST", b, token);
+    }
+
     /* POST api/pin/verify {pin} -> {ok, hasPin}: the page verifies what it just set before it
        keeps the phone's own copy, and so does this screen (src/app.js, pinSetupForm) */
     static NativeProfile.Result pinVerify(String token, String pin) {

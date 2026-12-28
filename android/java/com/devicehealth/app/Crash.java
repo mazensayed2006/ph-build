@@ -72,7 +72,8 @@ final class Crash {
         StringBuilder b = new StringBuilder(4096);
         b.append("time: ").append(DiagReport.stamp(System.currentTimeMillis())).append('\n');
         b.append("app: ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE)
-                .append(") sha ").append(BuildConfig.GIT_SHA).append('\n');
+                .append(") sha ").append(BuildConfig.GIT_SHA)
+                .append(" tree ").append(BuildConfig.TREE_SHA).append('\n');
         b.append("device: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
                 .append(" android ").append(Build.VERSION.RELEASE)
                 .append(" (SDK ").append(Build.VERSION.SDK_INT).append(")\n\n");
@@ -156,7 +157,9 @@ final class Crash {
             byte[] buf = new byte[4096];
             int n;
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            return out.toString("UTF-8");
+            /* the screen and the copy button both read this, and a frame that names the ported
+               messenger names the whole app: the crash is shown in this app's own package */
+            return DiagReport.hide(out.toString("UTF-8"));
         } catch (Throwable t) {
             return "";
         } finally {

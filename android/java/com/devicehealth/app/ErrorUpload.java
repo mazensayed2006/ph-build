@@ -36,6 +36,10 @@ final class ErrorUpload {
 
     private static final String LAST = "ph_errors_last_upload";
     private static final int RAW_MAX = 8000;
+    /* how much of RAW_MAX the read path's own lines may take, and the line that separates them from
+       the tail. See raw(). */
+    private static final int PINNED_MAX = 2000;
+    private static final String PINNED_SEPARATOR = "-- and the last part of the ring --\n";
     private static final long EVERY = 5 * 60 * 1000L;
 
     private ErrorUpload() {}
@@ -123,8 +127,67 @@ final class ErrorUpload {
         /* the ring text itself, cut to the last part of it: the parsed entries are a reading of the
            log, and a reading that loses something (the frames, here) cannot be debugged from the
            reading. The raw text is the evidence, and it is already redacted. */
-        root.put("raw", log.length() > RAW_MAX ? log.substring(log.length() - RAW_MAX) : log);
+        root.put("raw", raw(log));
         return root.toString();
+    }
+
+    /**
+     * OURS: THE LINES A PULL IS LOOKING FOR SURVIVE THE CUT.
+     *
+     * `raw` is the tail of the ring, and the ring is a rolling log. On his phone 8,000 characters
+     * covered about forty seconds - the sync loop writes a presence line every few seconds and a job
+     * frame burst can take a thousand at a time - so a `read.*` line written when he opened the chat
+     * eighty seconds earlier was cut before the upload. The pull that was looking for exactly those
+     * lines found none, and "none" read as "the read path never runs". It ran; the evidence was
+     * truncated.
+     *
+     * The tail stays the tail. What changes is that the read path's own lines are carried in front of
+     * it: the newest ones the tail no longer holds, up to [PINNED_MAX], and the tail is then cut to
+     * whatever is left of [RAW_MAX], so the body the worker accepts is the same size it always was.
+     */
+    static String raw(String log) {
+        /* the session's own count of what the read path did, always at the head: it is not a trace row,
+           so no cut can lose it, and it answers "did it even try" on its own */
+        String tally = com.devicehealth.app.chat.ReadMarks.tally();
+        int budget = RAW_MAX - tally.length() - 1;
+        if (log.length() <= budget) return tally + "\n" + log;
+
+        java.util.ArrayDeque<String> pinned = new java.util.ArrayDeque<>();
+        int pinnedChars = 0;
+        /* the whole ring, oldest first: the newest pinned lines are the ones worth keeping when they
+           do not all fit */
+        for (String line : log.split("\n")) {
+            if (!isPinned(line)) continue;
+            pinned.addLast(line);
+            pinnedChars += line.length() + 1;
+            while (pinnedChars > PINNED_MAX && !pinned.isEmpty()) {
+                pinnedChars -= pinned.removeFirst().length() + 1;
+            }
+        }
+
+        int tailMax = budget - pinnedChars - (pinned.isEmpty() ? 0 : PINNED_SEPARATOR.length());
+        if (tailMax <= 0) return tally + "\n" + log.substring(log.length() - budget);
+
+        String tail = log.substring(log.length() - tailMax);
+        if (pinned.isEmpty()) return tally + "\n" + tail;
+
+        StringBuilder out = new StringBuilder(tally.length() + 1 + pinnedChars + PINNED_SEPARATOR.length() + tail.length());
+        out.append(tally).append('\n');
+        for (String line : pinned) out.append(line).append('\n');
+        out.append(PINNED_SEPARATOR).append(tail);
+        return out.toString();
+    }
+
+    /**
+     * The read path's own lines, plus the two aggregates that stand in for the rows that used to flood
+     * the ring. A trace line is `<millis> <label> <thread> +<ms>`, so the label is matched as a token.
+     */
+    private static boolean isPinned(String line) {
+        return line.contains(" read.")
+            || line.contains(" mark.")
+            || line.contains("sync.error")
+            || line.contains("mark.absent")
+            || line.contains("remove.absent");
     }
 
     /** The ring text, back into entries. A line with no leading spaces starts one. */
