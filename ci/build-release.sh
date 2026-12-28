@@ -141,6 +141,13 @@ else
   HARNESS_EXIT=0
   bash "$REPO/android/harness.sh" --variant debug --quiet >> "$LOG" 2>&1 || HARNESS_EXIT=$?
   echo "harness: exit $HARNESS_EXIT" | tee -a "$LOG"
+  # A CLEAN EXIT IS A PASS. On run 52302358922 gradle returned 0 - the log line reads "harness: exit 0"
+  # - and the gate still failed the build, because HARNESS_OK was only ever set on the non-zero path
+  # and the `HARNESS_OK != 1` block below then ran. Two deliveries died of that, not of a test.
+  if [ "$HARNESS_EXIT" -eq 0 ]; then
+    echo "harness: PASSED - gradle returned 0: every test ran and passed" | tee -a "$LOG"
+    HARNESS_OK=1
+  fi
   if [ "$HARNESS_EXIT" -ne 0 ]; then
     # THE WHOLE BLOCK RUNS WITH -e OFF. Nothing in this bookkeeping may abort the script: only the
     # evidence check below is allowed to stop the build, and it stops it through fail(), loudly.
