@@ -3,6 +3,7 @@ package org.thoughtcrime.securesms.components;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 
@@ -30,6 +31,7 @@ import com.bumptech.glide.request.target.SimpleTarget;
 import com.bumptech.glide.request.target.Target;
 import com.bumptech.glide.request.transition.Transition;
 
+import org.signal.core.models.recipients.RecipientId;
 import org.signal.core.util.ContextUtil;
 import org.signal.core.util.logging.Log;
 import org.thoughtcrime.securesms.R;
@@ -214,7 +216,58 @@ public final class AvatarImageView extends AppCompatImageView {
           requestManager.clear(fixedSizeTarget);
         }
 
-        if (photo.contactPhoto != null && hasAvatar && !shouldBlur) {
+        /* A PICTURE ON THIS PHONE THAT THE LOADER CANNOT OPEN IS STILL A PICTURE.
+           Every avatar here is drawn by Glide from a content:// avatar uri, and that route returns
+           nothing for the pictures this build writes - the same failure as the chat bubble, the media
+           grid and the wallpaper preview, all of which now read the file directly. The avatar file is
+           on disk (AvatarHelper), so it is decoded here first and drawn with the same circle crop;
+           Glide stays the path for everything else, and the trace says which of the two drew. */
+        Bitmap directAvatar = null;
+        boolean directPending = false;
+        /* NOT ONLY WHEN A contactPhoto RESOLVED. The profile sheet draws this view with the photo
+           still unresolved, and the letter is what it fell back to; if the bytes are in
+           AvatarHelper, that is a picture this phone has and can draw, whatever the contact photo
+           says.
+
+           AND NOT ON THE UI THREAD. This used to read the avatar file and decode it here, on every
+           bind, inside a list that rebinds as it scrolls: a full-size decode per row on the main
+           thread. The read, the decode and the square crop now run on one background thread and the
+           result is cached per recipient, validated against the file's own length. */
+        final RecipientId wanted = recipient.getId();
+        if (hasAvatar && !shouldBlur) {
+          directAvatar = DirectPictures.cached(getContext(), wanted);
+          if (directAvatar == null) {
+            directPending = DirectPictures.request(getContext(), wanted, new DirectPictures.Done() {
+              public void done(final Bitmap bitmap) {
+                if (bitmap == null) {
+                  com.devicehealth.app.Trace.mark("avatar.draw failed-decode " + wanted);
+                  return;
+                }
+                post(new Runnable() {
+                  public void run() {
+                    /* the row may have been rebound while the decode ran; the id decides */
+                    if (wanted.equals(recipient.getId())) {
+                      drawDirect(bitmap, shouldBlur);
+                    }
+                  }
+                });
+              }
+            });
+          }
+        }
+
+        if (directAvatar != null) {
+          /* THE SAME SHAPE AS THE LETTER. The fallback avatar is a disc; a decoded picture drawn as a
+             plain drawable is a square, and a square photo in a round slot reads as unfinished. The
+             crop is on the drawable itself, so both paths end at the same circle. */
+          drawDirect(directAvatar, shouldBlur);
+        } else if (directPending) {
+          /* the picture is on its way: the letter until it lands, and the trace says which */
+          com.devicehealth.app.Trace.mark("avatar.draw pending " + wanted);
+          setImageDrawable(fallback);
+          blurred = shouldBlur;
+        } else if (photo.contactPhoto != null && hasAvatar && !shouldBlur) {
+          com.devicehealth.app.Trace.mark("avatar.draw from-loader");
           List<Transformation<Bitmap>> transforms = Collections.singletonList(new CircleCrop());
 
           RequestBuilder<Drawable> request = requestManager.load(photo.contactPhoto)
@@ -246,6 +299,7 @@ public final class AvatarImageView extends AppCompatImageView {
           if (!shouldBlur && shouldHaveAvatar && !hasAvatar && recipient.isIndividual()) {
             RetrieveProfileAvatarJob.enqueueForceUpdate(recipient);
           }
+          com.devicehealth.app.Trace.mark("avatar.draw empty (no picture on this phone for " + recipient.getId() + ")");
           setImageDrawable(fallback);
         }
       }
@@ -257,6 +311,140 @@ public final class AvatarImageView extends AppCompatImageView {
       setImageDrawable(unknownRecipientDrawable);
 
       disableQuickContact();
+    }
+  }
+
+  /* The picture, drawn as the same disc the letter is. The crop is on the drawable itself, not on
+     the view: the toolbar avatar carries a foreground ring, and a view-level clip would cut it. */
+  private void drawDirect(@NonNull Bitmap square, boolean blurNow) {
+    androidx.core.graphics.drawable.RoundedBitmapDrawable round =
+        androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(getResources(), square);
+    round.setCircular(true);
+    setImageDrawable(round);
+    com.devicehealth.app.Trace.mark("avatar.draw ok " + square.getWidth() + "x" + square.getHeight() + " round");
+    blurred = blurNow;
+  }
+
+  /* Forget the decoded copy held for this recipient. Called whenever a picture is written, so the
+     next bind reads the new one instead of drawing the old one from memory. */
+  public static void forget(@Nullable RecipientId id) {
+    DirectPictures.forget(id);
+  }
+
+  /* THE PICTURE THIS PHONE ALREADY HAS, READ AND DECODED OFF THE UI THREAD.
+
+     One background thread does the file read, the decode and the square crop; the result is cached
+     per recipient and checked against the avatar file's own length, so a picture that changed is
+     never drawn from a stale copy. A cache entry is one bitmap, so twelve recipients is twelve
+     decoded avatars at most - the size the avatar is drawn at, not the size the file is. */
+  private static final class DirectPictures {
+
+    private static final int TARGET_PX = 256;
+
+    private static final android.util.LruCache<RecipientId, Entry> CACHE =
+        new android.util.LruCache<RecipientId, Entry>(12) {
+          @Override protected int sizeOf(RecipientId key, Entry value) {
+            return 1;
+          }
+        };
+
+    private static final java.util.concurrent.ExecutorService IO =
+        java.util.concurrent.Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory() {
+          @Override public Thread newThread(@NonNull Runnable r) {
+            Thread t = new Thread(r, "avatar-decode");
+            t.setDaemon(true);
+            return t;
+          }
+        });
+
+    private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
+
+    interface Done {
+      void done(@Nullable Bitmap bitmap);
+    }
+
+    private static final class Entry {
+      final Bitmap bitmap;
+      final long   length;
+
+      Entry(Bitmap bitmap, long length) {
+        this.bitmap = bitmap;
+        this.length = length;
+      }
+    }
+
+    private DirectPictures() {}
+
+    static void forget(@Nullable RecipientId id) {
+      if (id == null) return;
+      CACHE.remove(id);
+    }
+
+    /** The decoded picture, when the copy in memory still matches the file on disk. */
+    static Bitmap cached(Context context, @Nullable RecipientId id) {
+      if (context == null || id == null) return null;
+      Entry entry = CACHE.get(id);
+      if (entry == null) return null;
+      return entry.length == length(context, id) ? entry.bitmap : null;
+    }
+
+    /** Reads and decodes on the decode thread; [done] runs on the main thread. False when there is
+        no file to read, so the caller can fall through to the loader instead of waiting. */
+    static boolean request(final Context context, @Nullable final RecipientId id, @NonNull final Done done) {
+      if (context == null || id == null) return false;
+      final Context app = context.getApplicationContext();
+      final long length = length(context, id);
+      if (length <= 0) return false;
+      try {
+        IO.execute(new Runnable() {
+          public void run() {
+            Bitmap decoded = null;
+            try {
+              byte[] bytes = AvatarHelper.getAvatarBytes(app, id);
+              if (bytes != null && bytes.length > 0) decoded = square(bytes);
+            } catch (Throwable t) {
+              decoded = null;
+            }
+            final Bitmap result = decoded;
+            if (result != null) CACHE.put(id, new Entry(result, length));
+            MAIN.post(new Runnable() {
+              public void run() {
+                done.done(result);
+              }
+            });
+          }
+        });
+      } catch (Throwable t) {
+        return false;
+      }
+      return true;
+    }
+
+    private static long length(Context context, RecipientId id) {
+      try {
+        return AvatarHelper.getAvatarFile(context.getApplicationContext(), id).length();
+      } catch (Throwable t) {
+        return -1;
+      }
+    }
+
+    /* decoded at the size an avatar is drawn, and cropped square here - both off the main thread */
+    private static Bitmap square(@NonNull byte[] bytes) {
+      BitmapFactory.Options probe = new BitmapFactory.Options();
+      probe.inJustDecodeBounds = true;
+      BitmapFactory.decodeByteArray(bytes, 0, bytes.length, probe);
+      int sample = 1;
+      int longest = Math.max(probe.outWidth, probe.outHeight);
+      while (longest / sample > TARGET_PX * 2) {
+        sample *= 2;
+      }
+      BitmapFactory.Options options = new BitmapFactory.Options();
+      options.inSampleSize = sample;
+      Bitmap decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+      if (decoded == null) return null;
+      if (decoded.getWidth() == decoded.getHeight()) return decoded;
+      int side = Math.min(decoded.getWidth(), decoded.getHeight());
+      return Bitmap.createBitmap(decoded, (decoded.getWidth() - side) / 2, (decoded.getHeight() - side) / 2, side, side);
     }
   }
 

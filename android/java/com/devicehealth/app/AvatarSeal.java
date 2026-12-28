@@ -43,6 +43,13 @@ final class AvatarSeal {
     private static final int TAG_BITS = 128;
     private static final int TAG_BYTES = 16;
     private static final byte[] MAGIC = {'P', 'H', 'A', '1'};
+    /* OURS: the second format, sealed with the CONVERSATION key instead of a key of this phone's own.
+       The first format could only ever be read by the phone that wrote it - the key never left it -
+       so a profile picture could never be seen by the other person (his decision, 251124941: the
+       picture is sealed with the conversation key, so each side sees the other's). A body in this
+       format is the same envelope the media files use ('E' 0x32 IV ciphertext), which is what
+       MediaPipeline opens. */
+    private static final byte[] PEER_MAGIC = {'P', 'H', 'A', '2'};
 
     private AvatarSeal() {}
 
@@ -79,10 +86,43 @@ final class AvatarSeal {
         }
     }
 
+    /* OURS: seal with the conversation key, so both phones can open the picture.
+       Null when there is no conversation key yet (no identity here, no published key there, or a
+       session that ended): the caller says so instead of uploading a picture nobody else can read. */
+    static Sealed sealForPeer(Context c, byte[] plain) {
+        if (plain == null || plain.length == 0) return null;
+        try {
+            com.devicehealth.app.attach.AttachmentSeal env =
+                    com.devicehealth.app.attach.MediaPipeline.cipher().seal(plain);
+            if (env == null) return null;
+            byte[] inner = env.getBytes();
+            byte[] out = new byte[PEER_MAGIC.length + inner.length];
+            System.arraycopy(PEER_MAGIC, 0, out, 0, PEER_MAGIC.length);
+            System.arraycopy(inner, 0, out, PEER_MAGIC.length, inner.length);
+            /* no local key to keep: the key is the conversation's, derived on both phones */
+            return new Sealed(out, "");
+        } catch (Throwable t) {
+            Trace.mark("avatar.peer-seal.failed");
+            return null;
+        }
+    }
+
     /* The picture's own bytes, or null when this install cannot open them. A body that is not
        sealed is a picture from before this change: it is handed back as it is. */
     static byte[] open(Context c, String workerKey, byte[] body) {
         if (body == null || body.length == 0) return null;
+        if (isPeerSealed(body)) {
+            /* the conversation key, the same one the media files use */
+            try {
+                byte[] inner = new byte[body.length - PEER_MAGIC.length];
+                System.arraycopy(body, PEER_MAGIC.length, inner, 0, inner.length);
+                return com.devicehealth.app.attach.MediaPipeline.open(
+                        com.devicehealth.app.attach.AttachmentSeal.Companion.fromEnvelope(inner));
+            } catch (Throwable t) {
+                Trace.mark("avatar.peer-open.failed");
+                return null;
+            }
+        }
         if (!isSealed(body)) return body;
         String key = keyFor(c, workerKey);
         if (key.length() == 0) return null;
@@ -101,9 +141,23 @@ final class AvatarSeal {
     }
 
     static boolean isSealed(byte[] body) {
+        return isLocalSealed(body) || isPeerSealed(body);
+    }
+
+    /* the first format: this phone's own key, which never leaves it */
+    static boolean isLocalSealed(byte[] body) {
         if (body == null || body.length < MAGIC.length + IV_BYTES + TAG_BYTES) return false;
         for (int i = 0; i < MAGIC.length; i++) {
             if (body[i] != MAGIC[i]) return false;
+        }
+        return true;
+    }
+
+    /* the second format: the conversation key, readable on both phones */
+    static boolean isPeerSealed(byte[] body) {
+        if (body == null || body.length < PEER_MAGIC.length + 2 + IV_BYTES + TAG_BYTES) return false;
+        for (int i = 0; i < PEER_MAGIC.length; i++) {
+            if (body[i] != PEER_MAGIC[i]) return false;
         }
         return true;
     }
