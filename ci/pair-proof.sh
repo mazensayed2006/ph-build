@@ -84,7 +84,12 @@ account(){ # serial prefix
     set -- $bp; bx=$1; by=$2
     adb -s $s shell input swipe $bx $by $bx $by 3600
     sleep 1
-    sp=$(press "$pre-hp" "Device scan"); [ -z "$sp" ] || [ "$sp" = "0 0" ] && sp=$(fx "$pre-hp" "Device scan")
+    # NOT the "Device scan" row: that one opens the scan screen (it did, and the dump says so). The
+    # armed window is consumed by the view the app listens on, which is the line that reads
+    # "Last scan: ..." or "Not scanned yet" (native_health_last_scan / native_health_not_scanned).
+    sp=$(press "$pre-hp" "Last scan"); [ -z "$sp" ] || [ "$sp" = "0 0" ] && sp=$(fx "$pre-hp" "Last scan")
+    [ -z "$sp" ] || [ "$sp" = "0 0" ] && sp=$(press "$pre-hp" "Not scanned yet")
+    [ -z "$sp" ] || [ "$sp" = "0 0" ] && sp=$(fx "$pre-hp" "Not scanned yet")
     if [ -n "$sp" ] && [ "$sp" != "0 0" ]; then
       set -- $sp; sx=$1; sy=$2
       adb -s $s shell input tap $sx $sy
