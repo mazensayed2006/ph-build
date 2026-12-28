@@ -211,17 +211,53 @@ jobs:
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dorg.gradle.caching=true
         run: |
           set -uo pipefail
+          # `-e` IS ON THE SHELL, NOT ON THIS SCRIPT (28/12). GitHub runs this file as
+          # `bash --noprofile --norc -e -o pipefail`, so `set -uo pipefail` above does not clear it: a
+          # failing gradle aborted the step at the gradle line, before `status=$?`, before the tail and
+          # before any test name. Run 52355004918 said `BUILD FAILED in 5m 39s` and nothing else, which
+          # is a red suite nobody can read. `set +e` around gradle is the fix; $status is still the
+          # only thing that decides this step.
+          set +e
           cd android
-          gradle --no-daemon --console=plain --build-cache :app:testDebugUnitTest > /tmp/unit.log 2>&1
+          # --stacktrace, because a test executor that dies is reported as "Test process encountered an
+          # unexpected problem" with no chain at all; with it, the throwable that killed the process is in
+          # the log. It costs nothing on a green run.
+          gradle --no-daemon --console=plain --build-cache --stacktrace :app:testDebugUnitTest > /tmp/unit.log 2>&1
           status=$?
           echo "UNIT_EXIT=$status"
-          # `|| true` IS LOAD-BEARING. GitHub runs this script with bash -e (the default shell is
-          # `bash --noprofile --norc -e -o pipefail`), so a grep that matches nothing exits 1 and
-          # aborts the step - which is what made this job red on every build where the tests PASSED:
-          # UNIT_EXIT=0 and "Process completed with exit code 1" in the same log, on 51863991168 and
-          # 51867540260. The only thing that decides this step is $status, from gradle.
+          # `|| true` IS LOAD-BEARING. A grep that matches nothing exits 1 and would abort the step,
+          # which is what made this job red on every build where the tests PASSED: UNIT_EXIT=0 and
+          # "Process completed with exit code 1" in the same log, on 51863991168 and 51867540260.
           grep -E "^e: |: error: |FAILED|tests completed" /tmp/unit.log | head -40 || true
-          if [ "$status" -ne 0 ]; then tail -n 60 /tmp/unit.log; fi
+          # WHICH TESTS. The gradle log names a class at best, and often nothing; the results XML names
+          # the test and carries its message. Printed whether or not the build failed, so a green run
+          # says how many tests actually ran.
+          echo "===== results, from app/build/test-results ====="
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          ran = bad = 0
+          for path in glob.glob('app/build/test-results/**/*.xml', recursive=True):
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception as exc:
+                  print("unreadable:", path, exc)
+                  continue
+              for case in root.iter('testcase'):
+                  ran += 1
+                  fails = [c for c in case if c.tag in ('failure', 'error')]
+                  if not fails:
+                      continue
+                  bad += 1
+                  print("FAILED %s.%s" % (case.get('classname'), case.get('name')))
+                  msg = (fails[0].get('message') or '').strip().replace('\n', ' ')
+                  if msg:
+                      print("       " + msg[:300])
+          print("TESTS_RAN=%d TESTS_FAILED=%d" % (ran, bad))
+          PY
+          if [ "$status" -ne 0 ]; then
+            echo "===== the tail of the log ====="
+            tail -n 80 /tmp/unit.log
+          fi
           exit "$status"
 
       - name: keep the log
