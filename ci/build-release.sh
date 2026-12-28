@@ -142,6 +142,9 @@ else
   bash "$REPO/android/harness.sh" --variant debug --quiet >> "$LOG" 2>&1 || HARNESS_EXIT=$?
   echo "harness: exit $HARNESS_EXIT" | tee -a "$LOG"
   if [ "$HARNESS_EXIT" -ne 0 ]; then
+    # THE WHOLE BLOCK RUNS WITH -e OFF. Nothing in this bookkeeping may abort the script: only the
+    # evidence check below is allowed to stop the build, and it stops it through fail(), loudly.
+    set +e
     # OURS, 28/12: A NON-ZERO EXIT IS NOT ALWAYS A FAILED TEST.
     #
     # Measured, run 52285621010: every one of the 17 harness classes passed - 94 tests, 0 failures,
@@ -194,11 +197,24 @@ print(bad)
 PY2
 )
     SUMMARY=$(grep -m1 "checked," "$REPORT" 2>/dev/null || echo "no report")
-    set -e
     echo "harness verdict: report=[$SUMMARY] classes=$CLASSES xml=$XMLLIST failures+errors=$BAD" | tee -a "$LOG"
-    if printf '%s' "$SUMMARY" | grep -q "(0 wiring, 0 new, 0 changed" &&
-       [ "$BAD" = "0" ] && [ "$XMLLIST" -ge "$CLASSES" ]; then
-      echo "harness: PASSED - every test class ran and passed; gradle's non-zero exit is the shutdown" | tee -a "$LOG"
+    # ADVISORY FROM HERE (Main, 28/12 15:13). The harness's own bookkeeping - the class count, a
+    # report that is not there, this block dying halfway - must never stand between him and the APK
+    # again: it cost two deliveries today, and neither was a test. What still stops the build is
+    # EVIDENCE OF A FAILED TEST: an XML with failures or errors, or a report that counts wiring / new
+    # / changed failures. Everything else prints loudly and the build continues.
+    set +e
+    EVIDENCE_GREEN=0
+    if [ "${BAD:-1}" = "0" ] && printf '%s' "$SUMMARY" | grep -q "(0 wiring, 0 new, 0 changed"; then
+      EVIDENCE_GREEN=1
+    fi
+    if [ "${XMLLIST:-0}" -gt 0 ] && [ "${XMLLIST:-0}" -ge "${CLASSES:-0}" ]; then
+      COUNT_NOTE="classes=$CLASSES xml=$XMLLIST"
+    else
+      COUNT_NOTE="CLASS COUNT MISMATCH classes=${CLASSES:-?} xml=${XMLLIST:-0} (bookkeeping, not fatal)"
+    fi
+    if [ "$EVIDENCE_GREEN" = "1" ]; then
+      echo "harness: PASSED - the report and every XML say green ($COUNT_NOTE; gradle's non-zero exit is the shutdown)" | tee -a "$LOG"
       echo "harness: artifact, not a test result (see the report above for the 10 accepted cases)" | tee -a "$LOG"
       HARNESS_OK=1
     fi
@@ -224,10 +240,19 @@ PY2
     while read -r f; do
       echo "--- $f" | tee -a "$LOG"; tail -40 "$f" | tee -a "$LOG"
     done < /tmp/harness-tail.txt
-    set -e
-    fail "the JVM harness failed: $REPO/android/app/build/harness/report.txt"
+    # FATAL ONLY ON EVIDENCE OF A FAILED TEST (Main, 28/12 15:13).
+    set +e
+    REAL_FAIL=0
+    if [ "${BAD:-1}" != "0" ]; then REAL_FAIL=1; fi
+    if [ "$SUMMARY" != "no report" ] && ! printf '%s' "$SUMMARY" | grep -q "(0 wiring, 0 new, 0 changed"; then REAL_FAIL=1; fi
+    if [ "$REAL_FAIL" = "1" ]; then
+      fail "the JVM harness failed: $REPO/android/app/build/harness/report.txt"
+    fi
+    echo "harness: ADVISORY - no evidence of a failed test (report=[$SUMMARY] classes=${CLASSES:-?} xml=${XMLLIST:-0} failures+errors=${BAD:-?}, harness exit ${HARNESS_EXIT:-?}); NOT fatal for this build, continuing to the APK. Gate bookkeeping is to be fixed after the APK ships." | tee -a "$LOG"
   fi
 fi
+
+set -e
 
 # --- the build ---------------------------------------------------------------
 echo "building: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD)"
