@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.util.Base64
 import android.util.Log
+import com.devicehealth.app.attach.MediaDiag
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
 
@@ -27,6 +28,7 @@ class NativeWallpaperPickActivity : Activity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    MediaDiag.install(applicationContext)
     if (savedInstanceState != null) {
       finish()
       return
@@ -57,15 +59,19 @@ class NativeWallpaperPickActivity : Activity() {
         readPicture(uri)
       } catch (t: Throwable) {
         Log.w(TAG, "The picture could not be read", t)
+        /* the log is not read anywhere: the diag row is */
+        MediaDiag.step("wp.pick.read-failed", "failed", t.javaClass.simpleName)
         null
       }
 
       runOnUiThread {
         if (dataUrl == null) {
           Log.w(TAG, "The picture was not usable; the wallpaper is unchanged")
+          MediaDiag.step("wp.pick.unusable", "failed", "no data url")
         } else {
           NativeChatWallpaper.save(this, NativeChatWallpaper.Choice.Photo(dataUrl))
           Log.i(TAG, "The wallpaper is the picture he chose")
+          MediaDiag.step("wp.pick.saved", "ok", "", dataUrl.length.toLong())
         }
         finish()
       }

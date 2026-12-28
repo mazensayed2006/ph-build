@@ -136,7 +136,7 @@ class AttachmentProgressService : SafeForegroundService() {
 
   override fun getForegroundNotification(intent: Intent): Notification {
     return NotificationCompat.Builder(this, NotificationChannels.getInstance().OTHER)
-      .setSmallIcon(R.drawable.ic_notification)
+      .setSmallIcon(R.drawable.ic_notification_device)
       .setContentTitle(title)
       .setProgress(100, (progress * 100).toInt(), indeterminate)
       .setContentIntent(PendingIntent.getActivity(this, 0, NativeHealth.openIntent(this), PendingIntentFlags.mutable()))

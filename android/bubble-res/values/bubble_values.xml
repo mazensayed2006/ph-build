@@ -180,13 +180,16 @@
     <color name="conversation_item_incoming_view_once_unopened">@color/core_grey_90</color>
 
     <!-- app/src/main/res/values/light_colors.xml -->
-    <color name="conversation_item_outgoing_audio_foreground_tint">@color/signal_colorNeutral</color>
+    <!-- the waveform and the progress inside a voice note of mine: the bubble's own surface is the
+         accent, so this is white like the rest of the outgoing text (it was the Material neutral) -->
+    <color name="conversation_item_outgoing_audio_foreground_tint">@color/core_white</color>
 
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="conversation_item_quote_text_color">@color/signal_colorOnSurface</color>
 
     <!-- app/src/main/res/values/light_colors.xml -->
-    <color name="conversation_item_quote_text_color_sent">@color/signal_colorOnSurface</color>
+    <!-- a quoted message inside my own bubble: on the bubble's surface, not on the app's surface -->
+    <color name="conversation_item_quote_text_color_sent">@color/conversation_item_sent_text_primary_color</color>
 
     <!-- app/src/main/res/values/light_colors.xml -->
     <color name="conversation_item_recv_bubble_color_normal">@color/signal_colorSurfaceVariant</color>
@@ -225,10 +228,25 @@
     <color name="conversation_navigation_wallpaper">#80FFFFFF</color>
 
     <!-- app/src/main/res/values/light_colors.xml -->
-    <color name="conversation_outgoing_body_color">@color/signal_colorNeutral</color>
+    <!-- THE WORDS AND THE CAPTION INSIDE A COLOURED BUBBLE.
+
+         It was `signal_colorNeutral` - Material's neutral for text on a surface, which is dark on the
+         dark theme and near-black on the light one. Inside an outgoing bubble the surface is the
+         bubble's own colour, so his caption came out dark on blue (15:46). Signal's value for the
+         body of an outgoing bubble is white, the same as `conversation_item_sent_text_primary_color`
+         two dozen lines above, and the Colorizer sets the body text from this one. -->
+    <color name="conversation_outgoing_body_color">@color/core_white</color>
 
     <!-- app/src/main/res/values/light_colors.xml -->
-    <color name="conversation_outgoing_footer_color">@color/signal_colorNeutralVariant</color>
+    <!-- THE TIME AND THE TICK INSIDE A COLOURED BUBBLE.
+
+         It was `signal_colorNeutralVariant`, which is the Material neutral for text on a surface -
+         a dark grey on the dark theme. Inside an outgoing bubble the surface is the bubble's own
+         blue, so the timestamp and the tick came out dark on blue and he could not read them (15:45).
+         Signal's own value for this is white at 80%: `conversation_item_sent_text_secondary_color`
+         in the same file points at `transparent_white_80`, and this is the same idea for the footer.
+         One value, read by the Colorizer for the classic bubbles and by the v2 layouts. -->
+    <color name="conversation_outgoing_footer_color">@color/transparent_white_80</color>
 
     <!-- app/src/main/res/values/conversation_colors.xml -->
     <color name="conversation_plumb">#a23474</color>
@@ -1195,7 +1213,7 @@
     <string name="ConversationFragment__content_description_back_button">Navigate back.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="ConversationFragment__content_description_launch_signal_button">Open Device Health</string>
+    <string name="ConversationFragment__content_description_launch_app_button">Open Device Health</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="ConversationFragment__deleted_for_me">Deleted for me</string>
@@ -2215,7 +2233,7 @@
     <string name="Notification_backup_storage_full">Backup storage full</string>
 
     <!-- app/src/main/res/values/strings.xml -->
-    <string name="Notification_youve_reached_your_backup_storage_limit">You\'ve reached your backup storage limit. Free up space in Device Health to continue backing up chats and media.</string>
+    <string name="Notification_youve_reached_your_backup_storage_limit">You\'ve reached your backup storage limit. Free up space in Device Health to continue backing up media.</string>
 
     <!-- app/src/main/res/values/strings.xml -->
     <string name="NotificationsMegaphone_never_miss_a_message">Never miss a message from your contacts and groups.</string>

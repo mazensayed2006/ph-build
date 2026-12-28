@@ -83,19 +83,9 @@ internal fun MediaViewerTopBar(
         .padding(horizontal = 4.dp)
     )
 
-    IconButton(
-      onClick = {
-        playbackController.pause()
-        onEvent(MediaViewerEvent.ForwardClicked)
-      },
-      modifier = Modifier.testTag(MediaViewerScreenTestTags.FORWARD_BUTTON)
-    ) {
-      Icon(
-        painter = painterResource(CoreUiR.drawable.symbol_forward_24),
-        contentDescription = stringResource(R.string.MediaViewerScreen__forward),
-        tint = MaterialTheme.colorScheme.onSurface
-      )
-    }
+    /* OURS: no Forward. This app has one conversation and nothing to forward to, so the icon was
+       a button that could only answer "forward not available" (MediaViewerActivity's
+       ShowForwardSheet). Share and save stay; those have somewhere to go. */
 
     IconButton(
       onClick = {

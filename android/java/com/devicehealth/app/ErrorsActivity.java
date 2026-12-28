@@ -25,6 +25,7 @@ import android.widget.Toast;
 public class ErrorsActivity extends Activity {
 
     private TextView body;
+    private Button clearButton;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -86,30 +87,66 @@ public class ErrorsActivity extends Activity {
             public void onClick(View v) {
                 try {
                     ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                    cm.setPrimaryClip(ClipData.newPlainText("errors", ErrorLog.text(ErrorsActivity.this)));
+                    cm.setPrimaryClip(ClipData.newPlainText("errors", body.getText()));
                     Toast.makeText(ErrorsActivity.this, R.string.errors_copied, Toast.LENGTH_SHORT).show();
                 } catch (Throwable t) {}
             }
         });
         buttons.addView(copy);
 
-        Button clear = new Button(this);
-        clear.setText(R.string.errors_clear);
-        clear.setOnClickListener(new View.OnClickListener() {
+        clearButton = new Button(this);
+        clearButton.setText(R.string.errors_clear);
+        clearButton.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
+                /* THE TRACE TOO. This screen shows the trace, and Clear only deleted the error log -
+                   so the file kept every line and the ring repainted it on the spot. */
                 ErrorLog.clear(ErrorsActivity.this);
+                com.devicehealth.app.Trace.clear(ErrorsActivity.this);
                 paint();
             }
         });
-        buttons.addView(clear);
+        buttons.addView(clearButton);
 
         root.addView(buttons);
         setContentView(root);
         paint();
     }
 
+    /* THE TRACE, AND NOT ONLY THE ERROR LOG.
+
+       This screen is the one row he reaches for after something goes wrong, and it used to show the
+       error log alone - so the marks that say where a run stopped were never on it, and the file
+       they lived in was erased by the next install. It now shows the rolling trace as well, which is
+       appended to and never cleared, so the previous run is still readable after a build, a
+       force-stop or a reboot. Copy takes both. */
     private void paint() {
-        String text = ErrorLog.text(this);
-        body.setText(text.length() == 0 ? getString(R.string.errors_empty) : text);
+        String errors = ErrorLog.text(this);
+        String[] trace = Trace.history(this, HISTORY_LINES);
+
+        StringBuilder text = new StringBuilder();
+        text.append("== error log ==\n");
+        text.append(errors.length() == 0 ? getString(R.string.errors_empty) : errors);
+        if (!text.toString().endsWith("\n")) text.append('\n');
+        text.append('\n');
+        text.append("== trace, this and the previous runs (last ").append(HISTORY_LINES).append(" lines) ==\n");
+        if (trace.length == 0) {
+            text.append("nothing recorded yet\n");
+        } else {
+            for (int i = 0; i < trace.length; i++) {
+                text.append(trace[i]).append('\n');
+            }
+        }
+        text.append("(the whole file: ").append(Trace.logPath(this)).append(")\n");
+
+        /* AND THE BUTTON SAYS WHEN THERE IS NOTHING LEFT. A clear that silently does nothing is the
+           same shape as a clear that does not work, which is what he reported. */
+        boolean anything = ErrorLog.has(this) || Trace.hasAnything(this);
+        if (!anything) text.append(getString(R.string.errors_nothing_to_clear)).append('\n');
+
+        body.setText(text.toString());
+        clearButton.setEnabled(anything);
+        clearButton.setText(anything ? R.string.errors_clear : R.string.errors_nothing_to_clear);
     }
+
+    private static final int HISTORY_LINES = 3000;
 }

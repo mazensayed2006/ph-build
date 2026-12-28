@@ -80,6 +80,28 @@ class MediaTable internal constructor(context: Context?, databaseHelper: SignalD
       """
 
     /** Attachments joined to their message and thread, used as the FROM clause for most queries. */
+    /**
+     * OURS. ONE TILE PER PICTURE PER MESSAGE.
+     *
+     * His report (15:14, 15:19): the strip inside the picture viewer and the All media grid show the
+     * same picture over and over while the conversation shows it once. These queries return one row
+     * per attachment row, so a message that ended up with several attachment rows for one file draws
+     * several tiles - and the conversation, which reads the message row, still shows one bubble.
+     *
+     * The identity is the message plus the file: `remote_key` when the row has one, else the local
+     * file, else the row id itself. Grouping by the message as well keeps two different pictures in
+     * one message as two tiles, which is correct, and collapses only rows that are the same picture
+     * of the same message.
+     */
+    private const val MEDIA_ONE_PER_PICTURE = """
+        GROUP BY
+          ${AttachmentTable.TABLE_NAME}.${AttachmentTable.MESSAGE_ID},
+          COALESCE(
+            NULLIF(${AttachmentTable.TABLE_NAME}.${AttachmentTable.REMOTE_KEY}, ''),
+            NULLIF(${AttachmentTable.TABLE_NAME}.${AttachmentTable.DATA_FILE}, ''),
+            ${AttachmentTable.TABLE_NAME}.${AttachmentTable.ID})
+      """
+
     private const val MEDIA_QUERY_TABLES = """
         ${AttachmentTable.TABLE_NAME}
         LEFT JOIN ${MessageTable.TABLE_NAME} ON ${AttachmentTable.TABLE_NAME}.${AttachmentTable.MESSAGE_ID} = ${MessageTable.TABLE_NAME}.${MessageTable.ID}
@@ -201,7 +223,9 @@ class MediaTable internal constructor(context: Context?, databaseHelper: SignalD
 
   /** The [getViewableGalleryMediaForThread] row for [attachmentId], or null when it is absent or not viewable. */
   fun getViewableGalleryMediaForAttachment(threadId: Long, attachmentId: Long): MediaRecord? {
-    val query = "${viewableGalleryMediaQuery(threadId, threadFilter(threadId))} AND ${AttachmentTable.TABLE_NAME}.${AttachmentTable.ID} = ?"
+    /* no grouping here: this one appends `AND attachment._id = ?` after the WHERE, and a GROUP BY
+       before it would make the statement invalid. It is a single row by definition anyway. */
+    val query = "${viewableGalleryMediaQuery(threadId, threadFilter(threadId), onePerPicture = false)} AND ${AttachmentTable.TABLE_NAME}.${AttachmentTable.ID} = ?"
 
     return readableDatabase
       .rawQuery(query, arrayOf(threadId.toString(), attachmentId.toString()))
@@ -373,7 +397,7 @@ class MediaTable internal constructor(context: Context?, databaseHelper: SignalD
     )
   }
 
-  private fun galleryMediaQuery(threadId: Long, source: String): String {
+  private fun galleryMediaQuery(threadId: Long, source: String, onePerPicture: Boolean = true): String {
     return """
       SELECT
         $MEDIA_QUERY_PROJECTION
@@ -381,6 +405,7 @@ class MediaTable internal constructor(context: Context?, databaseHelper: SignalD
         $source AND
         ${galleryConditions(threadId)} AND
         $MEDIA_QUERY_CONDITIONS
+      ${if (onePerPicture) MEDIA_ONE_PER_PICTURE else ""}
       """
   }
 
@@ -573,7 +598,7 @@ class MediaTable internal constructor(context: Context?, databaseHelper: SignalD
   }
 
   /** Gallery media narrowed to rows with something renderable on disk: full data, an in-progress download, or a restored thumbnail. */
-  private fun viewableGalleryMediaQuery(threadId: Long, threadFilter: String, tables: String = MEDIA_QUERY_TABLES): String {
+  private fun viewableGalleryMediaQuery(threadId: Long, threadFilter: String, tables: String = MEDIA_QUERY_TABLES, onePerPicture: Boolean = true): String {
     return """
         SELECT
           $MEDIA_QUERY_PROJECTION
@@ -587,6 +612,7 @@ class MediaTable internal constructor(context: Context?, databaseHelper: SignalD
             ${AttachmentTable.THUMBNAIL_RESTORE_STATE} = ${AttachmentTable.ThumbnailRestoreState.FINISHED.value}
           ) AND
           $MEDIA_QUERY_CONDITIONS
+        ${if (onePerPicture) MEDIA_ONE_PER_PICTURE else ""}
       """
   }
 

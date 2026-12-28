@@ -33,12 +33,16 @@ import java.util.stream.Collectors;
 public class AttachmentKeyboard extends FrameLayout implements InputAwareLayout.InputView {
 
   private static final int                            ANIMATION_DURATION  = 150;
+  /* Their order, from their own AttachmentKeyboard (8.40.2): gallery, file, poll, contact,
+     location, payment. The five this app has keep their places; payment is the one row missing,
+     because there is no payment screen here to open. The tiles are theirs down to the pixel (see
+     ported-res/layout/attachment_keyboard_button_item.xml) - only the row set is ours. */
   private static final List<AttachmentKeyboardButton> DEFAULT_BUTTONS     = Arrays.asList(
       AttachmentKeyboardButton.GALLERY,
       AttachmentKeyboardButton.FILE,
+      AttachmentKeyboardButton.POLL,
       AttachmentKeyboardButton.CONTACT,
-      AttachmentKeyboardButton.LOCATION,
-      AttachmentKeyboardButton.POLL
+      AttachmentKeyboardButton.LOCATION
   );
 
   private View                            container;
@@ -159,11 +163,16 @@ public class AttachmentKeyboard extends FrameLayout implements InputAwareLayout.
   }
 
   public void setWallpaperEnabled(boolean wallpaperEnabled) {
-    if (wallpaperEnabled) {
-      container.setBackgroundColor(ContextCompat.getColor(getContext(), R.color.wallpaper_compose_background));
-    } else {
-      container.setBackgroundColor(ContextCompat.getColor(getContext(), R.color.signal_background_primary));
-    }
+    /* OURS: the sheet is a surface, not a wash. This used to paint wallpaper_compose_background
+       when a chat wallpaper was set - a translucent white (#7AFFFFFF dark, #B8FFFFFF light) - so the
+       panel was the wallpaper seen through a white veil. The button labels are colorOnBackground
+       (#E2E1E5 in the dark theme), and measured on the phone they landed at about 136 grey, which is
+       a contrast ratio near 2: a label that is there and unreadable.
+
+       The panel now takes the theme's background whichever way the wallpaper is set, and the labels
+       sit on it as designed. The wallpaper still shows behind the conversation and on the navigation
+       strip; it does not show through a keyboard sheet that has words on it. */
+    container.setBackgroundColor(ContextCompat.getColor(getContext(), R.color.ph_fixed_surface));
     buttonAdapter.setWallpaperEnabled(wallpaperEnabled);
   }
 
