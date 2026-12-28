@@ -40,6 +40,16 @@ elif mode == "press":
         if arg_l in ((n.get("text") or "") + " " + (n.get("content-desc") or "")).lower():
             print(center(n)); raise SystemExit(0)
     print("0 0")
+elif mode == "resid":
+    # BY RESOURCE ID, because some taps have no words. The chat header's picture is the way into the
+    # peer profile and it carries no text and no content description - only android:id. A proof that
+    # guesses coordinates for it is a proof that silently taps the wallpaper on the next screen size.
+    needle = arg.lower()
+    for n in nodes:
+        rid = (n.get("resource-id") or "").lower()
+        if rid.endswith(needle) or needle in rid:
+            print(center(n)); raise SystemExit(0)
+    print("0 0")
 elif mode == "find":
     needle = arg.lower()
     for n in nodes:

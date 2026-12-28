@@ -11,6 +11,11 @@ on:
         description: 'full source sha whose release apk-<sha> is opened'
         required: true
         type: string
+      pin:
+        description: '1 = also run the peer-key pin + safety-number sequence (re-keys the second account)'
+        required: false
+        default: '0'
+        type: string
 
 permissions:
   contents: read
@@ -110,6 +115,7 @@ jobs:
           PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
           PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
           PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
+          PH_PIN: ${{ inputs.pin }}
         run: bash ci/delivery.sh
 
       - name: keep the screens

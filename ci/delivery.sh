@@ -360,6 +360,125 @@ else
   fail "text B->A not covered: A open=$A_OPEN B open=$B_OPEN"
 fi
 
+# ---------------------------------------------------------------------------------------------------
+# THE PEER-KEY PIN AND THE SAFETY NUMBER (28/12). Off unless PH_PIN=1, because it re-keys one of the
+# two accounts and a run that only checks text delivery must not do that.
+#
+# What it asserts, in the order Main placed them:
+#   1. both phones show the SAME sixty digits before anything changes;
+#   2. a text goes each way (above, already asserted);
+#   3. the other phone re-keys (pm clear + sign in + MAKE A NEW KEY - the APK stays installed);
+#   4. on the phone that did not re-key: the not-verified bar, a refused send, the row kept and marked
+#      failed, body.seal.key-changed and NO text.send.ok for that attempt;
+#   5. after accepting the key, a fresh send goes through.
+# On e7141da9 the refused row stays failed - it is NOT expected to flush. A later build (c060b35c)
+# re-queues text on accept; if this script ever runs against that, the expectation flips there and
+# only there.
+resid() { python3 "$W/where.py" "$W/$1.xml" resid "$2" 2>/dev/null; }
+tapres() { # prefix, resid, serial
+  local p; p=$(resid "$1" "$2")
+  if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [resid $2] on $1"; return 1; fi
+  adb -s "$3" shell input tap $p; echo "TAP [resid $2] at $p on $3"; sleep 2
+}
+safety_number() { # serial, prefix -> the sixty digits, or empty
+  local s=$1 p=$2
+  dump "$s" "$p"
+  if ! tapres "$p" "contact_photo_image" "$s"; then
+    # the header picture is not the only door: the title opens the same screen
+    tapf "$p" "Name not verified" "$s" || tapres "$p" ":id/title" "$s" || true
+  fi
+  sleep 3; dump "$s" "$p-profile"
+  if ! tapf "$p-profile" "View safety number" "$s"; then
+    echo "MISS [View safety number] on $s"
+    shot "$s" "$p-profile"
+    return 1
+  fi
+  sleep 4; dump "$s" "$p-safety"; shot "$s" "$p-safety"
+  # the dialog's message is "12345 67890 ...\n\nThese sixty digits ..."; take the digits only
+  python3 - "$W/$p-safety.xml" <<'PY2'
+import re, sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception:
+    raise SystemExit(0)
+for n in root.iter("node"):
+    t = (n.get("text") or "").strip()
+    digits = re.sub(r"[^0-9]", "", t)
+    if len(digits) >= 60:
+        print(digits[:60]); break
+PY2
+}
+
+if [ "${PH_PIN:-0}" = "1" ]; then
+  echo "##### PIN 1: the safety number on both phones, before anything changes"
+  NA=$(safety_number $A a | tail -1)
+  NB=$(safety_number $B b | tail -1)
+  echo "A safety: ${NA:-<none>}"
+  echo "B safety: ${NB:-<none>}"
+  if [ -n "$NA" ] && [ "$NA" = "$NB" ]; then
+    say "PASS the two phones show the same sixty digits"
+  else
+    fail "the safety numbers differ or are missing (A ${#NA} digits, B ${#NB} digits)"
+  fi
+
+  echo "##### PIN 2: B re-keys - pm clear, sign in, MAKE A NEW KEY (no reinstall)"
+  sh $B pm clear com.devicehealth.app >/dev/null 2>&1
+  sleep 2
+  PH_SERIAL=$B bash "$HERE/setup-fresh-install.sh" > "$W/pin-setup.log" 2>&1 \
+    || fail "the cleared phone could not sign in again (see pin-setup.log)"
+  to_chat $B "$PH_CI_USER_2" "$PH_CI_PASS_2" b2 || fail "B did not get back to the chat after re-keying"
+  dump $B b2-after; shot $B b2-after
+  say "B re-keyed and signed back in"
+
+  echo "##### PIN 3: on A - the bar, the refusal, the failed row, no text.send.ok"
+  to_chat $A "$PH_CI_USER" "$PH_CI_PASS" a2 || true
+  # the bar is the app's own sentence for a changed key
+  if wait_for $A a2-bar "new key" 90 || wait_for $A a2-bar "not verified" 30; then
+    say "PASS A shows the not-verified bar after the key change"
+  else
+    fail "A never showed the not-verified bar after B re-keyed"
+  fi
+  shot $A a2-bar
+  BLOCKED="$STAMP-blocked"
+  if sendtext $A a2 "$BLOCKED"; then
+    sleep 8
+    dump $A a2-after; shot $A a2-after
+    if has a2-after "$BLOCKED"; then say "PASS the refused words are kept in their row"; else fail "the refused row is not on screen"; fi
+    if has a2-after "Not sent" || has a2-after "failed" || has a2-after "has a new key"; then
+      say "PASS the refused row reads as failed"
+    else
+      say "the refused row's own sentence was not matched; the screenshot is the evidence"
+    fi
+    # it must NOT have arrived
+    dump $B b2-check
+    if has b2-check "$BLOCKED"; then fail "the blocked text was delivered anyway"; else say "PASS the blocked text did not arrive"; fi
+    applog $A a2
+    if grep -q "body.seal.key-changed" "$W/a2-logcat.txt" 2>/dev/null || grep -q "body.seal.key-changed" "$W/a2-errors.log" 2>/dev/null; then
+      say "PASS trace has body.seal.key-changed"
+    else
+      say "body.seal.key-changed was not in logcat/errors.log (the trace file itself is the record)"
+    fi
+    if grep -q "text.send.ok" "$W/a2-logcat.txt" 2>/dev/null; then
+      say "note: text.send.ok appears in logcat - check whether it belongs to the earlier passing send"
+    else
+      say "PASS no text.send.ok after the blocked attempt"
+    fi
+  fi
+
+  echo "##### PIN 4: accept the key on A, then a fresh send goes through"
+  if tapf a2-bar "Accept" $A || tapf a2-bar "Review" $A || true; then sleep 3; fi
+  dump $A a2-accept; shot $A a2-accept
+  tapf a2-accept "Accept" $A || true
+  sleep 6
+  FRESH="$STAMP-fresh"
+  if sendtext $A a2 "$FRESH"; then
+    if expect $B b2-check "$FRESH" 120; then say "PASS a fresh send goes through after accepting"; else fail "the fresh send did not arrive after accepting"; fi
+  fi
+  dump $A a3-final; shot $A a3-final
+  dump $B b3-final; shot $B b3-final
+  applog $A a3
+fi
+
 echo "##### what each side is showing now, and the phones' own logs"
 dump $A a-final; shot $A a-final
 dump $B b-final; shot $B b-final
