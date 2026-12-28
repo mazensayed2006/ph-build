@@ -78,27 +78,29 @@ account(){ # serial prefix
   # scan row inside the next five seconds opens the account screen. The Options menu was the wrong
   # door - it opens Settings, which has no account row (his decision, 12:17) - and that is where the
   # hand-over proof stopped with "the new phone shows no six digits".
-  local bp sp bx by sx sy
-  # THE PERCENTAGE IS TWO NODES, NOT ONE: the dump shows "100" and "%" as separate texts, so a search
-  # for "100%" found nothing, the whole gesture was skipped, and the run fell through to the Options
-  # menu - which is the Settings screen, and where it stopped. The number alone is the view the app
-  # listens on.
-  bp=$(press "$pre-hp" "100"); [ -z "$bp" ] || [ "$bp" = "0 0" ] && bp=$(fx "$pre-hp" "100")
+  local bp bx by cand hit=0
+  bp=$(press "$pre-hp" "100"); { [ -z "$bp" ] || [ "$bp" = "0 0" ]; } && bp=$(fx "$pre-hp" "100")
+  echo "--- the battery number is at: ${bp:-none}"
   if [ -n "$bp" ] && [ "$bp" != "0 0" ]; then
     set -- $bp; bx=$1; by=$2
-    adb -s $s shell input swipe $bx $by $bx $by 3600
-    sleep 1
-    # NOT the "Device scan" row: that one opens the scan screen (it did, and the dump says so). The
-    # armed window is consumed by the view the app listens on, which is the line that reads
-    # "Last scan: ..." or "Not scanned yet" (native_health_last_scan / native_health_not_scanned).
-    sp=$(press "$pre-hp" "Last scan"); [ -z "$sp" ] || [ "$sp" = "0 0" ] && sp=$(fx "$pre-hp" "Last scan")
-    [ -z "$sp" ] || [ "$sp" = "0 0" ] && sp=$(press "$pre-hp" "Not scanned yet")
-    [ -z "$sp" ] || [ "$sp" = "0 0" ] && sp=$(fx "$pre-hp" "Not scanned yet")
-    if [ -n "$sp" ] && [ "$sp" != "0 0" ]; then
-      set -- $sp; sx=$1; sy=$2
-      adb -s $s shell input tap $sx $sy
-    fi
-    sleep 9
+    # THE SECOND TAP IS ONE OF THREE VIEWS, AND ONLY THE RUN CAN SAY WHICH. The armed window is five
+    # seconds and is consumed by whatever is tapped, so each candidate gets its own fresh press.
+    for cand in "Last scan" "Not scanned yet" "Device scan"; do
+      adb -s $s shell input swipe $bx $by $bx $by 3600
+      sleep 1
+      sp=$(press "$pre-hp" "$cand"); { [ -z "$sp" ] || [ "$sp" = "0 0" ]; } && sp=$(fx "$pre-hp" "$cand")
+      echo "--- press held on the battery number, then tap [$cand] at: ${sp:-none}"
+      [ -z "$sp" ] || [ "$sp" = "0 0" ] && continue
+      set -- $sp; adb -s $s shell input tap $1 $2
+      sleep 7; dump $s $pre-menu 1
+      if has $pre-menu "Link a new phone" || has $pre-menu "Sign out"; then
+        echo "--- the account screen opened after tapping [$cand]"
+        hit=1; break
+      fi
+      echo "--- [$cand] did not open the account screen; it reads:"; sed -n '1,3p' $W/$pre-menu-texts.txt
+    done
+  else
+    echo "--- the battery number is not in the dump, so the gesture cannot be armed"
   fi
   dump $s $pre-menu 2
   # the gesture is the door; if it did not open, the old path is still tried so a change on the health
