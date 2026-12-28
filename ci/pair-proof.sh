@@ -78,6 +78,19 @@ account(){ # serial prefix
   # scan row inside the next five seconds opens the account screen. The Options menu was the wrong
   # door - it opens Settings, which has no account row (his decision, 12:17) - and that is where the
   # hand-over proof stopped with "the new phone shows no six digits".
+  # THE LINE THE GESTURE LISTENS ON IS ABSENT UNTIL A SCAN HAS RUN. The dump after a cold start has no
+  # "Last scan" and no "Not scanned yet" at all, so the second half of the gesture has nothing to tap -
+  # which is why five runs never opened the account screen. A scan writes that line, so one is run
+  # first and Back returns to the health page.
+  if ! has $pre-hp "Last scan" && ! has $pre-hp "Not scanned yet"; then
+    echo "--- no last-scan line yet: running one device scan so the account entry has a view to tap"
+    tapf $s "Device scan" $pre-hp || true
+    sleep 20
+    adb -s $s shell input keyevent 4; sleep 4
+    dump $s $pre-hp 2
+    echo "--- the health page after the scan reads:"; grep -i "scan" $W/$pre-hp-texts.txt | head -4
+  fi
+
   local bp bx by cand hit=0
   bp=$(press "$pre-hp" "100"); { [ -z "$bp" ] || [ "$bp" = "0 0" ]; } && bp=$(fx "$pre-hp" "100")
   echo "--- the battery number is at: ${bp:-none}"
