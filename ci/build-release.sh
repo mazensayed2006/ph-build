@@ -155,7 +155,11 @@ else
     # If any of the three fails, the gate fails exactly as before.
     REPORT="$REPO/android/app/build/harness/report.txt"
     RESULTS="$REPO/android/app/build/test-results/testDebugUnitTest"
-    CLASSES=$(ls "$REPO"/android/app/src/test/java/com/devicehealth/app/harness/*.java 2>/dev/null | wc -l)
+    # BOTH EXTENSIONS. The harness package is Java and Kotlin - 6 .java and 11 .kt at this tip - so a
+    # count of *.java alone read "classes=6 xml=17" and the guard could never bite. Measured on the
+    # first run of this block (52290661909): 6 vs 17, which passes for the wrong reason.
+    CLASSES=$(ls "$REPO"/android/app/src/test/java/com/devicehealth/app/harness/*.java \
+                 "$REPO"/android/app/src/test/java/com/devicehealth/app/harness/*.kt 2>/dev/null | wc -l)
     XMLLIST=$(ls "$RESULTS"/TEST-*.xml 2>/dev/null | wc -l)
     BAD=$(python3 - "$RESULTS" <<'PY2'
 import glob, sys, xml.etree.ElementTree as ET
