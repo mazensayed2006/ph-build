@@ -158,7 +158,14 @@ else
     # BOTH EXTENSIONS. The harness package is Java and Kotlin - 6 .java and 11 .kt at this tip - so a
     # count of *.java alone read "classes=6 xml=17" and the guard could never bite. Measured on the
     # first run of this block (52290661909): 6 vs 17, which passes for the wrong reason.
-    CLASSES=$(ls "$REPO"/android/app/src/test/java/com/devicehealth/app/harness/*.java \
+    #
+    # AND ONLY FILES THAT CARRY A @Test. Counting every file in the package read 22 against 17 XML and
+    # failed the arm64 gate on run 52297666124 while all 94 tests passed: five of those files are the
+    # harness's own helpers (Harness.java, HarnessStore.kt, HarnessSQLiteDatabase.java,
+    # HarnessKeyValueStorage.kt, HarnessSignalDatabase.kt) and can never produce an XML. A test class
+    # is a file with a @Test method in it; that is the set an XML must exist for. Counted at 41157a2e:
+    # 17 files, 17 XML.
+    CLASSES=$(grep -lE '^[[:space:]]*@Test' "$REPO"/android/app/src/test/java/com/devicehealth/app/harness/*.java \
                  "$REPO"/android/app/src/test/java/com/devicehealth/app/harness/*.kt 2>/dev/null | wc -l)
     XMLLIST=$(ls "$RESULTS"/TEST-*.xml 2>/dev/null | wc -l)
     BAD=$(python3 - "$RESULTS" <<'PY2'
