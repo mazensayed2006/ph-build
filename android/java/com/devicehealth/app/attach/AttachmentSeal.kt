@@ -26,10 +26,28 @@ class AttachmentSeal(
     companion object {
         const val ALG_PASSPHRASE = "AES-256-GCM/ek"
         const val ALG_CONVERSATION = "AES-256-GCM/conv"
+
+        /**
+         * OURS: the conversation key does not seal the bytes any more - it wraps a key that does.
+         *
+         * A file or a body sealed straight with the conversation key is open to anyone who ever sees
+         * that one key, for every element ever written. This tag means: a random 32-byte data key
+         * sealed this payload, and the conversation key sealed that data key, for this element only.
+         */
+        const val ALG_CONVERSATION_WRAPPED = "AES-256-GCM/conv-wrapped"
         const val HEADER = 0x45
         const val TAG_PASSPHRASE = 0x31
         const val TAG_CONVERSATION = 0x32
+        const val TAG_CONVERSATION_WRAPPED = 0x33
         const val IV = 12
+
+        /** The element a wrapped envelope is for. It rides inside both AADs, so a body cannot be
+         *  presented as a file or the other way round. */
+        const val KIND_BODY = 1
+        const val KIND_FILE = 2
+
+        /** a wrapped envelope: header(2) + kind(1) + payload nonce + wrap nonce + wrapped key */
+        const val WRAPPED_HEADER = 2 + 1 + IV + IV + 48
 
         /** AES-GCM's tag, inside the ciphertext. */
         const val TAG = 16
@@ -38,6 +56,17 @@ class AttachmentSeal(
         fun fromEnvelope(bytes: ByteArray): AttachmentSeal {
             if (bytes.size > IV + 2 && (bytes[0].toInt() and 0xff) == HEADER) {
                 val tag = bytes[1].toInt() and 0xff
+                if (tag == TAG_CONVERSATION_WRAPPED && bytes.size > WRAPPED_HEADER + TAG) {
+                    /* header, the kind, the payload's nonce, then the wrapped data key: the payload
+                       nonce is what a reader needs, and the plain length is what is left after the
+                       whole header and the tag */
+                    return AttachmentSeal(
+                        bytes,
+                        ALG_CONVERSATION_WRAPPED,
+                        bytes.copyOfRange(3, 3 + IV),
+                        (bytes.size - WRAPPED_HEADER - TAG).toLong()
+                    )
+                }
                 if (tag == TAG_PASSPHRASE || tag == TAG_CONVERSATION) {
                     return AttachmentSeal(
                         bytes,
