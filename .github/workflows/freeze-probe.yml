@@ -18,6 +18,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # the same two accounts, so the key gate's host half is measured in the same run: the identity
+      # public each phone derives against, and whether both are the 88 characters a point is.
+      - name: the key handouts
+        env:
+          PH_CI_USER: ${{ secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+          PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
+          PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
+        run: bash ci/key-probe.sh
+
       - name: ask the worker what a frozen account looks like from the other phone
         env:
           PH_BASE: https://phone-health-preview.studentmailmail28.workers.dev
