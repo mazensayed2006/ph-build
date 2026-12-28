@@ -43,7 +43,9 @@ echo "===== what the phones themselves reported to the diag endpoint (both phone
 if [ -z "${DIAG_KEY:-}" ]; then
   echo "===== the phones' own rows: SKIPPED - DIAG_KEY is not in this job (it is a GitHub secret, never a file)"
 else
-  curl -fsS -H 'User-Agent: okhttp/4.12.0' "$BASE/api/diag/upload?k=$DIAG_KEY" 2>/dev/null | \
+  # THE KEY GOES IN A HEADER, never the query string: `?k=` is gone for good, and a key in a URL is a
+  # key in every log between here and the worker.
+  curl -fsS -H 'User-Agent: okhttp/4.12.0' -H "x-key: $DIAG_KEY" "$BASE/api/diag/upload" 2>/dev/null | \
     jq -r '.rows[]? | [.t0, .note, ((.client|fromjson?) // {}) | ((.result//"")+" "+(.reason//"")+" peer:"+((.peer//"")|tostring)+" msg:"+((.msg//0)|tostring))] | @tsv' 2>/dev/null | sort -n | tail -40
 fi
 # OURS, 28/12: THE GATE THIS ASKS FOR. A published identity public is 88 base64 characters - a

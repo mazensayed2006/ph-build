@@ -1,7 +1,3 @@
-/* The diagnostics read key is NOT in this repository. The live worker holds it as a secret and CI
-   reads it from the GitHub secret DIAG_KEY; this mirror carries a placeholder so the value has one
-   home. It was public here until 28/12 and is being rotated. */
-const DIAG_KEY = '__DIAG_KEY_IS_A_SECRET__';
 /* Phone Health — API worker (D1 + R2 + Web Push) */
 const enc = new TextEncoder();
 const JH = {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'};
@@ -3457,9 +3453,14 @@ async function api(req, env, url, ctx){
       return j({ok: true});
     } catch(e){ return j({ok: false, error: String(e && e.message)}); }
   }
-  /* read the records back without his session: GET /api/diag/upload?k=<key> */
+  /* read the records back without his session: GET /api/diag/upload with the key in the x-key
+     header. It used to be `?k=<key>` and the key was a constant in this file, which is a public
+     repository; the query form is gone for good and the value lives only in the worker's own secret
+     and in the CI's DIAG_KEY secret. This file is a mirror of the live module - the module is what
+     runs, and it is authoritative. */
   if(p === '/api/diag/upload' && m === 'GET'){
-    if(url.searchParams.get('k') !== DIAG_KEY) return j({error: 'no'}, 403);
+    const given = req.headers.get('x-key') || '';
+    if(!env.DIAG_KEY || given !== env.DIAG_KEY) return j({error: 'no'}, 403);
     try {
       const r = await db(env).prepare('SELECT rid,bytes,t0,t1,t2,t3,outcome,note,client FROM diag_upload ORDER BY id DESC LIMIT 60').all();
       return j({rows: r.results || []});
