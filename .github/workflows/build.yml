@@ -71,7 +71,15 @@ jobs:
       # WHAT IS ALLOWED, so nobody re-removes it as a leftover: R.string.native_dash_lock_row in
       # NativeDashSections (the account screen's row), PinActivity and PinStore themselves (the page's
       # own web lock still verifies the same PIN), and lockOptions()/paintLock() in NativeDashSections.
-      - name: the app lock must not be back in the health settings
+      #
+      # LIFTED, 28/12 14:29, ON HIS REQUEST: the App lock is coming back in front of the chat, so this
+      # gate no longer refuses the lock itself. The row, its label, `PinStore.asksForPin`, the gate in
+      # front of the conversation and PinActivity's own screens are all allowed anywhere EXCEPT the
+      # health settings screen - that one row was the only part he asked to lose, and it is the only
+      # thing refused below. This step keys on the call site for exactly that reason: a future edit
+      # that puts the lock back on the health settings screen fails the build, and a future edit that
+      # puts it anywhere else does not.
+      - name: the app lock must not be back in the HEALTH SETTINGS (and nowhere else is checked)
         run: |
           set -euo pipefail
           bad=0
@@ -96,6 +104,11 @@ jobs:
             echo "REFUSING: the account screen's lock row is gone. That row is his, not the App lock."
             bad=1
           fi
+          # 5. and nothing else is refused: the lock in front of the chat, `PinStore.asksForPin` and
+          #    PinActivity are allowed by his 14:29 decision. Printed, so a reader can see the gate is
+          #    narrower than it used to be and on purpose.
+          echo "allowed: the lock row, PinStore.asksForPin and the chat gate anywhere except NativeSettingsActivity"
+          grep -rn "PinStore.asksForPin" android/java/com/devicehealth/app/ 2>/dev/null | head -5 || true
           exit $bad
 
       - uses: actions/setup-java@v4
