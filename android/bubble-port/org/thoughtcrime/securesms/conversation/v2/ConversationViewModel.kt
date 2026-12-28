@@ -5,6 +5,8 @@
 
 package org.thoughtcrime.securesms.conversation.v2
 
+import com.devicehealth.app.Trace
+
 import android.content.Context
 import android.graphics.Rect
 import android.net.Uri
@@ -278,6 +280,11 @@ class ConversationViewModel(
 
     disposables += chatColors.update(chatColorsDataObservable.toFlowable(BackpressureStrategy.LATEST)) { c, _ -> c }
 
+    /* WHICH CONVERSATION THE SCREEN ITSELF LOADED. The open question - a row is written and the
+       thread shows nothing - cannot be answered without the id the screen asked for: the database
+       holds the row's thread id, and this holds the screen's. Same number means the row is in this
+       conversation; different numbers mean it landed in another one. */
+    Trace.mark("conversation.thread " + threadId)
     disposables += repository.getConversationThreadState(threadId, requestedStartingPosition)
       .subscribeOn(Schedulers.io())
       .subscribeBy(onSuccess = {
@@ -829,6 +836,20 @@ class ConversationViewModel(
 
   fun toggleVote(poll: PollRecord, pollOption: PollOption, isChecked: Boolean) {
     viewModelScope.launch(Dispatchers.Default) {
+      /* OURS: the vote is a Worker call, not a job for Signal's servers.
+
+         Their path below writes the vote as pending and queues `PollVoteJob`, which talks to a
+         server this app does not have: the option spun forever and the other phone never heard the
+         vote. `PollVote.send` posts the whole set to `/api/vote` and writes the tally that comes
+         back. It answers NOT_OURS only for a poll this app does not own, and FAILED when the poll is
+         ours and the Worker did not take the vote - that one has already said so on the screen, and
+         their job below would be a vote for a server that is not there. */
+      when (com.devicehealth.app.chat.PollVote.send(AppDependencies.application, poll, pollOption, isChecked)) {
+        com.devicehealth.app.chat.PollVote.Result.SENT -> return@launch
+        com.devicehealth.app.chat.PollVote.Result.FAILED -> return@launch
+        com.devicehealth.app.chat.PollVote.Result.NOT_OURS -> Unit
+      }
+
       val voteCount = if (isChecked) {
         SignalDatabase.polls.insertVote(poll, pollOption)
       } else {

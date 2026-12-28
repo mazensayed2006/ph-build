@@ -87,11 +87,20 @@ object RecoveryHistoryWiring : HistorySink {
    * the store, the peer lookup and the media binding, wires the snapshot, and answers the store so the
    * caller can hand the same instance to [MessageSync].
    *
-   * Throws when the account is not in the store yet: write the account first, then wire the history.
+   * The account's own row is resolved the way the conversation resolves it - `ChatSelf`, number first
+   * then ACI, creating it from the ACI the first time. It used to be looked up by the number alone and
+   * thrown on when there was no row, and nothing writes that row: it is created on first use. Enrolment
+   * therefore died one step after the worker had accepted the envelope -
+   * `carrier upload-failed enroll IllegalStateException: No recipient row for the account number`
+   * (25 Dec) - on a phone whose account was written and whose row simply had never been needed yet.
+   * Two rows for one person is the other side of the same coin, so there is one resolution here and it
+   * is the one the live sync uses: the same id is the `from` of the rows this phone writes.
    */
   fun installFor(context: Context, server: RecoveryServer, material: RecoveryMaterial): ChatStore {
-    val self = SignalDatabase.recipients.getByE164(material.e164).orElse(null)
-      ?: throw IllegalStateException("No recipient row for the account number: write the account first")
+    val self = com.devicehealth.app.chat.ChatSelf.recipientId()
+      ?: throw IllegalStateException(
+        "No recipient row for this account: neither its number nor its ACI resolved"
+      )
 
     /* the media binding, so a message that carries a picture, a clip, a voice note or a file gets its
        attachment row and the file behind it as soon as the sync writes it. Both halves are the

@@ -42,13 +42,19 @@ class ConversationToolbarOnScrollHelper(
       else -> ColorSet(getInactiveToolbarColor(wallpaperProvider() != null))
     }
 
+  /* OURS: A SOLID BAR, WALLPAPER OR NOT.
+
+     With a wallpaper the ported code painted the bar `#0D000000` - five percent black - so the
+     picture ran behind the name and the last-seen and the header read as a hole in the screen rather
+     than a bar. His reference is a solid bar with the picture below it, so the two wallpaper colours
+     are no longer used here: the bar is the surface, and the conversation starts under it. */
   @ColorRes
   private fun getActiveToolbarColor(hasWallpaper: Boolean): Int {
-    return if (hasWallpaper) R.color.conversation_toolbar_color_wallpaper_scrolled else CoreUiR.color.signal_colorSurface2
+    return CoreUiR.color.signal_colorSurface2
   }
 
   @ColorRes
   private fun getInactiveToolbarColor(hasWallpaper: Boolean): Int {
-    return if (hasWallpaper) R.color.conversation_toolbar_color_wallpaper else CoreUiR.color.signal_colorBackground
+    return CoreUiR.color.signal_colorBackground
   }
 }

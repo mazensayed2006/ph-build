@@ -77,7 +77,9 @@ internal fun BodyRangeList.withMentionsScrubbed(identifiers: RecipientIdentifier
   return copy(
     ranges = ranges.map { range ->
       if (range.mentionUuid.matchesAny(identifiers)) {
-        range.copy(mentionUuid = ACI.DELETED_CONTACT.toString())
+        /* OURS: the constant, not its libsignal toString() - the same call that leaves a fresh
+           install's database half-created. See ACI.DELETED_CONTACT_STRING. */
+        range.copy(mentionUuid = ACI.DELETED_CONTACT_STRING)
       } else {
         range
       }

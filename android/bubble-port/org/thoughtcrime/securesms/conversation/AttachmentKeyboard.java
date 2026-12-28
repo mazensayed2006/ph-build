@@ -33,12 +33,16 @@ import java.util.stream.Collectors;
 public class AttachmentKeyboard extends FrameLayout implements InputAwareLayout.InputView {
 
   private static final int                            ANIMATION_DURATION  = 150;
+  /* Their order, from their own AttachmentKeyboard (8.40.2): gallery, file, poll, contact,
+     location, payment. The five this app has keep their places; payment is the one row missing,
+     because there is no payment screen here to open. The tiles are theirs down to the pixel (see
+     ported-res/layout/attachment_keyboard_button_item.xml) - only the row set is ours. */
   private static final List<AttachmentKeyboardButton> DEFAULT_BUTTONS     = Arrays.asList(
       AttachmentKeyboardButton.GALLERY,
       AttachmentKeyboardButton.FILE,
+      AttachmentKeyboardButton.POLL,
       AttachmentKeyboardButton.CONTACT,
-      AttachmentKeyboardButton.LOCATION,
-      AttachmentKeyboardButton.POLL
+      AttachmentKeyboardButton.LOCATION
   );
 
   private View                            container;

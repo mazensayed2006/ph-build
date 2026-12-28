@@ -6,7 +6,15 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:background="@color/signal_background_primary">
+
+    <!-- OURS: the panel is painted here, at the fragment's own root, and not only on the merged
+         container inside AttachmentKeyboard. The Compose keyboard that hosts this fragment fills
+         behind it with chatScrims.attachmentKeyboardColor, which used to be a translucent white
+         whenever a wallpaper was set, and the merged container's own background does not cover the
+         band under the button row. Painted at this root, the sheet is opaque whatever the host
+         hands it, and the button labels (colorOnBackground) always sit on colorBackground. -->
 
     <org.thoughtcrime.securesms.conversation.AttachmentKeyboard
         android:id="@+id/attachment_keyboard"
