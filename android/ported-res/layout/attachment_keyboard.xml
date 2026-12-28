@@ -10,7 +10,7 @@
         android:id="@+id/attachment_keyboard_container"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/signal_background_primary"
+        android:background="@drawable/attachment_keyboard_panel"
         tools:layout_height="200dp">
 
         <androidx.recyclerview.widget.RecyclerView
@@ -50,6 +50,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:clipChildren="false"
             android:clipToPadding="false"
             app:layout_constraintBottom_toBottomOf="parent"

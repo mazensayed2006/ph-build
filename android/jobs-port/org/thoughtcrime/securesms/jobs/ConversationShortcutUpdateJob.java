@@ -58,35 +58,18 @@ public class ConversationShortcutUpdateJob extends BaseJob {
 
   @Override
   protected void onRun() throws Exception {
-    if (SignalStore.settings().getScreenLockEnabled()) {
-      Log.i(TAG, "Screen lock enabled. Clearing shortcuts.");
-      ConversationUtil.clearAllShortcuts(context);
-      return;
-    }
+    /* OURS: no dynamic shortcuts, on purpose.
 
-    if (SignalStore.account().getAci() == null) {
-      Log.i(TAG, "Need ACI for group shortcuts");
-      return;
-    }
+       This job publishes the recent conversations as launcher shortcuts, and the launcher only
+       accepts them for the app's main activity: `ShortcutManager` refuses the intent with
+       "Cannot publish shortcut: activity ... is not main activity", and here the main activity is
+       `RoutingActivity`, which is not where a conversation lives. So the job threw
+       IllegalStateException on every run and the crash reached the phone.
 
-    ThreadTable threadTable  = SignalDatabase.threads();
-    int         maxShortcuts = ConversationUtil.getMaxShortcuts(context);
-    List<Recipient> ranked         = new ArrayList<>(maxShortcuts);
-
-    try (ThreadTable.Reader reader = threadTable.readerFor(threadTable.getRecentConversationList(maxShortcuts, false, false, false, true, true, false))) {
-      ThreadWithRecipient record;
-      while ((record = reader.getNext()) != null) {
-        ranked.add(record.getRecipient().resolve());
-      }
-    }
-
-    boolean success = ConversationUtil.setActiveShortcuts(context, ranked);
-
-    if (!success) {
-      throw new RetryLaterException();
-    }
-
-    ConversationUtil.removeLongLivedShortcuts(context, threadTable.getArchivedRecipients());
+       This app is one conversation, opened from its own icon; there is nothing to pin to the
+       launcher, and the main activity is not something to change for a shortcut. The job stays
+       registered - a queued one has to resolve - and does nothing. */
+    Log.i(TAG, "Shortcuts are not published by this build: the conversation is opened from the app icon.");
   }
 
   @Override

@@ -157,7 +157,11 @@ for pkg, path in BRIDGES.items():
         print(f'   {kind}: {", ".join(ns[:6])}{"..." if len(ns) > 6 else ""}')
     if apply and count:
         for kind, ns in sorted(missing.items()):
-            block = ''.join(f'        val {n} = com.devicehealth.app.R.{kind}.{n}\n' for n in ns)
+            # OURS, 28/12: a forwarder without @JvmField is a Kotlin getter, and every Java file in
+            # the ported tree reads it as a field - the generated line compiled in Kotlin and failed
+            # in javac ("cannot find symbol: variable ph_fixed_surface"). The annotation is part of
+            # the forwarder, not decoration.
+            block = ''.join(f'        @JvmField\n        val {n} = com.devicehealth.app.R.{kind}.{n}\n' for n in ns)
             m = re.search(r'(\s*)object ' + kind + r' \{\n', src)
             if m:
                 src = src[:m.end()] + block + src[m.end():]

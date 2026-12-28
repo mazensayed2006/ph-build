@@ -28,6 +28,7 @@ package org.thoughtcrime.securesms.bridge
 
 import android.content.Context
 import org.signal.core.util.logging.Log
+import org.signal.core.models.ServiceId
 import org.thoughtcrime.securesms.keyvalue.SignalStore
 import org.thoughtcrime.securesms.registration.data.LocalRegistrationMetadataUtil
 import org.thoughtcrime.securesms.registration.data.RegistrationData
@@ -67,6 +68,32 @@ object BridgeOnboarding {
     if (username.isBlank()) {
       Log.w(TAG, "The link names neither a number nor an ACI; there is nothing to register")
       return Result.NotReady("name")
+    }
+
+    /* THE ACI, AND ITS IDENTITY PAIR, BEFORE ANYTHING READS THEM (fresh install, 28/12).
+
+       A phone that signed in with a username and a password has the app's session and nothing else.
+       The ported registration below generates an identity pair "if the store had none", but it reads
+       the pair while it builds, so on a clean install it threw before it got that far: the chat showed
+       "The chat is not ready yet (registration: NullPointerException: no message at
+       AccountValues.getAciIdentityKey)" - PH-C8C6 - on build 9252e1a2 (device journey 52260699629,
+       and every clean install before it).
+
+       So both facts are written here, where the link's own identity is already in hand and nothing has
+       read the store yet. Nothing for a phone that already has its pair, no escrow, no recovery
+       material: the same two writes the bridge seeding makes, in the only order that works. */
+    try {
+      val account = SignalStore.account
+      if (account.aci == null && session.account.aci.isNotBlank()) {
+        account.setAci(ServiceId.ACI.parseOrThrow(session.account.aci))
+        com.devicehealth.app.Trace.mark("onboarding.aci-set")
+      }
+      if (account.aci != null && !account.hasAciIdentityKey()) {
+        account.generateAciIdentityKeyIfNecessary()
+        com.devicehealth.app.Trace.mark("onboarding.aci-key-generated")
+      }
+    } catch (t: Throwable) {
+      com.devicehealth.app.Trace.mark("onboarding.aci-key-failed " + t.javaClass.simpleName)
     }
 
     /* the same body the ported registration flow sends, and the same password it was created with */
