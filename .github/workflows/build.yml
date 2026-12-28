@@ -58,24 +58,44 @@ jobs:
 
       # OURS: NO BUILD SHIPS WITH THE APP LOCK.
       #
-      # He removed it and made it permanent (28/12 02:05): «ومفيش اي بيلد ينزل بيه ابدا». The way it
-      # would come back is a merge from an older branch, quietly, so the tree is checked here and the
-      # build fails in seconds instead of shipping it. The PIN classes are not the feature - the page's
-      # own web lock still uses them - so what is refused is the row, its label, and the gate the app
-      # put in front of the chat.
-      - name: the app lock must not be in this tree
+      # HIS SCOPE, IN HIS WORDS (28/12 12:10): the App lock leaves the HEALTH SETTINGS and nothing
+      # else. The account screen's "Lock the app" row is wanted and must stay - removing it too was
+      # overreach - so this check refuses one entry point, not the feature.
+      #
+      # WHAT IS REFUSED: the App lock row on the health settings screen, and any call from that screen
+      # that reaches PIN setup. The two rows do NOT share a setup path: the account row opens
+      # NativeDashSections.lockOptions() on the account screen, and the health settings row called
+      # NativeSettings.startPin() from NativeSettingsActivity. So this keys on the call site, which is
+      # the only thing that can tell them apart.
+      #
+      # WHAT IS ALLOWED, so nobody re-removes it as a leftover: R.string.native_dash_lock_row in
+      # NativeDashSections (the account screen's row), PinActivity and PinStore themselves (the page's
+      # own web lock still verifies the same PIN), and lockOptions()/paintLock() in NativeDashSections.
+      - name: the app lock must not be back in the health settings
         run: |
           set -euo pipefail
           bad=0
-          # the row on the health settings, the row on the account screen, and the gate the app put
-          # in front of the chat. NOT every use of the PIN: the recovery words are still shown behind
-          # it, and the page's own web lock still verifies it, and neither of those is the App lock.
-          for pat in 'R\.string\.native_settings_pin\b' 'R\.string\.native_dash_lock_row\b' 'PinStore\.asksForPin\(a, PinStore\.accountHasPin'; do
-            if grep -rIn --include='*.java' --include='*.kt' -E "$pat" android/; then
-              echo "REFUSING: the App lock is back in this tree (matched $pat). No build ships with it."
-              bad=1
-            fi
-          done
+          # 1. the health settings row itself: its label referenced from the settings screen
+          if grep -n "native_settings_pin" android/java/com/devicehealth/app/NativeSettingsActivity.java; then
+            echo "REFUSING: the App lock row is back on the health settings screen."
+            bad=1
+          fi
+          # 2. any path from the settings screen to PIN setup
+          if grep -nE "startPin\(|PinActivity\.startSetup|PinActivity\.open|new Intent\([^)]*PinActivity" android/java/com/devicehealth/app/NativeSettingsActivity.java; then
+            echo "REFUSING: the health settings screen reaches PIN setup again."
+            bad=1
+          fi
+          # 3. the health settings screen must not reach the PIN store at all
+          if grep -n "PinStore\." android/java/com/devicehealth/app/NativeSettingsActivity.java; then
+            echo "REFUSING: the health settings screen touches PinStore again."
+            bad=1
+          fi
+          # 4. the account screen's row is the allowed one - say so out loud when it is missing, so a
+          #    future edit that removes it again is a failure and not a tidy-up
+          if ! grep -q "native_dash_lock_row" android/java/com/devicehealth/app/NativeDashSections.java; then
+            echo "REFUSING: the account screen's lock row is gone. That row is his, not the App lock."
+            bad=1
+          fi
           exit $bad
 
       - uses: actions/setup-java@v4
