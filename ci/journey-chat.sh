@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+# Journey: open the chat, type a message, send it, prove the message is in the conversation.
+#
+# Needs Google's `android` CLI (installed by the workflow) and one booted device/emulator.
+# Exit 0 only if every step ran AND the sent text is found in the chat layout afterwards.
+# On any failure it dumps the layout plus a screenshot, then exits 1.
+#
+# Env:
+#   APK            APK to install (required)
+#   PKG            application id (default: com.devicehealth.app)
+#   OUT            artifact directory (default: ./journey-artifacts)
+#   MESSAGE        text to send (default: journey-<epoch>)
+#   ANDROID_SERIAL device serial, needed only when several devices are attached
+#   SETUP_SCRIPT   optional script run after launch, before the chat is opened
+#                  (first-run identity/registration for a fresh install goes here)
+#   INPUT_SELECTOR optional selector override, e.g. 'id=*input*'
+#   SEND_SELECTOR  optional selector override for the send button
+
+set -uo pipefail
+
+APK="${APK:-}"
+PKG="${PKG:-com.devicehealth.app}"
+OUT="${OUT:-./journey-artifacts}"
+MESSAGE="${MESSAGE:-journey-$(date +%s)}"
+INPUT_SELECTOR="${INPUT_SELECTOR:-}"
+SEND_SELECTOR="${SEND_SELECTOR:-}"
+SETUP_SCRIPT="${SETUP_SCRIPT:-}"
+
+[ -n "$APK" ] || { echo "FAIL: APK is not set" >&2; exit 1; }
+[ -f "$APK" ] || { echo "FAIL: APK not found at $APK" >&2; exit 1; }
+
+mkdir -p "$OUT"
+SUMMARY="$OUT/journey-summary.md"
+: > "$SUMMARY"
+
+DEV=()
+if [ -n "${ANDROID_SERIAL:-}" ]; then DEV=(--device "$ANDROID_SERIAL"); fi
+ADB=(adb)
+if [ -n "${ANDROID_SERIAL:-}" ]; then ADB=(adb -s "$ANDROID_SERIAL"); fi
+
+step() { printf '\n=== %s ===\n' "$*"; printf '\n## %s\n' "$*" >> "$SUMMARY"; }
+ok()   { printf '  ok: %s\n' "$*"; printf -- '- **Comment**: %s\n' "$*" >> "$SUMMARY"; }
+
+fail() {
+  echo "FAIL: $*" >&2
+  printf '\n### FAILED: %s\n' "$*" >> "$SUMMARY"
+  android layout --flat --pretty ${DEV[@]+"${DEV[@]}"} > "$OUT/failure-layout.json" 2>&1 || true
+  android screen capture ${DEV[@]+"${DEV[@]}"} -o "$OUT/failure-screen.png" 2>&1 || true
+  echo "--- layout at failure (first 120 lines) ---" >&2
+  head -120 "$OUT/failure-layout.json" >&2 || true
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "Journey failed: $*" >> "$GITHUB_STEP_SUMMARY"; fi
+  exit 1
+}
+
+shot() { # shot <name>
+  android screen capture ${DEV[@]+"${DEV[@]}"} -o "$OUT/$1.png" || fail "screen capture $1 failed"
+  [ -s "$OUT/$1.png" ] || fail "screen capture $1 produced an empty file"
+  printf -- '- **Screenshot**: `%s.png`\n' "$1" >> "$SUMMARY"
+}
+
+layout() { # layout <file>
+  android layout --flat --pretty ${DEV[@]+"${DEV[@]}"} > "$1" || fail "layout dump failed"
+  [ -s "$1" ] || fail "layout dump produced an empty file"
+}
+
+# every node that carries a bounding box, from either a flat list or a tree
+nodes() { jq -c '[.. | objects | select(has("bounds"))]' "$1"; }
+
+wait_layout_until() { # wait_layout_until <file> <jq filter> <seconds>
+  local file="$1" filter="$2" deadline=$(( $(date +%s) + ${3:-60} ))
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    android layout --flat --pretty ${DEV[@]+"${DEV[@]}"} > "$file" 2>/dev/null || true
+    if [ -s "$file" ] && nodes "$file" | jq -e "$filter" >/dev/null 2>&1; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+
+step "1. install $APK"
+android install --apks "$APK" ${DEV[@]+"${DEV[@]}"} || fail "android install failed"
+ok "installed"
+
+step "2. launch $PKG"
+"${ADB[@]}" shell am force-stop "$PKG" >/dev/null 2>&1
+"${ADB[@]}" shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 \
+  || fail "could not launch $PKG (is the package installed and the launcher activity present?)"
+sleep 3
+shot "01-launch"
+
+if [ -n "$SETUP_SCRIPT" ]; then
+  step "3. first-run setup ($SETUP_SCRIPT)"
+  bash "$SETUP_SCRIPT" || fail "setup script failed"
+  ok "setup ran"
+fi
+
+step "4. open the chat"
+# The chat is the app's one conversation. From the conversation list, tap the first row;
+# if the app opens straight into the chat this tap is a no-op that fails softly.
+FIRST_ROW=$("${ADB[@]}" shell uiautomator dump /sdcard/j.json >/dev/null 2>&1; \
+  "${ADB[@]}" shell cat /sdcard/j.json 2>/dev/null | \
+  grep -o 'resource-id="[^"]*conversation[^"]*"' | head -1 | cut -d'"' -f2)
+if [ -n "${FIRST_ROW:-}" ]; then
+  android input tap ${DEV[@]+"${DEV[@]}"} "id=$FIRST_ROW" || fail "could not tap conversation row"
+fi
+sleep 2
+
+# Wait until a text field is on screen: that is the chat's compose box.
+if ! wait_layout_until "$OUT/02-chat-open.json" \
+     'any(.[]; (((.class // "") | test("EditText";"i")) or (((.["content-desc"] // "") | test("message|رسالة";"i")))))' 90; then
+  fail "no text input found after opening the chat; the chat did not open or the compose box is not focusable"
+fi
+shot "02-chat-open"
+
+step "5. type the message"
+if [ -n "$INPUT_SELECTOR" ]; then
+  SEL="$INPUT_SELECTOR"
+else
+  SEL=$(nodes "$OUT/02-chat-open.json" | jq -r '
+    ([.[] | select((.class // "") | test("EditText";"i"))][0]
+     // [.[] | select((.["content-desc"] // "") | test("message|رسالة";"i"))][0]) as $n
+    | if ($n["resource-id"] // "") != "" then "id=\($n["resource-id"])"
+      elif ($n["content-desc"] // "") != "" then "desc=\($n["content-desc"])"
+      else empty end')
+fi
+[ -n "${SEL:-}" ] || fail "could not build a selector for the compose box from the layout"
+echo "  compose box selector: $SEL"
+android input tap ${DEV[@]+"${DEV[@]}"} "$SEL" || fail "could not focus the compose box"
+android input text ${DEV[@]+"${DEV[@]}"} "$MESSAGE" "$SEL" || fail "could not type into the compose box"
+sleep 1
+shot "03-typed"
+
+step "6. send"
+if [ -n "$SEND_SELECTOR" ]; then
+  SSEL="$SEND_SELECTOR"
+else
+  layout "$OUT/03-typed.json"
+  SSEL=$(nodes "$OUT/03-typed.json" | jq -r '
+    [.[] | select((((.["content-desc"] // "") | test("send|إرسال";"i")) or ((.["resource-id"] // "") | test("send";"i"))))][0] as $n
+    | if $n == null then empty
+      elif ($n["resource-id"] // "") != "" then "id=\($n["resource-id"])"
+      elif ($n["content-desc"] // "") != "" then "desc=\($n["content-desc"])"
+      else empty end')
+fi
+if [ -n "${SSEL:-}" ]; then
+  echo "  send button selector: $SSEL"
+  android input tap ${DEV[@]+"${DEV[@]}"} "$SSEL" || fail "could not tap send"
+else
+  echo "  no send button found; pressing enter"
+  android input key ${DEV[@]+"${DEV[@]}"} enter || fail "could not press enter"
+fi
+
+step "7. verify the message is in the conversation"
+# The text must appear in a node that is NOT the compose box, i.e. as a sent message.
+if ! wait_layout_until "$OUT/04-sent.json" \
+     "any(.[]; (.text // \"\") == \"$MESSAGE\" and (((.class // \"\") | test(\"EditText\";\"i\")) | not))" 45; then
+  fail "sent message not found in the conversation after sending (text: $MESSAGE)"
+fi
+shot "04-sent"
+ok "message '$MESSAGE' is present in the conversation layout"
+
+printf '\nJourney passed.\n' >> "$SUMMARY"
+cat "$SUMMARY"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"; fi
+exit 0

@@ -1,0 +1,107 @@
+# Device check for phone-health: install the APK, dump the UI, screenshot it, run one journey.
+#
+# Where to put it: this is a standalone workflow. Either
+#   a) drop the file in .github/workflows/ as-is (it takes the APK from a workflow artifact), or
+#   b) paste the `device-journey` job into the existing build workflow, replacing the
+#      download-artifact step with the path to the APK the build job already produced
+#      (e.g. `APK: app/build/outputs/apk/release/app-release.apk`).
+#
+# It uses only Google's `android` CLI plus the emulator it manages, so there is one toolchain.
+# The runner needs KVM, which ubuntu-latest provides once the udev rule below is applied.
+# If you prefer a third-party action, ReactiveCircus/android-emulator-runner@v2 works too;
+# the script it would call is the same ci/journey-chat.sh.
+
+name: device-journey
+
+# OURS, adapted: this repo has no app-release-apk artifact - every build lands as a release tagged
+# apk-<source sha> - so the APK is fetched from that release by the sha it was built from. The first-run
+# setup (sign-in before the chat is reachable) is SETUP_SCRIPT, and it is optional so the job can be
+# dispatched before that script exists. Non-blocking for the release until it has passed once.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'source sha; the APK is taken from release apk-<sha>'
+        required: true
+        type: string
+      setup:
+        description: 'first-run setup script in the repo, e.g. ci/setup-fresh-install.sh'
+        required: false
+        type: string
+
+jobs:
+  device-journey:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the APK from its release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p apk
+          gh release download "apk-${{ inputs.sha }}" --repo "${{ github.repository }}" \
+            --pattern final.apk --dir apk --clobber
+          ls -la apk
+
+      - name: Install the android CLI
+        run: |
+          set -euo pipefail
+          curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Enable KVM
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install the emulator and one system image
+        run: |
+          set -euo pipefail
+          android sdk install platform-tools emulator "system-images;android-34;google_apis;x86_64"
+
+      - name: Boot the emulator
+        run: |
+          set -euo pipefail
+          android emulator create small_phone
+          android emulator start --headless small_phone
+          adb devices
+
+      - name: Run the chat journey
+        env:
+          PKG: com.devicehealth.app
+          OUT: journey-artifacts
+          PH_CI_USER: ${{ secrets.PH_CI_USER_1 }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS_1 }}
+        run: |
+          set -euo pipefail
+          APK="$(ls apk/*.apk | head -1)"
+          export APK
+          if [ -n "${{ inputs.setup }}" ]; then
+            export SETUP_SCRIPT="$PWD/${{ inputs.setup }}"
+            echo "first-run setup: $SETUP_SCRIPT"
+          fi
+          bash ci/journey-chat.sh
+
+      - name: Keep the screenshots and the layout dumps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journey-screenshots
+          path: journey-artifacts/
+          if-no-files-found: error
+
+      - name: Say it out loud when a screenshot is missing
+        if: always()
+        run: |
+          set -euo pipefail
+          ls -la journey-artifacts/ || true
+          if ! ls journey-artifacts/*.png >/dev/null 2>&1; then
+            echo "::error::no screenshots were captured - the journey did not reach the screen"
+            exit 1
+          fi
