@@ -109,6 +109,27 @@ clear_dialog() { # serial, prefix
   done
 }
 
+# THE MINT CONFIRM (28/12). A phone with no identity gets "This phone gets a new key" over whatever
+# screen it is on - here, over the sign-in form, after the password was typed. Run 52307903097 never
+# tapped it: both phones sat on that dialog and the gate reported "never reached the chat" for eight
+# minutes. It is one button, and the run dies without it.
+mint() { # serial, prefix
+  local s=$1 p=$2
+  dump "$s" "$p-mint"
+  if has "$p-mint" "gets a new key" || has "$p-mint" "MAKE A NEW KEY"; then
+    echo "the mint confirm is up on $s; tapping MAKE A NEW KEY"
+    shot "$s" "$p-mint"
+    if ! tapf "$p-mint" "MAKE A NEW KEY" "$s"; then
+      # the dialog's right-hand action, measured on a 728x1578 screen
+      adb -s "$s" shell input tap 526 892
+    fi
+    sleep 6
+    dump "$s" "$p-mint-after"; shot "$s" "$p-mint-after"
+    return 0
+  fi
+  return 1
+}
+
 wait_for() { # serial, prefix, needle, seconds
   local s=$1 p=$2 n=$3 t=${4:-60} i=0
   while [ "$i" -lt "$t" ]; do
@@ -173,7 +194,7 @@ door() { # serial, prefix
     done
     for i in $(seq 1 12); do
       dump "$s" "$p-door"
-      if has "$p-door" "Sign in" || has "$p-door" "PIN" || chat_open "$p-door" ||
+      if has "$p-door" "Sign in" || has "$p-door" "PIN" || has "$p-door" "gets a new key" || chat_open "$p-door" ||
         has "$p-door" "not ready" || has "$p-door" "linked yet" || has "$p-door" "Session ended" ||
         has "$p-door" "Waiting for the other phone" || has "$p-door" "This account needs its password" ||
         has "$p-door" "Cannot reach the server"; then
@@ -234,6 +255,7 @@ to_chat() { # serial, user, pass, prefix
       sh "$s" input text "$pw"; sleep 1
       sh "$s" input keyevent 66
       sleep 6
+      mint "$s" "$p"
     fi
 
     # the PIN, once for the lock and twice when it is being chosen
@@ -254,6 +276,8 @@ to_chat() { # serial, user, pass, prefix
       fi
     done
 
+    # the mint confirm can also land after the PIN, not only over the sign-in form
+    mint "$s" "$p"
     sleep 3
     dump "$s" "$p-state"
     if chat_open "$p-state"; then echo "chat is open on $s"; return 0; fi
@@ -358,6 +382,54 @@ if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
   fi
 else
   fail "text B->A not covered: A open=$A_OPEN B open=$B_OPEN"
+fi
+
+# ---------------------------------------------------------------------------------------------------
+# READ RECEIPTS (Main, 28/12 16:07). One phone sends, the other has the chat open so the message is on
+# screen and read, and the sender must show it read within seconds; then the same the other way.
+# It runs BEFORE the PIN steps so a PIN failure cannot swallow it. The read.* rows are new in this
+# build, so they name the break when there is one; the sender's screen is the picture of the tick.
+read_rows() { # prefix, pattern
+  grep -h -E "$2" "$W/$1-errors.log" 2>/dev/null | tail -14
+}
+read_one_way() { # sender serial, sender prefix, reader serial, reader prefix, text, label
+  local ss=$1 sp=$2 rs=$3 rp=$4 t=$5 l=$6 seen post
+  echo "##### READ $l - $ss sends [$t]; $rs is in the chat with the message on screen"
+  if ! sendtext "$ss" "$sp" "$t"; then fail "read $l: nothing was sent"; return 1; fi
+  if ! expect "$rs" "$rp" "$t" 90; then fail "read $l: the message never arrived on the reading phone"; return 1; fi
+  # the reader's chat is up with the message on it: that is the read, and it is left there for a few
+  # seconds so the receipt has somewhere to be posted from
+  sleep 8
+  shot "$rs" "$rp-read"
+  applog "$rs" "$rp-read"
+  applog "$ss" "$sp-read"
+  echo "--- reading phone ($rs) read.* rows:"
+  read_rows "$rp-read" 'read\.' | sed 's/^/    /'
+  echo "--- sending phone ($ss) read.*/receipts rows:"
+  read_rows "$sp-read" 'read\.|receipts' | sed 's/^/    /'
+  dump "$ss" "$sp-read"; shot "$ss" "$sp-read"
+  seen=$(read_rows "$rp-read" 'read\.seen|read\.newest' | tail -1)
+  post=$(read_rows "$rp-read" 'read\.post' | tail -1)
+  echo "READ $l reading side: seen=[$seen] post=[$post]"
+  if [ -z "$seen" ] && [ -z "$post" ]; then
+    fail "read $l: the reading phone wrote no read.* row at all"
+  elif printf '%s' "$post" | grep -q 'frozen=true'; then
+    fail "read $l: read.post came back frozen - the worker refused the receipt"
+  elif printf '%s' "$post" | grep -q 'ok=true'; then
+    say "PASS read $l: the reading phone posted the receipt [$post]"
+  elif printf '%s' "$seen" | grep -qE 'id=0|none:self'; then
+    fail "read $l: the reading phone had no message id to mark [$seen]"
+  else
+    fail "read $l: no read.post ok=true - the rows above are the finding"
+  fi
+}
+
+echo "##### READ RECEIPTS - both directions, before anything re-keys"
+if [ "$A_OPEN" = "1" ] && [ "$B_OPEN" = "1" ]; then
+  read_one_way $A a $B b "$STAMP-r1" "A->B"
+  read_one_way $B b $A a "$STAMP-r2" "B->A"
+else
+  fail "read receipts not covered: A open=$A_OPEN B open=$B_OPEN"
 fi
 
 # ---------------------------------------------------------------------------------------------------
