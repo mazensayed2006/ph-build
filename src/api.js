@@ -1,4 +1,3 @@
-const DIAG_KEY = 'q7f3c1d9a4b8e2f6051c9d7b3a8e4f21';   /* TEMPORARY: upload diagnostics read key */
 /* Phone Health — API worker (D1 + R2 + Web Push) */
 const enc = new TextEncoder();
 const JH = {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'};
@@ -3454,9 +3453,14 @@ async function api(req, env, url, ctx){
       return j({ok: true});
     } catch(e){ return j({ok: false, error: String(e && e.message)}); }
   }
-  /* read the records back without his session: GET /api/diag/upload?k=<key> */
+  /* read the records back without his session: GET /api/diag/upload with the key in the x-key
+     header. It used to be `?k=<key>` and the key was a constant in this file, which is a public
+     repository; the query form is gone for good and the value lives only in the worker's own secret
+     and in the CI's DIAG_KEY secret. This file is a mirror of the live module - the module is what
+     runs, and it is authoritative. */
   if(p === '/api/diag/upload' && m === 'GET'){
-    if(url.searchParams.get('k') !== DIAG_KEY) return j({error: 'no'}, 403);
+    const given = req.headers.get('x-key') || '';
+    if(!env.DIAG_KEY || given !== env.DIAG_KEY) return j({error: 'no'}, 403);
     try {
       const r = await db(env).prepare('SELECT rid,bytes,t0,t1,t2,t3,outcome,note,client FROM diag_upload ORDER BY id DESC LIMIT 60').all();
       return j({rows: r.results || []});

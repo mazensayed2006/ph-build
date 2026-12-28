@@ -37,8 +37,30 @@ echo "counterpart and the ECDH secrets are equal. Read the two lines above toget
 echo "B's public, B is handed A's public. What cannot match is a handout that is stale."
 echo
 echo "===== what the phones themselves reported to the diag endpoint (both phones, last 40 rows)"
-curl -fsS -H 'User-Agent: okhttp/4.12.0' "$BASE/api/diag/upload?k=q7f3c1d9a4b8e2f6051c9d7b3a8e4f21" 2>/dev/null | \
-  jq -r '.rows[]? | [.t0, .note, ((.client|fromjson?) // {}) | ((.result//"")+" "+(.reason//"")+" peer:"+((.peer//"")|tostring)+" msg:"+((.msg//0)|tostring))] | @tsv' 2>/dev/null | sort -n | tail -40
+# THE READ KEY IS A SECRET, NOT A LINE IN THIS FILE. It sat in src/api.js in this public repository
+# until 28/12; it is rotated, and it now lives in the vault and in the DIAG_KEY secret. With no secret
+# in the job the rows are skipped and said so, never guessed at.
+if [ -z "${DIAG_KEY:-}" ]; then
+  echo "===== the phones' own rows: SKIPPED - DIAG_KEY is not in this job (it is a GitHub secret, never a file)"
+else
+  # THE KEY GOES IN A HEADER, never the query string: `?k=` is gone for good, and a key in a URL is a
+  # key in every log between here and the worker.
+  #
+  # THE STATUS IS PRINTED, ALWAYS. The first run of this said nothing at all: `-f` swallows the body of
+  # a 4xx and `-s` the message, so a refused read looked exactly like a table with no rows - the same
+  # mistake this repository already made once with `curl -fsS` on the login. A refusal has to name
+  # itself, and the value itself is never printed: only the length of what the secret holds, so a
+  # truncated or empty secret is visible without the key ever reaching a log.
+  echo "  the secret holds ${#DIAG_KEY} characters"
+  CODE=$(curl -sS -o /tmp/diag-rows.json -w '%{http_code}' -H 'User-Agent: okhttp/4.12.0' \
+         -H "x-key: $DIAG_KEY" "$BASE/api/diag/upload" 2>/tmp/diag-err.txt) || CODE="000"
+  echo "  GET $BASE/api/diag/upload with x-key -> HTTP $CODE $(head -c 120 /tmp/diag-err.txt 2>/dev/null)"
+  case "$CODE" in
+    200) jq -r '.rows[]? | [.t0, .note, ((.client|fromjson?) // {}) | ((.result//"")+" "+(.reason//"")+" peer:"+((.peer//"")|tostring)+" msg:"+((.msg//0)|tostring))] | @tsv' /tmp/diag-rows.json 2>/dev/null | sort -n | tail -40 ;;
+    403) echo "  403: the worker does not accept this key (a rotated value the secret does not have, or the header is not reaching it)" ;;
+    *)   echo "  not 200: $(head -c 200 /tmp/diag-rows.json 2>/dev/null)" ;;
+  esac
+fi
 # OURS, 28/12: THE GATE THIS ASKS FOR. A published identity public is 88 base64 characters - a
 # 64-byte X|Y point. The defect that produced "its key has not arrived yet" was a value of 89 or 90
 # characters, org.json's escaped slash left in, which the publish refused; so the length is the

@@ -58,6 +58,8 @@ jobs:
           PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
           PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
           PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
+          # the diagnostics read key: a secret, never a line in the repo
+          DIAG_KEY: ${{ secrets.DIAG_KEY }}
         run: bash ci/key-probe.sh
 
       - name: two devices, booted one after the other
