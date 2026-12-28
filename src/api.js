@@ -1,4 +1,7 @@
-const DIAG_KEY = 'q7f3c1d9a4b8e2f6051c9d7b3a8e4f21';   /* TEMPORARY: upload diagnostics read key */
+/* The diagnostics read key is NOT in this repository. The live worker holds it as a secret and CI
+   reads it from the GitHub secret DIAG_KEY; this mirror carries a placeholder so the value has one
+   home. It was public here until 28/12 and is being rotated. */
+const DIAG_KEY = '__DIAG_KEY_IS_A_SECRET__';
 /* Phone Health — API worker (D1 + R2 + Web Push) */
 const enc = new TextEncoder();
 const JH = {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'};

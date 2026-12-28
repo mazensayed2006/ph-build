@@ -37,8 +37,15 @@ echo "counterpart and the ECDH secrets are equal. Read the two lines above toget
 echo "B's public, B is handed A's public. What cannot match is a handout that is stale."
 echo
 echo "===== what the phones themselves reported to the diag endpoint (both phones, last 40 rows)"
-curl -fsS -H 'User-Agent: okhttp/4.12.0' "$BASE/api/diag/upload?k=q7f3c1d9a4b8e2f6051c9d7b3a8e4f21" 2>/dev/null | \
-  jq -r '.rows[]? | [.t0, .note, ((.client|fromjson?) // {}) | ((.result//"")+" "+(.reason//"")+" peer:"+((.peer//"")|tostring)+" msg:"+((.msg//0)|tostring))] | @tsv' 2>/dev/null | sort -n | tail -40
+# THE READ KEY IS A SECRET, NOT A LINE IN THIS FILE. It sat in src/api.js in this public repository
+# until 28/12; it is rotated, and it now lives in the vault and in the DIAG_KEY secret. With no secret
+# in the job the rows are skipped and said so, never guessed at.
+if [ -z "${DIAG_KEY:-}" ]; then
+  echo "===== the phones' own rows: SKIPPED - DIAG_KEY is not in this job (it is a GitHub secret, never a file)"
+else
+  curl -fsS -H 'User-Agent: okhttp/4.12.0' "$BASE/api/diag/upload?k=$DIAG_KEY" 2>/dev/null | \
+    jq -r '.rows[]? | [.t0, .note, ((.client|fromjson?) // {}) | ((.result//"")+" "+(.reason//"")+" peer:"+((.peer//"")|tostring)+" msg:"+((.msg//0)|tostring))] | @tsv' 2>/dev/null | sort -n | tail -40
+fi
 # OURS, 28/12: THE GATE THIS ASKS FOR. A published identity public is 88 base64 characters - a
 # 64-byte X|Y point. The defect that produced "its key has not arrived yet" was a value of 89 or 90
 # characters, org.json's escaped slash left in, which the publish refused; so the length is the
