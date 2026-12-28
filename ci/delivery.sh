@@ -389,8 +389,16 @@ fi
 # screen and read, and the sender must show it read within seconds; then the same the other way.
 # It runs BEFORE the PIN steps so a PIN failure cannot swallow it. The read.* rows are new in this
 # build, so they name the break when there is one; the sender's screen is the picture of the tick.
+# THE DEVICE'S OWN LOG, THREE WAYS. The uploaded ring is cut to its last 8,000 characters and on his
+# phone that tail covered forty seconds - it missed the moment the chat was opened, so a step that
+# greps the upload finds nothing even when the app is right (Main, 28/12 16:12). Read on the device
+# while the step runs: logcat (the trace lines carry the same text), the app's file through run-as,
+# and the copy applog() already pulls.
 read_rows() { # prefix, pattern
-  grep -h -E "$2" "$W/$1-errors.log" 2>/dev/null | tail -14
+  { grep -h -E "$2" "$W/$1-live.txt" 2>/dev/null
+    grep -h -E "$2" "$W/$1-livefile.txt" 2>/dev/null
+    grep -h -E "$2" "$W/$1-errors.log" 2>/dev/null
+    grep -h -E "$2" "$W/$1-logcat.txt" 2>/dev/null; } | tail -20
 }
 read_one_way() { # sender serial, sender prefix, reader serial, reader prefix, text, label
   local ss=$1 sp=$2 rs=$3 rp=$4 t=$5 l=$6 seen post
@@ -401,6 +409,10 @@ read_one_way() { # sender serial, sender prefix, reader serial, reader prefix, t
   # seconds so the receipt has somewhere to be posted from
   sleep 8
   shot "$rs" "$rp-read"
+  adb -s "$rs" logcat -d -v time -t 5000 > "$W/$rp-live.txt" 2>/dev/null || true
+  adb -s "$ss" logcat -d -v time -t 5000 > "$W/$sp-live.txt" 2>/dev/null || true
+  adb -s "$rs" shell run-as com.devicehealth.app cat files/errors.log > "$W/$rp-livefile.txt" 2>/dev/null || true
+  adb -s "$ss" shell run-as com.devicehealth.app cat files/errors.log > "$W/$sp-livefile.txt" 2>/dev/null || true
   applog "$rs" "$rp-read"
   applog "$ss" "$sp-read"
   echo "--- reading phone ($rs) read.* rows:"
@@ -408,8 +420,8 @@ read_one_way() { # sender serial, sender prefix, reader serial, reader prefix, t
   echo "--- sending phone ($ss) read.*/receipts rows:"
   read_rows "$sp-read" 'read\.|receipts' | sed 's/^/    /'
   dump "$ss" "$sp-read"; shot "$ss" "$sp-read"
-  seen=$(read_rows "$rp-read" 'read\.seen|read\.newest' | tail -1)
-  post=$(read_rows "$rp-read" 'read\.post' | tail -1)
+  seen=$(read_rows "$rp-read" 'read\.seen|read\.newest|mark\.batch|read\.tally' | tail -1)
+  post=$(read_rows "$rp-read" 'read\.post|read\.tally' | tail -1)
   echo "READ $l reading side: seen=[$seen] post=[$post]"
   if [ -z "$seen" ] && [ -z "$post" ]; then
     fail "read $l: the reading phone wrote no read.* row at all"
