@@ -24,6 +24,7 @@
 package com.devicehealth.app.net
 
 import java.io.File
+import org.json.JSONObject
 
 interface WorkerApi {
 
@@ -74,6 +75,38 @@ interface WorkerApi {
    */
   suspend fun publishKey(pub: String)
 
+  /** The hand-over's one-way box: leave a sealed blob under an id only the two phones can name. */
+  suspend fun pairPut(id: String, blobB64: String)
+
+  /** Read that blob once. Null when it was already read, expired, or was never there. */
+  suspend fun pairTake(id: String): String?
+
+  /**
+   * `GET /api/key/escrow` -> the wrapped key this account left for its other phones, or null.
+   *
+   * The blob is an account's identity pair encrypted with a key derived from that account's
+   * password; the worker stores it and cannot open it without the password. [peer] asks for the
+   * other account's blob: a phone that holds the other person's password takes their key and uses
+   * it, while its own account keeps its own password. See `chat/KeyEscrow`.
+   */
+  suspend fun escrowGet(peer: Boolean = false): String?
+
+  /** `POST /api/key/escrow {blob}`: leaves this phone's wrapped key for the next one. */
+  suspend fun escrowPut(blob: String)
+
+  /**
+   * `POST /api/diag/client {rid, outcome, ...}`: one row in the worker's `diag_upload` table, the
+   * same table `/api/diag/upload` reads back with the read key.
+   *
+   * It exists because a failure that stops a send never reaches the upload path, so it never leaves
+   * a row: "the other phone has no key" is exactly that kind of failure, and the only trace of it
+   * was a sentence on the screen. This puts the state in the table instead, so the answer is read
+   * from the server rather than from a screenshot. Best effort by contract: a phone that cannot
+   * report a diagnostic is still a phone that works, and an implementation with nothing to report
+   * may do nothing.
+   */
+  suspend fun diagClient(rid: String, outcome: String, fields: JSONObject = JSONObject())
+
   /**
    * `POST /api/account/phone`: the number the chat account is created on, set once for the account
    * this session belongs to. Returns the number the worker stored.
@@ -120,16 +153,55 @@ interface WorkerApi {
   suspend fun fetchSince(id: Long): List<WorkerMessage>
 
   /**
+   * `GET /api/thread?since=0&t=<changesSince>&limit=1` -> the same answer as [thread], with the
+   * message list narrowed to one row and `updates` left whole.
+   *
+   * This is where the second and third tick come from: the other phone's delivery and read marks are
+   * written by the worker onto rows this account already has, so they are never in a `since=` page -
+   * only in `updates`, keyed by `upd_at` against the `t` cursor. Pass [ThreadPage.serverTime] back as
+   * `changesSince` next time; 0 asks for everything the worker still holds.
+   */
+  suspend fun updatesSince(changesSince: Long): ThreadPage
+
+  /**
    * The ids the worker holds deleted for this account: `/api/removed` (`src/api.js` line 1143).
    * Matches the storage slice's `WorkerRemovals`.
    */
   suspend fun removedSince(): List<Long>
 
   /**
+   * `POST /api/msg/delete {id, scope:'me'}`: hides one row for THIS account only.
+   *
+   * "delete for everyone" has its own route and sets `deleted_at`; this is the other choice in the
+   * dialog, and until now it never reached the worker at all: the row was deleted here, the worker
+   * kept it, and the next sync wrote it back. The worker records it in `msg_hidden`, filters it out
+   * of every thread read for this account, and hands the id back in `/api/removed`.
+   */
+  suspend fun hideMessage(id: Long): Boolean
+
+  /**
+   * `POST /api/msg/unhide {ids}`: takes rows back out of `msg_hidden` for this account, so a thread
+   * read carries them again.
+   *
+   * The mirror of [hideMessage], and the only way back from it: the worker never deleted the row, its
+   * sealed body or its media - it only stopped showing it to this account - so an unhide is the whole
+   * restore. It exists because the unreadable-bodies pass hid 32 messages that were only waiting for a
+   * key, and nothing on the phone can undo that from this side.
+   *
+   * @return how many the worker took out of the hidden set.
+   */
+  suspend fun unhideMessages(ids: List<Long>): Int
+
+  /**
    * `POST /api/read {id}`: marks everything up to `upToId` as read for this account. The peer reads
    * those marks out of its own `updates`, which is where the second tick comes from.
+   *
+   * Returns true only when the worker actually wrote the marks. A frozen account answers
+   * `{ok:true, frozen:true}` and writes nothing, and that answer must not be read as done: the caller
+   * keeps its high-water mark where it was and sends the same id again once the account is unfrozen,
+   * which is the only way the receipts he asked to be deferred survive the freeze at all.
    */
-  suspend fun markRead(upToId: Long)
+  suspend fun markRead(upToId: Long): Boolean
 
   /**
    * `POST /api/delete {id}`: the sender takes a message back (`src/api.js` line 3019). The row stays
@@ -161,6 +233,16 @@ interface WorkerApi {
   suspend fun react(messageId: Long, emoji: String): ReactionResult
 
   /**
+   * `POST /api/vote {id, opts}` -> `{ok, id, votes, myVotes}` (`src/api.js`, `/api/vote`).
+   *
+   * [options] is the complete set of options this account is voting for, not a toggle: the worker
+   * deletes this account's picks and writes the list, which is what makes a repeated or reordered
+   * vote harmless. It refuses anything that is not a poll message with 404, and drops indexes that
+   * are outside the poll. A single-choice poll keeps only the first.
+   */
+  suspend fun vote(messageId: Long, options: List<Int>): PollTally
+
+  /**
    * `POST /api/attach {id, mediaKey, mediaType, mediaSize}`: fills the stored key into the row that
    * was already inserted with `pending = true`. Only the sender of that row may call it.
    */
@@ -179,7 +261,16 @@ interface WorkerApi {
    * skips the pieces the worker already holds. `onProgress` is called after each piece with the
    * bytes sent so far and the whole size.
    */
-  suspend fun upload(file: File, mimeType: String, onProgress: ((sent: Long, total: Long) -> Unit)? = null): UploadRef
+  /**
+   * Uploads a file piece by piece. [resumeKey] is the message's own id: when it is given, a retry
+   * asks the worker which pieces it already holds (`/api/up/state`) and sends only the rest.
+   */
+  suspend fun upload(
+    file: File,
+    mimeType: String,
+    onProgress: ((sent: Long, total: Long) -> Unit)? = null,
+    resumeKey: String? = null
+  ): UploadRef
 
   /**
    * `GET /api/media/<key>` -> the stored bytes. `range` asks for a slice (the worker answers 206

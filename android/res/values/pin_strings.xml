@@ -31,4 +31,9 @@
     <string name="pin_confirm_action">Confirm</string>
     <string name="pin_cancel">Cancel</string>
     <string name="pin_network_busy">Working…</string>
+    <string name="pin_changed_elsewhere">The PIN was changed on another device. Enter the new PIN.</string>
+    <string name="pin_stale_offline">The PIN was changed on another device. Connect to enter the new one.</string>
+    <string name="pin_connect_once">Connect once to set your PIN. Nothing opens offline without one.</string>
+    <string name="pin_readonly_offline">Opened read-only: this PIN is out of date, sending is off until you connect.</string>
+    <string name="pin_readonly_sending_off">Sending is off until this phone has seen your new PIN. Connect to turn it back on.</string>
 </resources>

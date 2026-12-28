@@ -20,6 +20,8 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Log
 import com.devicehealth.app.attach.AttachmentKind
+import com.devicehealth.app.attach.MediaBytes
+import com.devicehealth.app.attach.MediaDiag
 import com.devicehealth.app.attach.OutgoingAttachment
 
 class VoiceNoteOutgoing private constructor(
@@ -52,6 +54,7 @@ class VoiceNoteOutgoing private constructor(
         retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
       } catch (t: Throwable) {
         Log.w(TAG, "the note's length could not be read", t)
+        MediaDiag.step("voice.duration", "failed", t.javaClass.simpleName, -1L, MIME)
         0L
       } finally {
         try {
@@ -62,15 +65,25 @@ class VoiceNoteOutgoing private constructor(
     }
   }
 
-  /** The bytes, read when the upload starts and again on a retry, never held between the two. */
+  /**
+   * The bytes, read when the upload starts and again on a retry, never held between the two.
+   *
+   * Through [MediaBytes], not the resolver: the recorder's draft is a blob uri and this app declares
+   * no BlobProvider, so `contentResolver.openInputStream` threw `No content provider` for it - which
+   * is the whole of the voice note that answered "the file was not sent, try again" without making
+   * a single request. `MediaUtil.getMediaSize` reads the same draft through `PartAuthority` to
+   * measure it, which is why the size was right and only the send was not.
+   */
   private fun read(context: Context): ByteArray {
-    return context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-      ?: throw IllegalStateException("the recorded note could not be read: $uri")
+    return MediaBytes.read(context, uri)
   }
 
   /** The file as the media send path takes it: kind `voice`, its own length and size. */
   fun attachment(context: Context): OutgoingAttachment {
     val app = context.applicationContext
+    MediaDiag.install(app)
+    /* the note as the send path receives it: recorded, measured, about to be read */
+    MediaDiag.step("voice.draft", "ok", "dur=" + durationMs, size, MIME)
     return OutgoingAttachment(
       kind = AttachmentKind.VOICE,
       mime = MIME,

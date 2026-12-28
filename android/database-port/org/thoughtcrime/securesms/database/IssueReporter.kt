@@ -167,14 +167,9 @@ object IssueReporter {
       return
     }
 
-    val notification: Notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().INTERNAL_ISSUES)
-      .setSmallIcon(R.drawable.ic_notification)
-      .setContentTitle("[Internal-only] Issue detected")
-      .setContentText("$name (${priority.label}). Please tap to get a debug log.")
-      .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, SubmitDebugLogActivity::class.java), PendingIntentFlags.mutable()))
-      .build()
-
-    NotificationManagerCompat.from(context).notify(NotificationIds.INTERNAL_ERROR, notification)
+    /* NOT POSTED. An "[Internal-only] issue detected" line on a lock screen, from an app that
+       says it is a device-health app, is a tell with no upside: the report this exists for is the
+       debug-log upload, which does not need the shade. */
 
     val updatedTimes = notifyTimes
       .lastNotifyTimeByName

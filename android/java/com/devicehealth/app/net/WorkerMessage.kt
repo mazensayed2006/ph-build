@@ -248,19 +248,39 @@ data class ReplyRef(
  * `src/api.js` line 574).
  */
 data class PollTally(
-  val votes: List<Int>,
+  /**
+   * How many votes each option has, by option index. A poll's body is sealed, so the worker does not
+   * know how many options there are and answers with the indexes it has votes for - an option with
+   * no entry has none. The older array form is still read, for a worker that has not changed yet.
+   */
+  val counts: Map<Int, Int>,
   val myVotes: List<Int>,
   val myVote: Int
 ) {
+
+  /** Votes for [option], 0 when nobody picked it. */
+  fun votesFor(option: Int): Int = counts[option] ?: 0
+
   companion object {
     fun from(o: JSONObject): PollTally {
-      val votes = ArrayList<Int>()
-      val a = o.optJSONArray("votes")
-      if (a != null) for (i in 0 until a.length()) votes.add(a.optInt(i, 0))
+      val counts = HashMap<Int, Int>()
+      val sparse = o.optJSONObject("votes")
+      if (sparse != null) {
+        val keys = sparse.keys()
+        while (keys.hasNext()) {
+          val key = keys.next()
+          val index = key.toIntOrNull() ?: continue
+          counts[index] = sparse.optInt(key, 0)
+        }
+      } else {
+        val a = o.optJSONArray("votes")
+        if (a != null) for (i in 0 until a.length()) counts[i] = a.optInt(i, 0)
+      }
+
       val mine = ArrayList<Int>()
       val b = o.optJSONArray("myVotes")
       if (b != null) for (i in 0 until b.length()) mine.add(b.optInt(i, 0))
-      return PollTally(votes = votes, myVotes = mine, myVote = o.optInt("myVote", -1))
+      return PollTally(counts = counts, myVotes = mine, myVote = o.optInt("myVote", -1))
     }
   }
 }
@@ -415,6 +435,12 @@ data class Account(
   val hasPin: Boolean,
   val avatar: String?,
   val peer: PeerAccount?,
+  /**
+   * Whether this account is paired, as the worker answers it (`/api/me` -> `paired`, `src/api.js`
+   * line 2257). [peer] is not the same thing: the owner's dashboard names the other account even
+   * when nothing is paired, so a screen that needs the truth reads this.
+   */
+  val paired: Boolean = false,
   /** The number the chat account is created on; null until this phone has set it once. */
   val phone: String? = null
 )

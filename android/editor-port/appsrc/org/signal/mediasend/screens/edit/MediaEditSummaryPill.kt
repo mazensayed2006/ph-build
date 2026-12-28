@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -123,7 +124,11 @@ fun rememberSelectedMediaText(selectedMedia: List<Media>, selectedPage: Int): St
   }
 
   if (selectedMedia.size > 1) {
-    return stringResource(R.string.MediaEditScreen__d_of_d, selectedPage + 1, selectedMedia.size)
+    /* OURS: the digit he read as a bar is the Arabic-Indic one - ١ is a single vertical stroke, and
+       "١ من ١" looks like a dash between two words. Every other number in this app is written 1. The
+       template stays theirs and translated; only the digits are formatted in a Latin-digit locale. */
+    val template = LocalContext.current.getString(R.string.MediaEditScreen__d_of_d)
+    return String.format(java.util.Locale.US, template, selectedPage + 1, selectedMedia.size)
   }
 
   val media = selectedMedia.first()

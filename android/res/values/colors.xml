@@ -19,4 +19,17 @@
     <color name="native_perf_line">#FF283541</color>
     <color name="native_perf_mask">#FFFFFFFF</color>
     <color name="native_perf_ripple">#2670E9B2</color>
+  <!-- OURS: the OpenStreetMap snapshot. The paper under the tiles (a tile that never arrives shows
+       it instead of a black hole) and the scrim behind the attribution, which has to stay legible
+       over any map. -->
+  <color name="place_map_paper">#FFE8E4DE</color>
+  <color name="place_map_credit_scrim">#8C000000</color>
+
+  <!-- OURS: THE CHAT HEADER AND THE ATTACHMENT SHEET ARE FIXED DARK SURFACES (his instruction,
+       28/12 12:17). One value in light and in dark, and never the wallpaper: the title, the presence
+       line and the sheet's labels sit on these two colours, so "readable against some wallpaper" stops
+       being a class of defect instead of being tuned label by label. Contrast between them is 13:1. -->
+  <color name="ph_fixed_surface">#FF1B1C1F</color>
+  <color name="ph_fixed_on_surface">#FFE2E1E5</color>
+  <color name="ph_fixed_on_surface_muted">#99E2E1E5</color>
 </resources>
