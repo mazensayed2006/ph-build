@@ -34,7 +34,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -161,14 +168,46 @@ private fun RailThumbnail(
           .padding(inset)
           .clip(RoundedCornerShape((CORNER_RADIUS - inset).coerceAtLeast(0.dp)))
       ) {
-        GlideImage(
-          model = remember(item.uri) { DecryptableUri(item.uri, thumbnailTimeUs = if (item.isVideo) RAIL_VIDEO_THUMBNAIL_TIME_US else 0L) },
-          imageSize = THUMBNAIL_SIZE,
-          scaleType = GlideImageScaleType.CENTER_CROP,
-          modifier = Modifier
-            .fillMaxSize()
-            .semantics { contentDescription = thumbnailContentDescription }
-        )
+        /* THE STRIP'S PICTURES, READ FROM THEIR OWN BYTES.
+
+           Every thumbnail in this app that was asked of the loader came back empty - the media grid,
+           the wallpaper preview, the avatar, the conversation bubble - and the strip inside the
+           picture viewer is the same story (his report, 15:14: "the pictures do not show in the strip
+           at all"). The attachment's stream is read through PartAuthority and decoded here, and the
+           loader stays as the fallback for anything that will not open that way (a video's own
+           frame, an attachment that is only a thumbnail row). */
+        val context = LocalContext.current
+        val decoded by produceState<android.graphics.Bitmap?>(initialValue = null, item.uri) {
+          value = withContext(Dispatchers.IO) {
+            try {
+              org.thoughtcrime.securesms.mms.PartAuthority.getAttachmentStream(context, item.uri)?.use {
+                android.graphics.BitmapFactory.decodeStream(it)
+              }
+            } catch (t: Throwable) {
+              null
+            }
+          }
+        }
+        val picture = decoded
+        if (picture != null) {
+          Image(
+            bitmap = picture.asImageBitmap(),
+            contentScale = ContentScale.Crop,
+            contentDescription = thumbnailContentDescription,
+            modifier = Modifier
+              .fillMaxSize()
+              .semantics { contentDescription = thumbnailContentDescription }
+          )
+        } else {
+          GlideImage(
+            model = remember(item.uri) { DecryptableUri(item.uri, thumbnailTimeUs = if (item.isVideo) RAIL_VIDEO_THUMBNAIL_TIME_US else 0L) },
+            imageSize = THUMBNAIL_SIZE,
+            scaleType = GlideImageScaleType.CENTER_CROP,
+            modifier = Modifier
+              .fillMaxSize()
+              .semantics { contentDescription = thumbnailContentDescription }
+          )
+        }
 
         Box(
           modifier = Modifier

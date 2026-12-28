@@ -38,10 +38,22 @@ public final class Trace {
        ring it reads them from has to hold them - at 40 the crash file would have cut the ten lines
        that led up to the crash. The file on disk is still written from this ring, so the only
        change is that trace.txt keeps 20 more lines. */
-    private static final int    KEEP     = 60;
+    /* OURS, 2026-12-26: 400, not 60. The sync loop marks `media.sync` every six seconds, so a ring of
+       60 holds nine minutes of nothing and the marks that matter are pushed out before anyone reads
+       them: tonight's gate trace had no `media.pick.*` line at all for a pick that had just failed.
+       400 lines is roughly twenty kilobytes and covers a whole test run. */
+    private static final int    KEEP     = 400;
     private static final long   SLOW_MAIN  = 1500;
     private static final long   SLOW_OTHER = 10000;
     private static final int    FRAMES   = 12;
+
+    private static final java.util.concurrent.atomic.AtomicInteger SLOW_MAIN_COUNT =
+            new java.util.concurrent.atomic.AtomicInteger(0);
+
+    /** How many steps have held the main thread for 1.5 s or more in this run. */
+    public static int slowMainCount() {
+        return SLOW_MAIN_COUNT.get();
+    }
 
     private static volatile Context app;
 
@@ -63,6 +75,24 @@ public final class Trace {
 
     public static void install(Context context) {
         app = context.getApplicationContext();
+
+        /* A NEW BUILD IS A LINE IN THE FILE, NOT A NEW FILE.
+
+           Everything this class wrote lived in memory and in trace.txt, and trace.txt was deleted
+           after the last run's copy was sent - so installing the next build erased the evidence of
+           the run that had just failed, and he had to copy the trace by hand before every install
+           (his phone, 14:43). The rolling log below is appended to and never cleared: the session
+           line is where one process ends and the next begins, and the whole history survives an
+           install, a force-stop and a reboot. */
+        try {
+            String version = "?";
+            try {
+                version = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName;
+            } catch (Throwable ignored) {
+            }
+            write("---- session " + version + " started");
+        } catch (Throwable ignored) {
+        }
     }
 
     /** Starts a step on this thread. */
@@ -100,6 +130,11 @@ public final class Trace {
 
             long limit = main ? SLOW_MAIN : SLOW_OTHER;
             if (started != 0 && took >= limit) {
+                /* COUNTED, NOT ONLY WRITTEN. "The app feels slow" needs a number to argue with:
+                   this is the number of steps that held the main thread for 1.5 s or more in this
+                   run, printed in the report. A run that says stalls=0 with a picture drawn is the
+                   proof; a run that says stalls=3 has the three lines right under it. */
+                if (main) SLOW_MAIN_COUNT.incrementAndGet();
                 write(System.currentTimeMillis() + " " + step + " SLOW " + took + "ms");
                 writeFrames(Thread.currentThread());
             }
@@ -120,6 +155,94 @@ public final class Trace {
      * For the entry points of a subsystem: a mark cannot unbalance a brace or swallow a return, so
      * every path can carry one without the code around it changing shape.
      */
+    /**
+     * Empties everything a dump would read, from the screen that shows it.
+     *
+     * The Clear button called `ErrorLog.clear` only - it deleted the error log while the screen it
+     * sits on shows the TRACE, and the trace has no clear at all: the file kept every line and the
+     * in-memory ring repainted them the moment the screen refreshed. So the button looked like it
+     * worked and did nothing, which is worse than no button - he believed the log was gone.
+     *
+     * What is cleared: the file on disk, the ring the screen paints from, and anything still queued to
+     * be written. One line is then written saying it was cleared, so the next dump is empty and
+     * obviously empty rather than empty by accident.
+     */
+    public static void clear(android.content.Context context) {
+        synchronized (RING) {
+            RING.clear();
+        }
+        synchronized (WRITER) {
+            PENDING.clear();
+        }
+        try {
+            java.io.File f = new java.io.File(context.getApplicationContext().getFilesDir(), FILE);
+            java.io.FileOutputStream out = new java.io.FileOutputStream(f, false);
+            out.write(("" + System.currentTimeMillis() + " trace.cleared " + Thread.currentThread().getName() + " +0ms\n")
+                .getBytes("UTF-8"));
+            out.flush();
+            out.close();
+        } catch (Throwable t) {
+            /* nothing to say to the caller: the ring is already empty, which is what the screen shows */
+        }
+        clearRolling(context.getApplicationContext());
+    }
+
+    /* THE ROLLING LOG IS WHAT THE SCREEN SHOWS, AND NOTHING CLEARED IT.
+
+       `clear` truncated `trace.txt` - the last run's report, a file the errors screen never reads -
+       and left `trace/trace.log` and `trace/trace.1.log` untouched, while the screen paints from
+       `history()`, which reads exactly those two. So each tap emptied the error log, which held a
+       few lines, and the trace section kept all three thousand: his own description was "a few
+       attempts clear a few lines each, and after that it does nothing at all". One line is written
+       into the rolling log afterwards, so the next dump is empty and says why it is empty. */
+    private static void clearRolling(Context context) {
+        if (context == null) return;
+        try {
+            File dir = new File(context.getFilesDir(), LOG_DIR);
+            if (!dir.exists() && !dir.mkdirs()) return;
+            File old = new File(dir, LOG_FILE_OLD);
+            if (old.exists()) old.delete();
+            File log = new File(dir, LOG_FILE);
+            FileWriter out = new FileWriter(log, false);
+            try {
+                out.write(System.currentTimeMillis() + " trace.cleared "
+                    + Thread.currentThread().getName() + " +0ms\n");
+            } finally {
+                out.close();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** True when a dump would show a line that is not the clear's own. */
+    public static boolean hasAnything(Context context) {
+        if (context == null) return false;
+        synchronized (RING) {
+            if (!RING.isEmpty()) return true;
+        }
+        try {
+            File dir = new File(context.getApplicationContext().getFilesDir(), LOG_DIR);
+            File[] files = { new File(dir, LOG_FILE_OLD), new File(dir, LOG_FILE) };
+            for (int f = 0; f < files.length; f++) {
+                if (!files[f].exists() || files[f].length() == 0) continue;
+                BufferedReader reader = new BufferedReader(new FileReader(files[f]));
+                try {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        if (line.trim().isEmpty()) continue;
+                        if (line.indexOf(" trace.cleared ") >= 0) continue;
+                        return true;
+                    }
+                } finally {
+                    reader.close();
+                }
+            }
+        } catch (Throwable t) {
+            return false;
+        }
+        return false;
+    }
+
     public static void mark(String step) {
         try {
             long[] last = LAST.get();
@@ -256,13 +379,36 @@ public final class Trace {
        of the file on the main thread, and a step on another thread could hold the lock the main
        thread was waiting for. The line goes into memory now and a writer thread puts it on disk;
        nothing that calls this touches the file. */
+    /** The tag every trace line is mirrored under, so a run can read them without the file. */
+    private static final String LOGCAT_TAG = "PhTrace";
+
     private static void write(String line) {
         if (app == null) return;
+
+        /* OURS: THE SAME LINE IN LOGCAT, UNDER A TAG OF ITS OWN.
+
+           Five device runs today ended with one sentence on the screen and no line anywhere: the
+           trace was on disk (`files/trace/trace.log`) and in the ring the app uploads, and the run
+           was reading `files/errors.log` and logcat, neither of which carries a mark. A run that has
+           the log can now answer "which branch was taken" with `adb logcat -s PhTrace`, and the file
+           is still there for the phone. Never throws: a trace must not cost the path it describes. */
+        try {
+            android.util.Log.i(LOGCAT_TAG, line);
+        } catch (Throwable ignored) {
+        }
 
         try {
             synchronized (RING) {
                 RING.addLast(line);
                 while (RING.size() > KEEP) RING.removeFirst();
+                /* OURS, 2026-12-25: the line's own copy for the file.
+
+                   RING is the history `recent()` reads for the crash record, so it has to keep its
+                   last KEEP lines and a written line can never leave it. What the writer consumes
+                   is this second queue: a line leaves it exactly once, when it has been written,
+                   and an empty queue is what tells the writer there is nothing to do. */
+                PENDING.addLast(line);
+                while (PENDING.size() > KEEP) PENDING.removeFirst();
                 RING.notifyAll();
             }
             ensureWriter();
@@ -271,6 +417,7 @@ public final class Trace {
     }
 
     private static final ArrayDeque<String> RING = new ArrayDeque<String>();
+    private static final ArrayDeque<String> PENDING = new ArrayDeque<String>();
     private static final AtomicBoolean FLUSH_PENDING = new AtomicBoolean(false);
     private static final Object WRITER = new Object();
     private static volatile Thread writer;
@@ -285,38 +432,55 @@ public final class Trace {
                 @Override
                 public void run() {
                     while (true) {
-                        try {
-                            boolean worked = false;
+                        boolean  flush    = false;
+                        String[] snapshot = null;
 
-                            /* the last run's report is read first, on this thread, before any new
-                               line can truncate the file it is reading */
-                            if (FLUSH_PENDING.compareAndSet(true, false)) {
-                                flushPreviousNow();
-                                worked = true;
-                            }
+                        /* OURS, 2026-12-25: this loop used to rewrite the file for ever.
 
-                            String[] snapshot = null;
-                            synchronized (RING) {
-                                if (!RING.isEmpty()) snapshot = RING.toArray(new String[0]);
-                            }
-                            if (snapshot != null) {
-                                writeNow(snapshot);
-                                worked = true;
-                            }
+                           It asked whether RING was non-empty, not whether anything was new, and
+                           nothing ever removed a line from RING - so from the first mark of the
+                           process onwards every pass found the same lines, truncated trace.txt,
+                           wrote it out again and went straight back round without waiting. A phone
+                           sitting idle with the app open was doing a file write per loop, and the
+                           ring's monitor - which every traced step takes - was being retaken the
+                           whole time.
 
-                            if (!worked) {
-                                synchronized (RING) {
-                                    if (RING.isEmpty() && !FLUSH_PENDING.get()) {
-                                        try {
-                                            RING.wait(500);
-                                        } catch (InterruptedException e) {
-                                            return;
-                                        }
-                                    }
+                           Now a pass happens only when there is something to do: a line to write
+                           (PENDING), or the last run's report to send. Otherwise the writer parks
+                           on the ring's monitor, and `write` wakes it. The decision and the wait
+                           are taken under the same lock, so a line written between the check and
+                           the wait is not missed. */
+                        String[] appended = null;
+
+                        synchronized (RING) {
+                            flush = FLUSH_PENDING.compareAndSet(true, false);
+
+                            if (!flush && PENDING.isEmpty()) {
+                                try {
+                                    RING.wait();
+                                } catch (InterruptedException e) {
+                                    return;
                                 }
+                                continue;
                             }
+
+                            if (!PENDING.isEmpty()) {
+                                /* consumed here, so the lines are written once. The file holds the
+                                   ring's tail and not only the new lines, so the whole tail is
+                                   what is written - but only when at least one line is new. */
+                                appended = PENDING.toArray(new String[0]);
+                                PENDING.clear();
+                                snapshot = RING.toArray(new String[0]);
+                            }
+                        }
+
+                        try {
+                            /* the last run's report is read and cleared first, on this thread,
+                               before this run's first line can truncate the file it is reading */
+                            if (flush) flushPreviousNow();
+                            if (snapshot != null) writeNow(snapshot);
+                            if (appended != null) appendNow(appended);
                         } catch (Throwable ignored) {
-                            try { Thread.sleep(200); } catch (InterruptedException e) { return; }
                         }
                     }
                 }
@@ -326,6 +490,77 @@ public final class Trace {
             writer = thread;
             thread.start();
         }
+    }
+
+    /* THE ROLLING LOG. One file, appended to, rotated by size, never cleared on start.
+
+       `trace.txt` is the last run and is handed to the server once; this is the history a person can
+       read on the phone after several installs. Two files of 256 KB hold a few thousand marks, which
+       is days of use, and rotation drops the older one so it cannot grow without end. */
+    private static final String LOG_DIR       = "trace";
+    private static final String LOG_FILE      = "trace.log";
+    private static final String LOG_FILE_OLD  = "trace.1.log";
+    private static final long   LOG_MAX_BYTES = 256 * 1024;
+
+    private static void appendNow(String[] lines) {
+        Context context = app;
+        if (context == null || lines == null || lines.length == 0) return;
+
+        try {
+            File dir = new File(context.getFilesDir(), LOG_DIR);
+            if (!dir.exists() && !dir.mkdirs()) return;
+
+            File log = new File(dir, LOG_FILE);
+            if (log.exists() && log.length() > LOG_MAX_BYTES) {
+                File old = new File(dir, LOG_FILE_OLD);
+                if (old.exists()) old.delete();
+                log.renameTo(old);
+            }
+
+            FileWriter out = new FileWriter(log, true);
+            try {
+                for (int i = 0; i < lines.length; i++) {
+                    out.write(lines[i]);
+                    out.write('\n');
+                }
+            } finally {
+                out.close();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** The rolling log's last [max] lines, oldest first: this survives a build and a process start. */
+    public static String[] history(Context context, int max) {
+        if (context == null || max <= 0) return new String[0];
+
+        ArrayDeque<String> lines = new ArrayDeque<String>();
+        try {
+            File dir = new File(context.getApplicationContext().getFilesDir(), LOG_DIR);
+            File[] files = { new File(dir, LOG_FILE_OLD), new File(dir, LOG_FILE) };
+            for (int f = 0; f < files.length; f++) {
+                if (!files[f].exists()) continue;
+                BufferedReader reader = new BufferedReader(new FileReader(files[f]));
+                try {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        lines.addLast(line);
+                        while (lines.size() > max) lines.removeFirst();
+                    }
+                } finally {
+                    reader.close();
+                }
+            }
+        } catch (Throwable t) {
+            return new String[0];
+        }
+        return lines.toArray(new String[0]);
+    }
+
+    /** Where the rolling log is, for a report that says it rather than describing it. */
+    public static String logPath(Context context) {
+        if (context == null) return "";
+        return new File(new File(context.getApplicationContext().getFilesDir(), LOG_DIR), LOG_FILE).getAbsolutePath();
     }
 
     private static void writeNow(String[] lines) {

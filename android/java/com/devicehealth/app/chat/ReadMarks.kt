@@ -34,34 +34,129 @@ object ReadMarks {
 
   private val worker = Executors.newSingleThreadExecutor()
 
+  /* OURS: THE SESSION'S OWN COUNT, SO "DID IT EVEN TRY" NEVER DEPENDS ON THE RING.
+
+     The trace is a rolling log that the upload cuts to its tail, and the read path writes one row per
+     open - so a row can be true, written, and still not in what arrives. These counters are not cut:
+     they are read at upload time and travel with every report, whatever else the ring has lost. */
+  private val seenCount = java.util.concurrent.atomic.AtomicInteger(0)
+  private val computedCount = java.util.concurrent.atomic.AtomicInteger(0)
+  private val postedCount = java.util.concurrent.atomic.AtomicInteger(0)
+  private val skippedCount = java.util.concurrent.atomic.AtomicInteger(0)
+  private val notWrittenCount = java.util.concurrent.atomic.AtomicInteger(0)
+  private val failedCount = java.util.concurrent.atomic.AtomicInteger(0)
+  private val noneCount = java.util.concurrent.atomic.AtomicInteger(0)
+  private val noSelfCount = java.util.concurrent.atomic.AtomicInteger(0)
+
+  /**
+   * One line, for the upload: how many read marks this process computed, posted, skipped, could not
+   * send, or could not compute. `posted` is the only number that means the worker was told.
+   */
+  @JvmStatic
+  fun tally(): String =
+    "read.tally seen=" + seenCount.get() +
+      " computed=" + computedCount.get() +
+      " posted=" + postedCount.get() +
+      " skipped=" + skippedCount.get() +
+      " not-written=" + notWrittenCount.get() +
+      " failed=" + failedCount.get() +
+      " none=" + noneCount.get() +
+      " no-self=" + noSelfCount.get()
+
   /** Tell the other phone what has been seen in [threadId]. Safe to call from the main thread. */
   fun seen(context: Context, threadId: Long) {
+    /* OURS: the read mark is the one thing on this phone that leaves no row anywhere else - the worker
+       keeps no tag for it and the diagnostics cannot read the messages table - so the trace is the
+       only instrument it has. One row per open, with the id the screen actually handed over: a -1
+       here is the whole bug, and until now it was indistinguishable from a mark that was sent. */
+    seenCount.incrementAndGet()
+    Trace.mark("read.seen thread=" + threadId)
     if (threadId <= 0L) return
     val app = context.applicationContext
     worker.execute { markNow(app, threadId) }
   }
 
-  private fun markNow(context: Context, threadId: Long) {
+  /**
+   * OURS: THE MARKS A FREEZE HELD BACK, SENT IN ONE CALL WHEN IT GOES OFF (his spec, 28/12 12:26:
+   * ticks stop at delivered while it is on, and the moment it is turned off every message deferred
+   * during the freeze is marked seen in one go).
+   *
+   * Measured, two CI accounts, 28/12: while the account is frozen the worker answers `POST /api/read`
+   * with 200 `{ok:true, frozen:true}` and writes nothing, and unfreezing does not apply it later - the
+   * mark is dropped, not queued. This phone then believes it succeeded and moves its own high-water
+   * mark, so it never sends that id again. That is the defect: the receipts are lost, not deferred.
+   *
+   * No queue is needed to fix it, because the worker's own rule is cumulative - "every message of
+   * theirs up to the id sent, that has no read_at yet". So one mark sent after the freeze, at the
+   * newest id this phone holds, marks everything the freeze held back in a single statement. This
+   * ignores the high-water mark on purpose: the whole point is that it has already moved.
+   */
+  @JvmStatic
+  fun flushAll(context: Context) {
+    val app = context.applicationContext
+    worker.execute {
+      for (threadId in incomingThreads(app)) markNow(app, threadId, force = true)
+    }
+  }
+
+  /** Every thread that holds a message from the other phone. There is one conversation in this app. */
+  private fun incomingThreads(context: Context): List<Long> {
+    val sql = "SELECT DISTINCT ${MessageTable.THREAD_ID} FROM ${MessageTable.TABLE_NAME} " +
+      "WHERE ${MessageTable.SERVER_GUID} LIKE ?"
+    return try {
+      SignalDatabase.readableDatabase.rawQuery(sql, arrayOf("$GUID_PREFIX%")).use { cursor ->
+        val out = ArrayList<Long>()
+        while (cursor.moveToNext()) out.add(cursor.getLong(0))
+        out
+      }
+    } catch (t: Throwable) {
+      Log.w(TAG, "Could not list the threads holding the other phone's messages", t)
+      emptyList()
+    }
+  }
+
+  private fun markNow(context: Context, threadId: Long, force: Boolean = false) {
     val newest = newestIncomingId(threadId)
-    if (newest <= 0L) return
+    if (newest <= 0L) {
+      /* the newest id it computed, and that there was none: 0 here is a real answer (no row of
+         theirs in the store) and it must not look like a mark that went out */
+      Trace.mark("read.newest none thread=" + threadId)
+      noneCount.incrementAndGet()
+      return
+    }
+    computedCount.incrementAndGet()
+    Trace.mark("read.newest id=" + newest + " thread=" + threadId)
 
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val key = "read_mark_$threadId"
-    if (prefs.getLong(key, 0L) >= newest) return
+    if (!force && prefs.getLong(key, 0L) >= newest) {
+      skippedCount.incrementAndGet()
+      Trace.mark("read.skip mark=" + prefs.getLong(key, 0L) + " newest=" + newest)
+      return
+    }
 
-    val ok = try {
+    val written = try {
       // main-thread-ok: markNow is submitted to this object's single worker by seen(); the UI thread only enqueues
       runBlocking { HttpWorkerApi.forApp(context).markRead(newest) }
-      true
     } catch (t: Throwable) {
-      Trace.mark("read.mark.failed")
+      failedCount.incrementAndGet()
+      Trace.mark("read.mark.failed id=" + newest)
       Log.w(TAG, "The worker did not take the read mark $newest", t)
       false
     }
 
-    if (ok) {
+    if (written) {
+      postedCount.incrementAndGet()
       prefs.edit().putLong(key, newest).apply()
-      Trace.mark("read.mark")
+      Trace.mark("read.mark id=" + newest)
+    } else {
+      /* OURS: NOT SENT, SO NOT REMEMBERED. A frozen account answers `{ok:true, frozen:true}` and
+         writes nothing; counting that as done moved the high-water mark past a receipt the other
+         phone never got, and no later open would ever send it again - the opposite of what he asked
+         for when he said unfreezing flushes everything deferred. The mark stays where it was, so the
+         first `seen()` after the freeze goes out with this id. */
+      Trace.mark("read.not-written id=" + newest)
+      notWrittenCount.incrementAndGet()
     }
   }
 
@@ -73,9 +168,18 @@ object ReadMarks {
    * own lookup - because the type predicate that says "outgoing" is package-private.
    */
   private fun newestIncomingId(threadId: Long): Long {
-    val e164 = SignalStore.account.e164
-    val self = if (e164.isNullOrBlank()) null else SignalDatabase.recipients.getByE164(e164).orElse(null)
-    val selfId = self?.toLong() ?: return 0L
+    /* OURS: the same row ChatSync resolves - by number, or by ACI for an account that has none.
+       Without it the mark was never sent at all, silently. */
+    val selfId = ChatSelf.recipientId()?.toLong()
+    if (selfId == null) {
+      /* named, because this is the state the worker owner suspected and nothing else could see it:
+         the same null makes ChatSync.store() answer null and the conversation stops syncing, so a
+         phone that is drawing delivered ticks cannot be in this state. A row here is the exception
+         worth reading, not the rule. */
+      Trace.mark("read.newest none:self")
+      noSelfCount.incrementAndGet()
+      return 0L
+    }
     val sql = "SELECT ${MessageTable.SERVER_GUID} FROM ${MessageTable.TABLE_NAME} " +
       "WHERE ${MessageTable.THREAD_ID} = ? AND ${MessageTable.SERVER_GUID} LIKE ? " +
       "AND ${MessageTable.FROM_RECIPIENT_ID} != ? " +

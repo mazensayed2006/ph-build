@@ -4,7 +4,7 @@
 <resources>
     <string name="attach_failed">تعذّر الإرسال</string>
     <string name="attach_too_big">الملف أكبر من ٢٤ ميجا</string>
-    <string name="attach_no_key">مستني مفتاح التليفون التاني — الملف ماتبعتش</string>
+    <string name="attach_no_key">مستني مفتاح التليفون التاني. افتح التطبيق عليه مرة وبعدين ابعت تاني</string>
     <string name="attach_offline">مفيش نت</string>
     <string name="attach_unauthorized">انتهت الجلسة، سجّل الدخول من جديد</string>
     <string name="attach_store">تعذّر حفظ الملف على التليفون</string>

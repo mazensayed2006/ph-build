@@ -42,13 +42,22 @@ class ConversationToolbarOnScrollHelper(
       else -> ColorSet(getInactiveToolbarColor(wallpaperProvider() != null))
     }
 
+  /* OURS: A SOLID BAR, WALLPAPER OR NOT.
+
+     With a wallpaper the ported code painted the bar `#0D000000` - five percent black - so the
+     picture ran behind the name and the last-seen and the header read as a hole in the screen rather
+     than a bar. His reference is a solid bar with the picture below it, so the two wallpaper colours
+     are no longer used here: the bar is the surface, and the conversation starts under it. */
+  /* FIXED, IN BOTH THEMES (his instruction, 28/12 12:17): the header is a dark bar with the title and
+     the presence line on fixed colours, the same on a light theme and on a dark one, and the same
+     scrolled or not. The wallpaper and the theme no longer reach it. */
   @ColorRes
   private fun getActiveToolbarColor(hasWallpaper: Boolean): Int {
-    return if (hasWallpaper) R.color.conversation_toolbar_color_wallpaper_scrolled else CoreUiR.color.signal_colorSurface2
+    return R.color.ph_fixed_surface
   }
 
   @ColorRes
   private fun getInactiveToolbarColor(hasWallpaper: Boolean): Int {
-    return if (hasWallpaper) R.color.conversation_toolbar_color_wallpaper else CoreUiR.color.signal_colorBackground
+    return R.color.ph_fixed_surface
   }
 }
