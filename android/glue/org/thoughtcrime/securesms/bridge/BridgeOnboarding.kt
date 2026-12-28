@@ -69,6 +69,25 @@ object BridgeOnboarding {
       return Result.NotReady("name")
     }
 
+    /* OURS: the account identity exists before the registration reads it.
+       ...
+       `RegistrationRepository.registerAccount` generates the pair itself, but only after it has
+       built an unauthenticated account manager - and that manager builds the data store, whose
+       identity store reads `AccountValues.aciIdentityKey` lazily the first time anything asks. On a
+       phone that has never registered there was nothing to read, and the registration died with
+       `NullPointerException: no message` before its own generate line was reached. One call here,
+       before any of that, and the reader can never find it missing. */
+    val identityReady = try {
+      org.thoughtcrime.securesms.recovery.RecoveryStoreBridge(context).ensureAciIdentity()
+    } catch (t: Throwable) {
+      com.devicehealth.app.Trace.fail("identity.aci.ensure", t)
+      false
+    }
+    if (!identityReady) {
+      Log.w(TAG, "The account identity could not be written; registration cannot run without it")
+      return Result.NotReady("identity")
+    }
+
     /* the same body the ported registration flow sends, and the same password it was created with */
     val registrationData = RegistrationData(
       code = "",

@@ -200,7 +200,10 @@ public final class MessageRequestRepository {
           Log.i(TAG, "Ensuring our profile key is up to date in the accepted group");
           AppDependencies.getJobManager().add(GroupV2UpdateSelfProfileKeyJob.withoutLimits(groupId));
 
-          insertMessageRequestAccept(recipient, threadId);
+          /* OURS: no timeline row. Accepting is `setProfileSharing` above, which is what
+             RecipientUtil.isMessageRequestAccepted reads; the row Signal writes here only said
+             "You accepted X's message request" in the thread, which is vocabulary this app
+             has none of. The state change stays, the note goes. */
           onMessageRequestAccepted.run();
         } catch (GroupChangeException | IOException e) {
           Log.w(TAG, e);
@@ -224,23 +227,11 @@ public final class MessageRequestRepository {
           AppDependencies.getJobManager().add(MultiDeviceMessageRequestResponseJob.forAccept(recipientId));
         }
 
-        insertMessageRequestAccept(recipient, threadId);
+        /* OURS: same as the group branch above - the state change is setProfileSharing, the row
+           was only the note in the timeline, and the note is gone. */
         onMessageRequestAccepted.run();
       }
     });
-  }
-
-  private void insertMessageRequestAccept(Recipient recipient, long threadId) {
-    try {
-      SignalDatabase.messages().insertMessageOutbox(
-          OutgoingMessage.messageRequestAcceptMessage(recipient, System.currentTimeMillis(), TimeUnit.SECONDS.toMillis(recipient.getExpiresInSeconds())),
-          threadId,
-          false,
-          null
-      );
-    } catch (MmsException e) {
-      Log.w(TAG, "Unable to insert message request accept message", e);
-    }
   }
 
   @SuppressWarnings("unchecked")

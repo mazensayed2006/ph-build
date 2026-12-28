@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- OURS: the place sheet, and the card a place arrives as. Nothing here names another app. -->
+    <string name="place_share_title">Share this device\'s location</string>
+    <string name="place_share_explanation">The other phone will see this place, and can open it in a map.</string>
+    <string name="place_share_locating">Finding this device\'s location…</string>
+    <string name="place_share_unavailable">This device\'s location is not available right now</string>
+    <string name="place_share_permission">Location access is needed to share where this device is</string>
+    <string name="place_share_send">Send</string>
+    <string name="place_share_cancel">Cancel</string>
+    <string name="place_share_unknown_address">Pinned location</string>
+    <string name="place_share_open_map">Open in maps</string>
+    <string name="place_card_open_hint">Opens this place in a map app</string>
+</resources>

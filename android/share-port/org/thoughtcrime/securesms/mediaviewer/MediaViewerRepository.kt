@@ -215,14 +215,7 @@ object MediaViewerRepository {
       return
     }
 
-    val notification: Notification = NotificationCompat.Builder(context, NotificationChannels.getInstance().FAILURES)
-      .setSmallIcon(R.drawable.ic_notification)
-      .setContentTitle("[Internal-only] Bad incrementalMac!")
-      .setContentText("Tap to send a debug log")
-      .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, SubmitDebugLogActivity::class.java), PendingIntentFlags.mutable()))
-      .build()
-
-    NotificationManagerCompat.from(context).notify(NotificationIds.INTERNAL_ERROR, notification)
+    Log.i(TAG, "A media check failed; nothing is posted for it.")
   }
 
   data class DeleteValidity(val canDeleteForEveryone: Boolean, val isNoteToSelf: Boolean)

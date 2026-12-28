@@ -14,6 +14,7 @@
     <!-- the link is fine, this install is not ready: the step is named on the screen -->
     <string name="native_chat_not_ready_title">The chat is not ready yet</string>
     <string name="native_chat_not_ready_body">The chat is not ready yet (%1$s). Nothing was lost - ask again, and the next attempt carries on from there.</string>
+    <string name="native_chat_not_ready_setup">The account is still being set up. Try again in a moment - nothing was lost.</string>
     <!-- the code he can read out, and the whole failure in one paste -->
     <string name="native_chat_code">Code %1$s</string>
     <string name="native_chat_build">build %1$s</string>
