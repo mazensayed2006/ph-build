@@ -67,17 +67,22 @@ jobs:
           # OURS: the first run died at "adb: command not found" right after the device booted. The
           # CLI installs platform-tools but does not put it on PATH for later steps, so the boot step
           # could not even list its own device. The SDK's own answer is what is added, not a guess.
-          SDK=$(android info | sed -n 's/^sdk *//p' | head -1)
-          [ -n "$SDK" ] || SDK="$HOME/Android/Sdk"
-          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
-          echo "adb will be taken from $SDK/platform-tools"
+          # the path is found, not assumed: the CLI's own answer, then a search, and whatever is
+          # found is both put on PATH for later steps and named in ADB so a script can use it directly
+          ADB=$(android info 2>/dev/null | sed -nE 's/^sdk:? *//p' | head -1)
+          [ -n "$ADB" ] && ADB="$ADB/platform-tools/adb"
+          [ -x "$ADB" ] || ADB=$(find "$HOME" /opt /usr/local -maxdepth 5 -name adb -type f 2>/dev/null | head -1)
+          [ -x "$ADB" ] || { echo "::error::platform-tools were installed but adb is nowhere on this runner"; exit 1; }
+          echo "adb: $ADB"
+          echo "ADB=$ADB" >> "$GITHUB_ENV"
+          echo "$(dirname "$ADB")" >> "$GITHUB_PATH"
 
       - name: Boot the emulator
         run: |
           set -euo pipefail
           android emulator create small_phone
           android emulator start --headless small_phone
-          adb devices
+          "${ADB:-adb}" devices
 
       - name: Run the chat journey
         env:
