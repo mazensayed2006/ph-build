@@ -71,6 +71,18 @@ jobs:
       # WHAT IS ALLOWED, so nobody re-removes it as a leftover: R.string.native_dash_lock_row in
       # NativeDashSections (the account screen's row), PinActivity and PinStore themselves (the page's
       # own web lock still verifies the same PIN), and lockOptions()/paintLock() in NativeDashSections.
+      # THE HARNESS REPORT SURVIVES THE RUNNER (28/12): the first arm64 failure named the report and
+      # uploaded nothing, so the only copy died with the machine. Kept on failure, always.
+      - name: keep the harness report when the gate fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harness-report-${{ matrix.abi }}
+          path: |
+            android/app/build/harness/
+            android/app/build/test-results/
+          if-no-files-found: warn
+
       - name: the app lock must not be back in the health settings
         run: |
           set -euo pipefail

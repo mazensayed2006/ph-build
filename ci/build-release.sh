@@ -137,6 +137,20 @@ if [ "${PH_HARNESS:-on}" = "off" ]; then
   echo "harness: SKIPPED for this gate build (PH_HARNESS=off) - the delivery build of this source runs it before anything ships" | tee -a "$LOG"
 else
   if ! bash "$REPO/android/harness.sh" --variant debug --quiet >> "$LOG" 2>&1; then
+    # OURS, 28/12: THE REPORT ITSELF, not only its path. The arm64 delivery job died with "Test
+    # process encountered an unexpected problem - Gradle Test Executor 4 finished with non-zero exit
+    # value 1", the report was written, and nothing uploaded it: the only copy was on a runner that
+    # had already been thrown away. A gate that says "see this file" and then deletes the file is not
+    # a gate. The report and the per-test XML go to the log, and to an artifact, below.
+    echo "=== harness report ===" | tee -a "$LOG"
+    sed -n '1,400p' "$REPO/android/app/build/harness/report.txt" 2>/dev/null | tee -a "$LOG" || true
+    echo "=== the tests that did not pass ===" | tee -a "$LOG"
+    grep -hE "testcase|failure|error" "$REPO"/android/app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null \
+      | grep -vE "tests=|skipped" | head -60 | tee -a "$LOG" || true
+    echo "=== the tail of the test stdout ===" | tee -a "$LOG"
+    find "$REPO/android/app/build/test-results" -name "*.txt" -o -name "*.log" 2>/dev/null | head -5 | while read -r f; do
+      echo "--- $f" | tee -a "$LOG"; tail -40 "$f" | tee -a "$LOG"
+    done
     fail "the JVM harness failed: $REPO/android/app/build/harness/report.txt"
   fi
 fi
