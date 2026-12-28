@@ -42,23 +42,41 @@ print(' '.join(words[:24]))
 PYEOF
 }
 
+# THE FORM IS NOT THERE THE FIRST TIME THE DUMP IS TAKEN. Run 52259874700 typed the username and the
+# password before the login screen had drawn, so the words went nowhere, A never signed in, and the
+# "message" the run reported in the conversation was the text it had typed into the Username field.
+# So: wait for two EditTexts, type into the nodes the dump actually names, then require that the
+# screen is no longer the login before anything is concluded from it.
 signin(){ # serial user pass prefix
-  local s=$1 u=$2 p=$3 pre=$4
+  local s=$1 u=$2 p=$3 pre=$4 i=0
   start $s
-  for i in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
-  dump $s $pre-s1 8
-  echo "--- $pre first screen reads:"; sed -n '1,10p' $W/$pre-s1-texts.txt
-  if has $pre-s1 "Username" || has $pre-s1 "Sign in"; then
-    local Ux Px
-    Ux=$(python3 $W/where.py $W/$pre-s1.xml class 'android.widget.EditText#0')
-    Px=$(python3 $W/where.py $W/$pre-s1.xml class 'android.widget.EditText#1')
+  for j in 1 2 3 4 5; do adb -s $s shell input tap 500 400; sleep 1; done
+  while [ $i -lt 10 ]; do
+    dump $s $pre-s1 3
+    n=$(python3 $W/where.py $W/$pre-s1.xml class 'android.widget.EditText#1' 2>/dev/null)
+    if [ -n "$n" ] && [ "$n" != "0 0" ]; then break; fi
+    sleep 3; i=$((i+1))
+  done
+  echo "--- $pre login screen reads:"; sed -n '1,8p' $W/$pre-s1-texts.txt
+  local Ux Px
+  Ux=$(python3 $W/where.py $W/$pre-s1.xml class 'android.widget.EditText#0')
+  Px=$(python3 $W/where.py $W/$pre-s1.xml class 'android.widget.EditText#1')
+  if [ -n "$Ux" ] && [ "$Ux" != "0 0" ] && [ -n "$Px" ] && [ "$Px" != "0 0" ]; then
     adb -s $s shell input tap $Ux; sleep 1; adb -s $s shell input text "$u"; sleep 1
     adb -s $s shell input tap $Px; sleep 1; adb -s $s shell input text "$p"; sleep 1
-    adb -s $s shell input keyevent 66; sleep 8
+    adb -s $s shell input keyevent 66; sleep 10
+  else
+    echo "--- $pre has no two-field login form to type into"
   fi
   dump $s $pre-mint 3
   echo "--- $pre after the form reads:"; sed -n '1,10p' $W/$pre-mint-texts.txt
   if has $pre-mint "This phone gets a new key"; then tapf $s "MAKE A NEW KEY" $pre-mint || true; sleep 8; fi
+  dump $s $pre-signed 3
+  if has $pre-signed "Username" && has $pre-signed "Sign in"; then
+    echo "--- $pre IS STILL ON THE LOGIN SCREEN"; SIGNED_IN_$pre=0
+  else
+    echo "--- $pre left the login screen"; SIGNED_IN_$pre=1
+  fi
 }
 
 tochat(){ # serial prefix
@@ -101,7 +119,14 @@ echo "##### 1. A: clean install, sign in, the chat must open (the journey)"
 signin $A "$U" "$P" a
 tochat $A a-chat
 dump $A a-chat 6; shot $A a-chat
-if has a-chat "Message composition"; then pass "A: the chat opened on a clean install"; else bad "A: the chat did not open on a clean install"; fi
+COMPOSE=$(python3 $W/where.py $W/a-chat.xml class 'android.widget.EditText#0')
+if [ -n "$COMPOSE" ] && [ "$COMPOSE" != "0 0" ]; then
+  pass "A: the chat opened on a clean install (a compose box is on screen)"
+elif has a-chat "The chat is not ready yet"; then
+  bad "A: the chat did not open on a clean install: $(grep -o 'registration:[^|]*' $W/a-chat-texts.txt | head -1)"
+else
+  bad "A: the chat did not open on a clean install (no compose box, and no reason on screen)"
+fi
 ring $A a-after-chat
 if grep -q "chat.identity.aci-key-generated" $W/trace-a-after-chat.txt 2>/dev/null; then
   pass "A: the ACI identity key was made after the sign-in (chat.identity.aci-key-generated)"
@@ -151,7 +176,9 @@ fi
 echo "##### 5. B: the old conversation must open"
 tochat $B b-chat
 dump $B b-chat 6; shot $B b-chat
-if has b-chat "$MESSAGE"; then
+if has b-chat "Username" && has b-chat "Sign in"; then
+  bad "B: still on the login screen, so nothing about the conversation can be concluded"
+elif has b-chat "$MESSAGE"; then
   if has b-chat "Locked for now"; then
     bad "B: the old message is in the conversation but it does not open (Locked for now)"
   else
