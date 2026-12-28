@@ -43,6 +43,7 @@ ok()   { printf '  ok: %s\n' "$*"; printf -- '- **Comment**: %s\n' "$*" >> "$SUM
 
 fail() {
   echo "FAIL: $*" >&2
+  adb ${ANDROID_SERIAL:+-s "$ANDROID_SERIAL"} logcat -d -v time > "$OUT/failure-logcat.txt" 2>/dev/null || true
   printf '\n### FAILED: %s\n' "$*" >> "$SUMMARY"
   android layout --flat --pretty ${DEV[@]+"${DEV[@]}"} > "$OUT/failure-layout.json" 2>&1 || true
   android screen capture ${DEV[@]+"${DEV[@]}"} -o "$OUT/failure-screen.png" 2>&1 || true
@@ -245,6 +246,7 @@ ok "message '$MESSAGE' is present in the conversation layout"
   echo "  06-all-media captured (screenshots and dumps; nothing here can fail the journey)"
 ) || true
 
+adb ${ANDROID_SERIAL:+-s "$ANDROID_SERIAL"} logcat -d -v time > "$OUT/journey-logcat.txt" 2>/dev/null || true
 printf '\nJourney passed.\n' >> "$SUMMARY"
 cat "$SUMMARY"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then cat "$SUMMARY" >> "$GITHUB_STEP_SUMMARY"; fi
