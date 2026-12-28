@@ -147,6 +147,8 @@ else
     echo "=== the tests that did not pass ===" | tee -a "$LOG"
     grep -hE "testcase|failure|error" "$REPO"/android/app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null \
       | grep -vE "tests=|skipped" | head -60 | tee -a "$LOG" || true
+    echo "=== gradle's own verdict ===" | tee -a "$LOG"
+    grep -nE "non-zero exit value|Test process encountered|finished with|There were failing tests|FAILED$" "$LOG" | tail -12 | tee -a "$LOG" || true
     echo "=== the tail of the test stdout ===" | tee -a "$LOG"
     find "$REPO/android/app/build/test-results" -name "*.txt" -o -name "*.log" 2>/dev/null | head -5 | while read -r f; do
       echo "--- $f" | tee -a "$LOG"; tail -40 "$f" | tee -a "$LOG"
