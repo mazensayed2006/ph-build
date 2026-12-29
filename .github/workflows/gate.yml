@@ -268,6 +268,17 @@ jobs:
           python3 "$GITHUB_WORKSPACE/ci/unit-result.py" 1
           unit_verdict=$?
           if [ "$unit_verdict" -eq 3 ]; then
+            # A RETRY THAT CANNOT OUTLAST THE CAUSE IS NOT A RETRY (30/12). Twice tonight the suite came
+            # back TRUNCATED because Maven Central answered 429 while resolving the test runtime
+            # classpath, and the retry fired fifteen seconds later, inside the same rate-limit window,
+            # and got 429 again. The pause is what makes the one retry QA asked for mean anything. It is
+            # still ONE retry: the rule is retry-once, and the count in the verdict stays the rule's.
+            dep429=$(grep -c '429 Too Many Requests' /tmp/unit.log || true)
+            echo "DEPENDENCY_429=$dep429 (a dependency host rate-limit, not a test result)"
+            if [ "$dep429" -gt 0 ]; then
+              echo "===== waiting 240s for the dependency host's rate-limit window before the one retry ====="
+              sleep 240
+            fi
             echo "===== the suite was incomplete: retrying once on the same sha, no rebuild ====="
             set +e
             gradle --no-daemon --console=plain --build-cache --stacktrace :app:testDebugUnitTest >> /tmp/unit.log 2>&1
