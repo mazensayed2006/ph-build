@@ -468,10 +468,10 @@
   <string name="pair_refused">It did not work, and nothing was changed.</string>
   <string name="pair_no_target">The new phone has not put its half in the box yet. Wait for its screen, then try again.</string>
   <string name="pair_row">Link a new phone</string>
-  <string name="pair_row_info">Move this phone's account to another phone with six digits - no 24 words</string>
+  <string name="pair_row_info">Move this phone\'s account to another phone with six digits - no 24 words</string>
   <string name="pair_fingerprint_label">The other phone must show these same twelve characters</string>
   <string name="pair_old_look">Show the twelve characters</string>
-  <string name="pair_old_compare">Compare these twelve with the new phone's screen. If they match, tap the button again.</string>
+  <string name="pair_old_compare">Compare these twelve with the new phone\'s screen. If they match, tap the button again.</string>
   <string name="pair_old_not_matching">They do not match</string>
   <string name="pair_fingerprint_mismatch">Nothing was sent. Start again on the new phone for a fresh code.</string>
 </resources>
