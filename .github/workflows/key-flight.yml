@@ -21,6 +21,7 @@ on:
   push:
     branches:
       - 'fix/send-503-wait'
+      - 'red-503'
   workflow_dispatch:
     inputs:
       ref:

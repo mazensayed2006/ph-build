@@ -572,7 +572,7 @@ class HttpWorkerApi(
             contentRange = response.header("content-range"),
             /* OURS: THE NUMBER IS READ HERE, NOT INVENTED LATER. A wait the worker asks for is a
                header on its answer; a constant on the phone would be a guess that disagrees with it. */
-            retryAfterSeconds = response.header("retry-after")?.trim()?.toLongOrNull()
+            retryAfterSeconds = null /* RED: the header dropped at the wire, exactly as it was before */
           )
         }
       } catch (e: IOException) {
