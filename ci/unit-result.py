@@ -99,6 +99,14 @@ def main(attempt):
     print('EXECUTOR_CRASHES=%d (printed, never fails)' % crash_count)
     print('EXCLUDED: none')
 
+    # ZERO CLASSES IS NOT A GREEN. Gate 52614104744 compiled nothing - the build failed before the
+    # test source set - and the job reported "GREEN (0 of 0 classes, 0 ran)". An empty run is an
+    # incomplete run: there is no evidence in it.
+    if total == 0 and ran == 0:
+        print('TRUNCATED: no test classes were compiled, so there is nothing to report')
+        print('UNIT_ATTEMPT=%d UNIT_VERDICT=TRUNCATED (0 of 0 classes)' % attempt)
+        return 3
+
     if missing:
         print('TRUNCATED: %d of %d classes reported, no result file for: %s'
               % (len(reported), total, ', '.join(missing[:15])))
