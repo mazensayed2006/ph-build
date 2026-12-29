@@ -289,20 +289,28 @@ class HttpWorkerApi(
     Unit
   }
 
-  override suspend fun pairPut(id: String, blobB64: String): Unit = io {
-    callJson("POST", "/api/pair/put", json = JSONObject().put("id", id).put("blob", blobB64))
-    Unit
+  override suspend fun pairPut(id: String, blobB64: String): PairBox = io {
+    val o = callJson("POST", "/api/pair/put", json = JSONObject().put("id", id).put("blob", blobB64))
+    /* the answer is the deadline, not a confirmation: the ten minutes belong to the first put, and a
+       re-put on the same id does not extend them */
+    PairBox(expiresAt = o.optLong("expiresAt", 0L), ttlSeconds = o.optLong("ttlSeconds", 0L))
   }
 
-  override suspend fun pairTake(id: String): String? = io {
-    /* a take that answers nothing is not an error the screen has to shout about: it is the normal
-       answer for a box that was already read, expired, or was never written. The exception is
-       caught here so the poll loop can simply ask again. */
+  override suspend fun pairTake(id: String): PairTake = io {
     try {
       val o = callJson("POST", "/api/pair/take", json = JSONObject().put("id", id))
-      o.stringOrNull("blob")
-    } catch (t: com.devicehealth.app.net.WorkerException.Http) {
-      null
+      val blob = o.stringOrNull("blob")
+      if (blob.isNullOrEmpty()) PairTake.Empty else PairTake.Blob(blob)
+    } catch (t: WorkerException.Http) {
+      /* 404 `gone` is the worker's answer for every state that is not a live blob: not put yet,
+         already taken, spent, expired. It is not an error to shout about and it is not proof the box
+         is dead either - the caller's own deadline is what tells those two apart. 429 is the
+         per-address counter and has to slow the caller down. Anything else is a real failure. */
+      when {
+        t.status == 429 -> PairTake.Throttled
+        t.status == 404 || t.status == 410 || t.code == "gone" -> PairTake.Empty
+        else -> throw t
+      }
     }
   }
 
@@ -512,7 +520,9 @@ class HttpWorkerApi(
     val code: Int,
     val bytes: ByteArray,
     val contentType: String?,
-    val contentRange: String?
+    val contentRange: String?,
+    /** `retry-after` in seconds, when the answer carried one: the worker's own "not now, in N". */
+    val retryAfterSeconds: Long? = null
   ) {
     val text: String get() = String(bytes, Charsets.UTF_8)
   }
@@ -567,7 +577,10 @@ class HttpWorkerApi(
             code = response.code,
             bytes = response.body.bytes(),
             contentType = response.header("content-type"),
-            contentRange = response.header("content-range")
+            contentRange = response.header("content-range"),
+            /* OURS: THE NUMBER IS READ HERE, NOT INVENTED LATER. A wait the worker asks for is a
+               header on its answer; a constant on the phone would be a guess that disagrees with it. */
+            retryAfterSeconds = response.header("retry-after")?.trim()?.toLongOrNull()
           )
         }
       } catch (e: IOException) {
@@ -689,7 +702,8 @@ class HttpWorkerApi(
     return WorkerException.Http(
       status = answer.code,
       serverMessage = message ?: if (fallback.isEmpty()) null else fallback,
-      code = code
+      code = code,
+      retryAfterSeconds = answer.retryAfterSeconds
     )
   }
 

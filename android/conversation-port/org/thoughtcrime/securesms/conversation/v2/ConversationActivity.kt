@@ -3,6 +3,7 @@ package org.thoughtcrime.securesms.conversation.v2
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
 import android.view.MotionEvent
 import android.view.Window
 import androidx.activity.viewModels
@@ -77,6 +78,15 @@ open class ConversationActivity : PassphraseRequiredActivity(), VoiceNoteMediaCo
     supportPostponeEnterTransition()
     transitionDebouncer.publish { supportStartPostponedEnterTransition() }
     window.requestFeature(Window.FEATURE_ACTIVITY_TRANSITIONS)
+
+    /* OURS: the window draws behind the system bars, so the composer can reach the very bottom
+
+       edge with the wallpaper under it (his instruction, 29/12). The panel turns the inset into
+
+       its own padding; without this the framework keeps a strip of its own below the bar. */
+
+    enableEdgeToEdge()
+
 
     setContentView(R.layout.fragment_container)
 
