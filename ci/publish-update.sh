@@ -1,27 +1,29 @@
 #!/usr/bin/env bash
-# OURS: put the delivered APK where the app's Updates row can find it.
+# OURS: hand the delivered APK to the worker, so the app's Updates row can find it.
 #
-# The row asks the worker which build is newest and then downloads it. The worker only learns about
-# a build from this script, and this script only runs on a delivery build. Two things follow:
+# The contract is the worker's, not ours (docs/UPDATE-API.md):
 #
-#   - the app carries NO token. It can read a build and it cannot publish one, so a phone that is
-#     unpacked and inspected cannot hand a package to other phones;
-#   - the numbers the phone will check against - versionCode, size, sha256 - are read out of the APK
-#     itself here, not out of a file the build wrote. If the two ever disagree, the phone refuses the
-#     package, which is the failure we want rather than the one we would not notice.
+#   POST /api/update/publish   admin key, {versionCode, versionName, sha256, size}
+#                              -> a presigned PUT for apk/<versionCode>.apk, 15 minutes
+#   PUT  <presigned url>       the APK itself
+#   POST /api/update/commit    admin key, the same four numbers: reads the size the store reports,
+#                              refuses 409 on a mismatch or a missing object, writes the manifest
 #
-# PH_UPDATE_URL    defaults to the live worker; set it to publish somewhere else
-# PH_UPDATE_TOKEN  the shared secret the worker checks; a CI secret, never in the APK
+# The app carries nothing that can publish: it reads the manifest and the APK with its own session.
+# The admin key is in CI only.
 #
-# Skipped, loudly, when the token is not there: a gate build has nothing to publish.
+# PH_UPDATE_URL  the worker origin; defaults to the live one
+# ADMIN_KEY      the worker's admin key, a CI secret
+#
+# Skipped, loudly, when the key is not there: a gate build has nothing to publish.
 set -uo pipefail
 
 APK=$(ls -1 android/app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)
 URL="${PH_UPDATE_URL:-https://phone-health-bridge.studentmailmail28.workers.dev}"
-TOKEN="${PH_UPDATE_TOKEN:-}"
+KEY="${ADMIN_KEY:-}"
 
-if [ -z "$TOKEN" ]; then
-  echo "publish: no PH_UPDATE_TOKEN in this job - nothing published (the app keeps the build it knows)"
+if [ -z "$KEY" ]; then
+  echo "publish: no ADMIN_KEY in this job - nothing published (the app keeps the build it knows)"
   exit 0
 fi
 if [ -z "$APK" ] || [ ! -f "$APK" ]; then
@@ -47,23 +49,34 @@ if [ -z "$VC" ] || [ -z "$VN" ] || [ "$SIZE" -lt 1 ] || [ ${#SHA} -ne 64 ]; then
   exit 1
 fi
 
-echo "publish: $APK"
+BODY=$(printf '{"versionCode":%s,"versionName":"%s","sha256":"%s","size":%s}' "$VC" "$VN" "$SHA" "$SIZE")
 echo "publish: versionCode $VC versionName $VN $SIZE bytes sha256 $SHA"
 
-CODE=$(curl -sS --max-time 600 -o /tmp/publish.json -w '%{http_code}' \
+# 1. ask where to put it
+CODE=$(curl -sS --max-time 120 -o /tmp/pub.json -w '%{http_code}' \
   -X POST "$URL/api/update/publish" \
-  -H "x-build-token: $TOKEN" \
-  -H "x-version-code: $VC" \
-  -H "x-version-name: $VN" \
-  -H "x-sha256: $SHA" \
-  -H "content-type: application/vnd.android.package-archive" \
-  --data-binary @"$APK")
+  -H "x-admin-key: $KEY" -H "content-type: application/json" \
+  --data-binary "$BODY")
+echo "publish: publish said $CODE"
+if [ "$CODE" != "200" ]; then cat /tmp/pub.json; echo; exit 1; fi
+PUT=$(python3 -c "import json,sys;print(json.load(open('/tmp/pub.json')).get('uploadUrl',''))")
+if [ -z "$PUT" ]; then echo "publish: no uploadUrl in the answer"; cat /tmp/pub.json; echo; exit 1; fi
 
-echo "publish: the worker said $CODE"
-cat /tmp/publish.json 2>/dev/null
-echo
+# 2. the bytes
+CODE=$(curl -sS --max-time 900 -o /tmp/put.out -w '%{http_code}' \
+  -X PUT --upload-file "$APK" -H "content-type: application/vnd.android.package-archive" "$PUT")
+echo "publish: upload said $CODE"
+if [ "$CODE" != "200" ] && [ "$CODE" != "201" ]; then cat /tmp/put.out; echo; exit 1; fi
+
+# 3. say it is there; the worker checks the size the store reports before it writes the manifest
+CODE=$(curl -sS --max-time 120 -o /tmp/commit.json -w '%{http_code}' \
+  -X POST "$URL/api/update/commit" \
+  -H "x-admin-key: $KEY" -H "content-type: application/json" \
+  --data-binary "$BODY")
+echo "publish: commit said $CODE"
+cat /tmp/commit.json 2>/dev/null; echo
 if [ "$CODE" != "200" ]; then
-  echo "publish: FAILED - the app will not see this build until it is published"
+  echo "publish: FAILED - the app will not see this build until the commit lands"
   exit 1
 fi
-echo "publish: done"
+echo "publish: done - the row will offer $VN ($VC) to anyone on a lower build"

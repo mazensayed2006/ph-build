@@ -261,7 +261,7 @@ jobs:
       - name: publish the update to the worker
         if: success() && matrix.abi == 'arm64-v8a'
         env:
-          PH_UPDATE_TOKEN: ${{ secrets.PH_UPDATE_TOKEN }}
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
         run: |
           set -uo pipefail
           bash ci/publish-update.sh
