@@ -235,21 +235,19 @@ jobs:
           echo "===== results, from app/build/test-results ====="
           # THE COLOUR COMES FROM THE ASSERTIONS, NOT FROM GRADLE (QA ruling, 29/12).
           #
-          # What this replaces: the step ended with `exit "$status"`, where $status was gradle's, so a
-          # JVM that died at teardown coloured the job red with `TESTS_RAN=220 TESTS_FAILED=0` and no
-          # failing test anywhere - and, worse, a suite that reported 219 of 222 classes read as a
-          # green. Both are gone: the exit code is computed here from the XML, and a class that
-          # compiled but has no result file is TRUNCATED, which is its own failure with both counts
-          # printed. A known teardown crash is reported and counted, and fails only when the count
-          # changes, because a crash nobody counts is a crash nobody notices doubling.
+          # What this replaces: the step ended with `exit "$status"` where $status was gradle's, so a
+          # JVM that died at teardown coloured the job red over `TESTS_RAN=220 TESTS_FAILED=0` with no
+          # failing test anywhere - and a suite that reported 219 of 222 classes read as a green.
+          # Both are gone: the exit code is computed below from the XML, and a class that compiled but
+          # has no result file is TRUNCATED, its own failure with both counts printed. A known
+          # teardown crash is reported and counted, and fails only when the count changes.
           python3 - <<'PY'
           import glob, os, re, sys, xml.etree.ElementTree as ET
 
-          BASE = os.environ.get('CRASH_BASELINE', '1')
           try:
               baseline = int(open('ci/unit-crash-baseline.txt').read().strip())
           except Exception:
-              baseline = int(BASE)
+              baseline = 1
 
           ran = failed = errors = 0
           reported = set()
@@ -274,8 +272,6 @@ jobs:
                   if msg:
                       print("       " + msg[:300])
 
-          # EVERY CLASS THAT COMPILED MUST HAVE A RESULT FILE. Without this the counts above describe
-          # whatever happened to run, which is how "219 ran, 0 failed" was read as green over 222.
           expected = set()
           for root_dir in ('app/build/tmp/kotlin-classes/debugUnitTest',
                            'app/build/intermediates/javac/debugUnitTest/classes'):
@@ -289,15 +285,19 @@ jobs:
 
           crashes = 0
           try:
-              log = open('/tmp/unit.log', errors='ignore').read()
-              crashes = len(re.findall(r"finished with non-zero exit value", log))
+              crashes = len(re.findall(r"finished with non-zero exit value",
+                                       open('/tmp/unit.log', errors='ignore').read()))
           except Exception:
               pass
           crashing = missing[0] if missing else "none"
 
           print("TESTS_RAN=%d TESTS_FAILED=%d TESTS_ERRORS=%d" % (ran, failed, errors))
           print("CLASSES=%d REPORTED=%d MISSING=%d" % (total, len(reported), len(missing)))
-          print("EXCLUDED: none" + (" (forkEvery is set in app/build.gradle)" if 'forkEvery' in open('app/build.gradle').read() else ""))
+          try:
+              forked = 'forkEvery' in open('app/build.gradle').read()
+          except Exception:
+              forked = False
+          print("EXCLUDED: none" + (" (forkEvery is set in app/build.gradle)" if forked else ""))
           print("EXECUTOR_CRASHES=%d BASELINE=%d CRASHING_CLASS=%s" % (crashes, baseline, crashing))
           if extra:
               print("UNEXPECTED_RESULT_FILES: " + ", ".join(extra[:10]))
@@ -315,142 +315,12 @@ jobs:
                 % (verdict, len(reported), total, ran, failed, errors, crashes))
           sys.exit(0 if verdict == "GREEN" else 1)
           PY
-          # gradle's own status is printed, and never used as the colour
+          # gradle's own status is printed, and is never the colour
           echo "UNIT_EXIT=$status (gradle; the colour above comes from the XML)"
           if [ "$status" -ne 0 ]; then
             echo "===== the tail of the log ====="
             tail -n 80 /tmp/unit.log
           fi
-          fi
-
-      # the log is where Gradle says whether a task was executed or came FROM-CACHE, and until now it
-      # was thrown away on both a pass and a failure. One artifact, 7 days.
-      - name: keep the compiler log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: compile-log
-          path: /tmp/compile.log
-          retention-days: 7
-          if-no-files-found: warn
-
-  unit-tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      # the same build cache as the compile job (see the note there): testDebugUnitTest compiles the
-      # whole main source set before it runs one test, and this job's cache was never saved either
-      # while it was red on a green build
-      - name: Gradle caches
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: unit-gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', '**/gradle.properties', '**/libs.versions.toml', '**/*.lockfile') }}
-          restore-keys: |
-            unit-gradle-${{ runner.os }}-
-
-      - name: Gradle 9.6.1 (AGP 9.4 needs 9.6)
-        run: |
-          set -euo pipefail
-          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-9.6.1-bin.zip
-          unzip -q /tmp/gradle.zip -d "$HOME"
-          echo "$HOME/gradle-9.6.1/bin" >> "$GITHUB_PATH"
-
-      - name: Android SDK cache
-        uses: actions/cache@v4
-        with:
-          path: ~/android-sdk
-          key: sdk-${{ runner.os }}-cmdline-17093898-platforms-37.0-buildtools-37.0.0-ndk-27.0.12077973
-          restore-keys: |
-            sdk-${{ runner.os }}-
-
-      - name: Android SDK
-        run: |
-          set -euo pipefail
-          SDK="$HOME/android-sdk"
-          mkdir -p "$SDK/cmdline-tools"
-          if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
-            curl -fsSL -o /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
-            unzip -q /tmp/tools.zip -d /tmp/cmdline
-            mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
-          fi
-          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools" "ndk;27.0.12077973" > /dev/null
-
-      - name: google-services.json from the secret
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          set -euo pipefail
-          printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
-
-      # THE JVM UNIT TESTS. compile-any deliberately does not run these - it has to stay fast - but a
-      # build that breaks a unit test must not reach the end-to-end pass. The recovery-code test that
-      # checks 200 generated codes is exactly the kind of thing nothing was executing.
-      - name: JVM unit tests
-        env:
-          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dorg.gradle.caching=true
-        run: |
-          set -uo pipefail
-          # `-e` IS ON THE SHELL, NOT ON THIS SCRIPT (28/12). GitHub runs this file as
-          # `bash --noprofile --norc -e -o pipefail`, so `set -uo pipefail` above does not clear it: a
-          # failing gradle aborted the step at the gradle line, before `status=$?`, before the tail and
-          # before any test name. Run 52355004918 said `BUILD FAILED in 5m 39s` and nothing else, which
-          # is a red suite nobody can read. `set +e` around gradle is the fix; $status is still the
-          # only thing that decides this step.
-          set +e
-          cd android
-          # --stacktrace, because a test executor that dies is reported as "Test process encountered an
-          # unexpected problem" with no chain at all; with it, the throwable that killed the process is in
-          # the log. It costs nothing on a green run.
-          gradle --no-daemon --console=plain --build-cache --stacktrace :app:testDebugUnitTest > /tmp/unit.log 2>&1
-          status=$?
-          echo "UNIT_EXIT=$status"
-          # `|| true` IS LOAD-BEARING. A grep that matches nothing exits 1 and would abort the step,
-          # which is what made this job red on every build where the tests PASSED: UNIT_EXIT=0 and
-          # "Process completed with exit code 1" in the same log, on 51863991168 and 51867540260.
-          grep -E "^e: |: error: |FAILED|tests completed" /tmp/unit.log | head -40 || true
-          # WHICH TESTS. The gradle log names a class at best, and often nothing; the results XML names
-          # the test and carries its message. Printed whether or not the build failed, so a green run
-          # says how many tests actually ran.
-          echo "===== results, from app/build/test-results ====="
-          python3 - <<'PY'
-          import glob, xml.etree.ElementTree as ET
-          ran = bad = 0
-          for path in glob.glob('app/build/test-results/**/*.xml', recursive=True):
-              try:
-                  root = ET.parse(path).getroot()
-              except Exception as exc:
-                  print("unreadable:", path, exc)
-                  continue
-              for case in root.iter('testcase'):
-                  ran += 1
-                  fails = [c for c in case if c.tag in ('failure', 'error')]
-                  if not fails:
-                      continue
-                  bad += 1
-                  print("FAILED %s.%s" % (case.get('classname'), case.get('name')))
-                  msg = (fails[0].get('message') or '').strip().replace('\n', ' ')
-                  if msg:
-                      print("       " + msg[:300])
-          print("TESTS_RAN=%d TESTS_FAILED=%d" % (ran, bad))
-          PY
-          if [ "$status" -ne 0 ]; then
-            echo "===== the tail of the log ====="
-            tail -n 80 /tmp/unit.log
-          fi
-          exit "$status"
 
       - name: keep the log
         if: always()
