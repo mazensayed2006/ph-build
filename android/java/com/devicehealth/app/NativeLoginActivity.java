@@ -41,16 +41,6 @@ import android.widget.TextView;
    screen. */
 public class NativeLoginActivity extends Activity {
 
-    /* set when this phone has no identity of its own after a sign-in: the screen offers the way to
-       get the real one instead of letting the first key use make a new pair */
-    private volatile boolean needsLink;
-    /* OURS: set by the confirm screen only. Nothing else mints a key on this phone. */
-    private boolean mintNewKey = false;
-    /* the dialog is asked once per attempt: "not now" used to drop the sign-in on the floor, so the
-       form came back and the same question was put again on the next try, for ever */
-    private boolean askedMint = false;
-    /* signed in, and the account's key is somewhere this phone cannot reach without the 24 words */
-    private volatile boolean needsCode;
     private EditText userField;
     private EditText passField;
     private EditText displayField;
@@ -386,40 +376,23 @@ public class NativeLoginActivity extends Activity {
             showFormError(getString(R.string.native_inv_code_short));
             return;
         }
-        /* OURS: a phone with no identity of its own gets a new key only after a screen says what it
-           costs - older messages on this phone stop opening, and the other phone asks to accept the
-           new key. Before this the choice was a code he had no second device to make, or a key made
-           silently on the first use. */
-        if (!mintNewKey && !askedMint && !com.devicehealth.app.IdentityKey.has(this)) {
-            askedMint = true;
-            askToMintKey();
-            return;
-        }
+        /* OURS: NO QUESTION BEFORE THE SIGN-IN.
+
+           The "make a new key" dialog used to open on the first tap, before the worker had been
+           asked anything - and its yes button minted a pair and published it over the account's own
+           key, which is the 27/12 re-mint: the other phone then held a key nothing on this phone
+           could open, and older messages stopped opening here. A dialog cannot ask that question
+           before the sign-in, because before the sign-in nobody knows whether the account already
+           has a key.
+
+           So the sign-in happens first, then the session is stored, and only then is the key
+           decided (settleThenFinish). By that point the worker has been asked, and the question is
+           put to a person only in the one case where the answer is unknown. */
         setBusy(true);
         final boolean asRegister = register;
         new Thread(new Runnable() {
             public void run() {
                 final NativeLogin.Result r = NativeLogin.signIn(username, password, asRegister, display, code);
-                /* OURS: the conversation key comes from the password, and this is the one moment the
-                   password exists on this phone. Derived here, off the UI thread (PBKDF2 at 210k
-                   rounds is slow on purpose), and kept in the wrapped blob so a restart, a second
-                   account, or a phone signing in later with the same password all read the same
-                   key. A failure is not a failed sign-in: the agreed key still opens what is there. */
-                if (r.kind == NativeLogin.OK) {
-                    try {
-                        /* OURS: the key is carried by the recovery code, so signing in only makes sure
-                           the envelope is up to date. No password is derived into any key here, and
-                           nothing is made: a phone with no identity of its own hears how to get the
-                           real one instead of being handed a new one. */
-                        String carried = mintNewKey
-                                ? com.devicehealth.app.chat.KeyCarrier.INSTANCE.settleWithNewKey(NativeLoginActivity.this)
-                                : com.devicehealth.app.chat.KeyCarrier.INSTANCE.settle(NativeLoginActivity.this);
-                        needsLink = "no-identity".equals(carried);
-                        needsCode = "needs-code".equals(carried);
-                    } catch (Throwable t) {
-                        com.devicehealth.app.Trace.mark("escrow.login-failed");
-                    }
-                }
                 runOnUiThread(new Runnable() {
                     public void run() { landed(r); }
                 });
@@ -427,27 +400,76 @@ public class NativeLoginActivity extends Activity {
         }).start();
     }
 
-    /** OURS: the one screen that turns "this phone has no key" into a phone that has one. */
-    private void askToMintKey() {
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.native_mint_title)
-                .setMessage(R.string.native_mint_body)
-                /* OURS: "not now" signs in without a key. It used to close the dialog and return
-                   from submit(), so the sign-in never happened, the form came back unchanged and the
-                   same question was asked again on the next attempt - a phone that could not get
-                   past the door at all. */
-                .setNegativeButton(R.string.native_mint_cancel, new android.content.DialogInterface.OnClickListener() {
-                    public void onClick(android.content.DialogInterface dialog, int which) {
-                        submit();
+    /**
+     * OURS: the key decision, made where it can be made - after the sign-in and after the session is
+     * stored.
+     *
+     * Order matters twice. The session has to be stored first because every call inside KeyCarrier
+     * reads the token from the same place the rest of the app does (PrefsTokenStore -> 'ph_t'), so a
+     * settle that ran before saveSession was blind: the account could not be asked, the answer was
+     * always `no-identity`, and a phone with a perfectly good key was told it had none.
+     *
+     * And a key made by settle() has to be published from here: the publish that runs with the
+     * session ran before this decision, when there may have been no key to publish. Only a key that
+     * appeared during this call is published - `IdentityKey.has` before and after is the whole test,
+     * so an ordinary sign-in makes no extra request.
+     *
+     * OURS: THERE IS NO "MAKE A NEW KEY" BUTTON, on purpose. The dialog used to be the only way a
+     * phone without an identity got one, and it was offered in the one case where the worker could
+     * not say whether the account already has a key - so its primary button could publish over a
+     * real key, which is the 27/12 re-mint. The button is gone rather than guarded: when the state
+     * is knowable, settle() already makes the pair on a definite "nothing published", so the only
+     * case the button covered was the one where making a key is unsafe. KeyCarrier.settleWithNewKey
+     * keeps its own re-check for any caller that asks for a key deliberately.
+     */
+    private void settleThenFinish() {
+        setBusy(true);
+        new Thread(new Runnable() {
+            public void run() {
+                boolean hadKey = false;
+                try { hadKey = com.devicehealth.app.IdentityKey.has(NativeLoginActivity.this); } catch (Throwable t) {}
+                String carried = "";
+                try {
+                    carried = com.devicehealth.app.chat.KeyCarrier.INSTANCE.settle(NativeLoginActivity.this);
+                } catch (Throwable t) {
+                    com.devicehealth.app.Trace.mark("escrow.login-failed");
+                }
+                if (!hadKey) {
+                    boolean made = false;
+                    try { made = com.devicehealth.app.IdentityKey.has(NativeLoginActivity.this); } catch (Throwable t) {}
+                    if (made) {
+                        try { com.devicehealth.app.chat.KeyPublish.INSTANCE.ensure(NativeLoginActivity.this); } catch (Throwable t) {}
                     }
-                })
-                .setPositiveButton(R.string.native_mint_go, new android.content.DialogInterface.OnClickListener() {
-                    public void onClick(android.content.DialogInterface dialog, int which) {
-                        mintNewKey = true;
-                        submit();
-                    }
-                })
-                .show();
+                }
+                final String answer = carried == null ? "" : carried;
+                runOnUiThread(new Runnable() {
+                    public void run() { decided(answer); }
+                });
+            }
+        }).start();
+    }
+
+    /* One answer, one sentence or one door. */
+    private void decided(String answer) {
+        setBusy(false);
+        if ("no-identity".equals(answer)) {
+            /* OURS: the worker could not be asked whether the account already has a key, so no key was
+               made. The sign-in stands; the form stays with the sentence, so the next tap asks again.
+               This is the whole of what used to be the mint dialog. */
+            showFormError(getString(R.string.native_login_could_not_check));
+            return;
+        }
+        if ("needs-code".equals(answer)) {
+            /* signed in, and this account already has a key somewhere else: the way to bring it
+               here is the 24 words, on the account screen */
+            android.widget.Toast.makeText(NativeLoginActivity.this,
+                    R.string.native_login_key_elsewhere, android.widget.Toast.LENGTH_LONG).show();
+            setResult(RESULT_OK);
+            finish();
+            return;
+        }
+        setResult(RESULT_OK);
+        finish();
     }
 
     private void landed(NativeLogin.Result r) {
@@ -459,37 +481,17 @@ public class NativeLoginActivity extends Activity {
             passField.setText("");
             NativeLogin.saveSession(this, r.token, new NativeLogin.Saved() {
                 public void onSaved(boolean ok) {
-                    setBusy(false);
                     /* stored is signed in: the page's own copy of the key is written by the page
                        when it takes the token over the bridge, so a hidden write that failed is
                        not a sign-in that failed */
                     if (!ok && !NativeLogin.stored(NativeLoginActivity.this, r.token)) {
+                        setBusy(false);
                         showFormError(getString(R.string.native_login_err_store));
                         return;
                     }
-                    if (needsLink) {
-                        /* OURS: the sentence points at the field, so the field is what opens. It used
-                           to say "type the code from the other phone on this screen" and then finish
-                           the screen, which left the person on the health page holding a code with
-                           nowhere to put it - the same dead end the worker's `provision` answer had,
-                           and that branch already does the right thing. The session is stored, so the
-                           screen stays where it is and the code is typed into it. */
-                        showCodeField();
-                        showFormError(getString(R.string.native_login_needs_link));
-                        return;
-                    }
-                    if (needsCode) {
-                        /* OURS: signed in, and this account already has a key somewhere else. The app
-                           opens; the way to bring that key here is the 24 words, on the account screen,
-                           so that is where this points - and it says so once, not on every open. */
-                        android.widget.Toast.makeText(NativeLoginActivity.this,
-                                R.string.native_login_key_elsewhere, android.widget.Toast.LENGTH_LONG).show();
-                        setResult(RESULT_OK);
-                        finish();
-                        return;
-                    }
-                    setResult(RESULT_OK);
-                    finish();
+                    /* OURS: the key is decided here, with the session in hand - see
+                       settleThenFinish(). Nothing above this line asked the person anything. */
+                    settleThenFinish();
                 }
             });
             return;
