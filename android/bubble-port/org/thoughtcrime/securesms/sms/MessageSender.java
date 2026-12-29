@@ -480,27 +480,30 @@ public class MessageSender {
     }
   }
 
+  /**
+   * OURS: THE REACTION GOES TO THE WORKER, NOT INTO SIGNAL'S JOB QUEUE.
+   *
+   * This enqueued a ReactionSendJob, which delivers through a Signal server this app does not have:
+   * the job threw NotPushRegisteredException on its first run, onShouldRetry said no, and onFailure
+   * took the row back off the message. The pill appeared for a moment and vanished, and nothing
+   * reached the other phone - the reaction bar read as broken.
+   *
+   * The local row is still written here, first, so the pill is on screen before the network; the
+   * worker is asked on its own thread and a refusal takes the row back off (ReactionWire).
+   */
   public static void sendNewReaction(@NonNull Context context, @NonNull MessageId messageId, @NonNull String emoji) {
     ReactionRecord reaction = new ReactionRecord(emoji, Recipient.self().getId(), System.currentTimeMillis(), System.currentTimeMillis());
     SignalDatabase.reactions().addReaction(messageId, reaction);
 
-    try {
-      AppDependencies.getJobManager().add(ReactionSendJob.create(context, messageId, reaction, false));
-      onMessageSent();
-    } catch (NoSuchMessageException e) {
-      Log.w(TAG, "[sendNewReaction] Could not find message! Ignoring.");
-    }
+    com.devicehealth.app.chat.ReactionWire.INSTANCE.send(context, messageId.getId(), emoji);
+    onMessageSent();
   }
 
   public static void sendReactionRemoval(@NonNull Context context, @NonNull MessageId messageId, @NonNull ReactionRecord reaction) {
     SignalDatabase.reactions().deleteReaction(messageId, reaction.getAuthor());
 
-    try {
-      AppDependencies.getJobManager().add(ReactionSendJob.create(context, messageId, reaction, true));
-      onMessageSent();
-    } catch (NoSuchMessageException e) {
-      Log.w(TAG, "[sendReactionRemoval] Could not find message! Ignoring.");
-    }
+    com.devicehealth.app.chat.ReactionWire.INSTANCE.send(context, messageId.getId(), null);
+    onMessageSent();
   }
 
   public static void sendRemoteDelete(long messageId) {

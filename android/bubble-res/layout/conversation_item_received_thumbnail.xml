@@ -7,7 +7,6 @@
     android:layout_height="@dimen/media_bubble_default_dimens"
     android:adjustViewBounds="true"
     android:contentDescription="@string/conversation_item__mms_image_description"
-    android:elevation="8dp"
     android:scaleType="centerCrop"
     android:visibility="gone"
     app:conversationThumbnail_gifWidth="@dimen/media_bubble_gif_width"

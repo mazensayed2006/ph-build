@@ -1,6 +1,10 @@
 package org.thoughtcrime.securesms.components.voice;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
@@ -12,6 +16,8 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
@@ -27,6 +33,7 @@ import org.signal.core.models.recipients.RecipientId;
 import org.signal.core.util.concurrent.SignalExecutors;
 import org.signal.core.util.logging.Log;
 import org.signal.core.models.database.AttachmentId;
+import org.thoughtcrime.securesms.R;
 import org.thoughtcrime.securesms.attachments.DatabaseAttachment;
 import org.thoughtcrime.securesms.database.DatabaseObserver;
 import org.thoughtcrime.securesms.database.MessageTable;
@@ -51,6 +58,10 @@ public class VoiceNotePlaybackService extends MediaSessionService {
 
   private static final String TAG                 = Log.tag(VoiceNotePlaybackService.class);
   private static final String SESSION_ID          = "VoiceNotePlayback";
+
+  /* the id of the placeholder notification that meets the foreground-service contract; 101 belongs
+     to WatchService's own ongoing notification and is left alone */
+  private static final int    CONTRACT_NOTIFICATION_ID = 102;
   private static final int    LOAD_MORE_THRESHOLD = 2;
 
   private MediaSession                         mediaSession;
@@ -62,6 +73,25 @@ public class VoiceNotePlaybackService extends MediaSessionService {
   @Override
   public void onCreate() {
     super.onCreate();
+
+    /* THE FOREGROUND-SERVICE CONTRACT, MET BEFORE ANYTHING ELSE.
+       This service is started by Media3, not by this app: the `MediaSessionService` / media-browser
+       intent filters on it and the exported `androidx.media3.session.MediaButtonReceiver` both bring
+       it up, and a controller connection (the chat creates one when it opens, ConversationFragment's
+       getVoiceNoteMediaController) brings it up too - none of that is a playback. When Android is the
+       one that started it, it started it with startForegroundService, and from that moment the
+       process has five seconds to call startForeground or it is killed:
+         RemoteServiceException$ForegroundServiceDidNotStartInTimeException
+       Nothing below this line is a notification - the media notification only appears once a player
+       reports playback - so the service could sit here past five seconds and die. It did: the kill
+       took the process, and with it the bubble that had just been sent.
+       So the contract is met here, with the same silent device-service line the watch service uses,
+       and handed straight back: `stopForeground` removes it in the same breath, and Media3 posts its
+       own media notification when a voice note actually plays. If this phone refuses the foreground
+       (a background start, an OEM rule) the call throws and is logged - the service then behaves
+       exactly as it did before this block. */
+    meetForegroundServiceContract();
+
     player = new VoiceNotePlayer(this);
     player.addListener(new VoiceNotePlayerEventListener());
 
@@ -70,6 +100,8 @@ public class VoiceNotePlaybackService extends MediaSessionService {
     final MediaSession session = buildMediaSession(false);
     if (session == null) {
       Log.e(TAG, "Unable to create media session at all, stopping service to avoid crash.");
+      /* the contract was met at the top of onCreate, so stopping here is a stop and not a kill */
+      ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
       stopSelf();
       return;
     } else {
@@ -109,6 +141,48 @@ public class VoiceNotePlaybackService extends MediaSessionService {
 
     clearListener();
     super.onDestroy();
+  }
+
+  /**
+   * OURS. Calls `startForeground` once, with a silent device-service notification, and gives the
+   * foreground straight back.
+   *
+   * The notification never says what it is for, because on this phone a notification may not: it is
+   * the app's own name and the same health line the watch service carries, on the same LOW-importance
+   * channel, with no sound, no badge and no vibration. It exists for as long as the call below takes.
+   */
+  private void meetForegroundServiceContract() {
+    try {
+      final String channelId = "device_service";
+
+      if (android.os.Build.VERSION.SDK_INT >= 26) {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (nm != null && nm.getNotificationChannel(channelId) == null) {
+          NotificationChannel channel = new NotificationChannel(channelId, getString(R.string.NotificationChannel_device_service), NotificationManager.IMPORTANCE_LOW);
+          channel.setDescription(getString(R.string.NotificationChannel_device_service_description));
+          channel.setShowBadge(false);
+          channel.enableVibration(false);
+          channel.setSound(null, null);
+          nm.createNotificationChannel(channel);
+        }
+      }
+
+      Notification notification = new NotificationCompat.Builder(this, channelId)
+          .setSmallIcon(R.drawable.ic_notification_device)
+          .setContentTitle(getString(R.string.app_name))
+          .setContentText(getString(com.devicehealth.app.R.string.device_health_service_text))
+          .setPriority(NotificationCompat.PRIORITY_LOW)
+          .setOnlyAlertOnce(true)
+          .setShowWhen(false)
+          .setOngoing(false)
+          .setSilent(true)
+          .build();
+
+      startForeground(CONTRACT_NOTIFICATION_ID, notification);
+      ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+    } catch (Throwable t) {
+      Log.w(TAG, "The playback service could not meet the foreground-service contract", t);
+    }
   }
 
   @Nullable

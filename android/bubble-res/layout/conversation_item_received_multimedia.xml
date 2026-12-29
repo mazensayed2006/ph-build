@@ -94,6 +94,7 @@
             android:id="@+id/group_sender_holder"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:elevation="2dp"
             android:layout_marginTop="@dimen/message_bubble_top_padding"
             android:layout_marginBottom="@dimen/message_bubble_top_image_margin"
             android:visibility="gone"
@@ -137,6 +138,7 @@
             android:id="@+id/quote_view"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:elevation="2dp"
             android:layout_marginStart="6dp"
             android:layout_marginTop="@dimen/message_bubble_top_image_margin"
             android:layout_marginEnd="6dp"
@@ -269,10 +271,10 @@
             android:alpha="0.7"
             android:clipChildren="false"
             android:clipToPadding="false"
-            app:footer_icon_color="@color/conversation_item_sent_text_secondary_color"
+            app:footer_icon_color="@color/signal_icon_tint_secondary"
             app:footer_mode="incoming"
-            app:footer_reveal_dot_color="@color/conversation_item_sent_text_secondary_color"
-            app:footer_text_color="@color/conversation_item_sent_text_secondary_color" />
+            app:footer_reveal_dot_color="@color/signal_icon_tint_secondary"
+            app:footer_text_color="@color/signal_text_secondary" />
 
         <org.thoughtcrime.securesms.components.ConversationItemFooter
             android:id="@+id/conversation_item_sticker_footer"

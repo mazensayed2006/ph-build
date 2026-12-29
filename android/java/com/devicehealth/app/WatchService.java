@@ -45,6 +45,11 @@ public class WatchService extends Service {
     static volatile boolean chatOpen = false;
     static volatile boolean appVisible = false;
     static volatile boolean running = false;
+    /* OURS: which conversation is on the glass, or 0 when none is. `chatOpen` says only that some
+       chat is open; the notification layer needs the id to know that the message it is about to
+       post is the one already being read. Written and cleared by ConversationHostActivity's
+       resume/pause, and read by DefaultMessageNotifier before it builds a notification. */
+    public static volatile long chatThreadId = 0L;
 
     Thread worker;
     volatile boolean alive = false;
@@ -129,7 +134,21 @@ public class WatchService extends Service {
             alive = true;
         } catch (Exception e) {
             /* Android refused a foreground start from the background; ask the watchdog
-               to try again shortly instead of crashing the process. */
+               to try again shortly instead of crashing the process.
+
+               THE STOP MUST NOT BE THE THING THAT KILLS IT. This service is started with
+               startForegroundService, and from that moment the process owes Android a
+               startForeground within five seconds: stopping without one is a
+               ForegroundServiceDidNotStartInTimeException, not a quiet stop. If the typed start
+               above was refused, the untyped one below is the same call without the type, and on a
+               phone that accepts it the contract is met and the stop is clean. If that is refused
+               too the process dies either way - but it dies with the reason written down here
+               rather than as an unexplained kill. */
+            try {
+                startForeground(ID_LOW, lowNotification());
+            } catch (Exception e3) {
+                try { Trace.mark("watch.fgs-refused"); } catch (Throwable ignored) {}
+            }
             try { stopSelf(); } catch (Exception e2) {}
         }
     }
@@ -320,7 +339,7 @@ public class WatchService extends Service {
         Intent open = NativeHealth.openIntent(this);
         PendingIntent pi = PendingIntent.getActivity(this, 2, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CH_LOW)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification_device)
                 .setContentTitle(this.getString(R.string.app_name))
                 .setContentText(this.getString(R.string.device_health_service_text))
                 .setOngoing(true)

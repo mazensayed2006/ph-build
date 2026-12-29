@@ -133,7 +133,14 @@ class ChatReactionOverlayController(
     this.strip = buildStrip(record)
     this.menuPlaced = false
     this.pendingAction = null
-    this.menu = ConversationContextMenu(menuAnchor(), builtMenu.items)
+    /* OURS: an outside tap dismisses the menu, and the strip goes with it.
+       The menu is a popup of its own and the strip is this overlay; without this, closing the menu
+       left the snapshot, the strip and the shade on screen with nothing to close them. */
+    this.menu = ConversationContextMenu(menuAnchor(), builtMenu.items).also { shown ->
+      shown.setOnDismissListener {
+        if (isShowing && isRevealed) hide()
+      }
+    }
 
     selectedIndex = ReactionScrubber.NO_SELECTION
     isKeyboardReturning = false
@@ -216,11 +223,13 @@ class ChatReactionOverlayController(
 
     placement.menuHeight?.let { menu.height = it }
 
-    val anchorOrigin = IntArray(2).also { menuAnchor().getLocationInWindow(it) }
-    val offsetX = originInWindow.x - anchorOrigin[0] + placement.menuOffsetX
-    val offsetY = originInWindow.y - anchorOrigin[1] + placement.menuOffsetY
-
-    menu.show(offsetX.roundToInt(), offsetY.roundToInt())
+    /* WINDOW COORDINATES, NOT ANCHOR-RELATIVE ONES. The placement is measured from the overlay's own
+       top-left, which is a window position, so the menu is shown at that same position - see
+       ConversationContextMenu.show. The anchor is only the popup's parent window token now. */
+    menu.show(
+      (originInWindow.x + placement.menuOffsetX).roundToInt(),
+      (originInWindow.y + placement.menuOffsetY).roundToInt()
+    )
     menuPlaced = true
   }
 

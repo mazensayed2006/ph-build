@@ -267,12 +267,34 @@ public class SQLiteDatabase implements SupportSQLiteDatabase {
 
   @Override
   public int delete(String table, String whereClause, Object[] whereArgs) {
-    return delete(table, whereClause, (String[]) whereArgs);
+    return delete(table, whereClause, strings(whereArgs));
+  }
+
+  /**
+   * OURS: an Object[] argument list, turned into the String[] the platform takes.
+   *
+   * This was a cast - `(String[]) whereArgs` - and a cast is a promise the caller did not make: a
+   * caller that passes a Kotlin `arrayOf<Any>(...)` hands over an Object[], the cast throws
+   * `ClassCastException: java.lang.Object[] cannot be cast to java.lang.String[]` from this very line,
+   * and the pass that was doing the deleting dies on the spot. That is what killed every sync pass on
+   * his phone: the queued "delete for me" rows are flushed at the start of the pass, the flush threw
+   * here, and nothing after it ran - not the fetch, not the marks, so the read tick never moved.
+   *
+   * A conversion cannot throw, and it binds what the caller meant: a number is bound as its text,
+   * which SQLite compares against an INTEGER column by its affinity.
+   */
+  private static String[] strings(Object[] args) {
+    if (args == null) return null;
+    String[] out = new String[args.length];
+    for (int i = 0; i < args.length; i++) {
+      out[i] = args[i] == null ? null : String.valueOf(args[i]);
+    }
+    return out;
   }
 
   @Override
   public int update(String table, int conflictAlgorithm, ContentValues values, String whereClause, Object[] whereArgs) {
-    return updateWithOnConflict(table, values, whereClause, (String[]) whereArgs, conflictAlgorithm);
+    return updateWithOnConflict(table, values, whereClause, strings(whereArgs), conflictAlgorithm);
   }
 
   @Override
