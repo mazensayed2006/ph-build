@@ -241,7 +241,7 @@ jobs:
           # incomplete suite is not evidence, whatever the reason the JVM died. The crash count is
           # printed every time and never fails anything; there is no baseline.
           echo "===== results, from app/build/test-results ====="
-          python3 ci/unit-result.py 1
+          python3 "$GITHUB_WORKSPACE/ci/unit-result.py" 1
           unit_verdict=$?
           if [ "$unit_verdict" -eq 3 ]; then
             echo "===== the suite was incomplete: retrying once on the same sha, no rebuild ====="
@@ -250,7 +250,7 @@ jobs:
             retry_status=$?
             set -e
             echo "RETRY_GRADLE_EXIT=$retry_status"
-            python3 ci/unit-result.py 2
+            python3 "$GITHUB_WORKSPACE/ci/unit-result.py" 2
             unit_verdict=$?
           fi
           echo "UNIT_EXIT=$status (gradle; the colour above comes from the XML)"
