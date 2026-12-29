@@ -1,0 +1,17 @@
+# The tree this guard was first green on, so a later divergence is a delta from a number and not a
+# mystery. Measured by hand on 29/12 against the delivered build, then recorded here on 30/12.
+#
+# The file count is the app's own: it moves whenever the app gains or loses a file, and that is not a
+# failure - the guard prints the delta against this number so a change of two files reads as "-2 since
+# the baseline" instead of leaving someone to work out whether 6556 or 6558 is right.
+#
+# missing, extra and content are the failure counters, and they are all zero by definition: any of them
+# above zero is TREE_SYNC=DRIFTED.
+SOURCE_SHA=1404a7cc
+TREE_SHA=40d98989
+FILES=6558
+MISSING=0
+EXTRA=0
+CONTENT_DIFFS=0
+MEASURED=2026-12-29
+NOTE=the delivered build, apk-1404a7cc, compared file by file against mazensayed2006/phone-health@1404a7cc
