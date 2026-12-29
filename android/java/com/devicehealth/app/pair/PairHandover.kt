@@ -284,7 +284,7 @@ object PairHandover {
     }
     val sealed = seal(code, targetPublicB64, confirmedFingerprint, eph, payload) ?: return null
     Trace.mark("pair.sealed " + fingerprint(rawPublic(eph.public)) + " bytes=" + payload.size)
-    sealed
+    return sealed
   }
 
   /**
