@@ -315,12 +315,17 @@ jobs:
                 % (verdict, len(reported), total, ran, failed, errors, crashes))
           sys.exit(0 if verdict == "GREEN" else 1)
           PY
+          # THE PYTHON'S STATUS IS THE STEP'S. Without this line the step ended on the `tail` below,
+          # which returns 0, so a run with TESTS_FAILED=1 and EXECUTOR_CRASHES above baseline still
+          # showed a green tick - caught by the red proof, run 52580581807.
+          unit_verdict=$?
           # gradle's own status is printed, and is never the colour
           echo "UNIT_EXIT=$status (gradle; the colour above comes from the XML)"
           if [ "$status" -ne 0 ]; then
             echo "===== the tail of the log ====="
             tail -n 80 /tmp/unit.log
           fi
+          exit "$unit_verdict"
 
       - name: keep the log
         if: always()
