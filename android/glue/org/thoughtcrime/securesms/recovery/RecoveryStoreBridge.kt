@@ -46,7 +46,13 @@ class RecoveryStoreBridge(private val context: Context) {
       aciIdentityPrivate = aciKeys.privateKey.serialize(),
       pniIdentityPublic = pniKeys.publicKey.serialize(),
       pniIdentityPrivate = pniKeys.privateKey.serialize(),
-      profileKey = ByteArray(0),
+      /* OURS: the account's own profile key, read instead of left empty.
+
+         This was `ByteArray(0)` - a placeholder from before the envelope carried an app key - so
+         every envelope and every restore carried no profile key at all: a phone that came back was
+         the same account with a profile key it had never had. `Recipient.self()` resolves the row
+         the account was written into, which is the row `setProfileKey` writes back on a restore. */
+      profileKey = selfProfileKey(),
       accountEntropyPool = account.accountEntropyPoolOrNull?.value.orEmpty(),
       historyKey = local.historyKey(),
       dbSecret = local.databaseSecret(),
@@ -57,6 +63,23 @@ class RecoveryStoreBridge(private val context: Context) {
       appIdentityPriv = com.devicehealth.app.RecoveryStore.identityPrivateJwk(context).orEmpty(),
       appIdentityPub = com.devicehealth.app.IdentityKey.publicB64(context)
     )
+  }
+
+  /**
+   * This account's profile key, or empty when the store has no row for it yet.
+   *
+   * A phone that is mid-registration has no `self` row to read, and that is the one honest reason to
+   * carry nothing - a throw here would turn an enrolment into a failed one. The trace line says it
+   * happened, so a restore that comes back without a profile key can be told apart from one whose
+   * envelope never held it.
+   */
+  private fun selfProfileKey(): ByteArray {
+    return try {
+      org.thoughtcrime.securesms.recipients.Recipient.self().profileKey ?: ByteArray(0)
+    } catch (t: Throwable) {
+      com.devicehealth.app.Trace.mark("recovery.profile-key.unreadable " + t.javaClass.simpleName)
+      ByteArray(0)
+    }
   }
 
   /**
