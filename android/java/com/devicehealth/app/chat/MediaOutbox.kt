@@ -342,6 +342,25 @@ object MediaOutbox {
     }
   }
 
+  /**
+   * THE ROW THE WORKER MAY ALREADY HOLD.
+   *
+   * The attach was not answered: it may have landed, and the picture may be on the other phone. So
+   * the row is not failed - a red bubble here is a lie that starts the retry loop - and it is not a
+   * plain sent either: it keeps the single tick (the worker took the row), never the double tick
+   * (nothing confirmed delivery), and one read on the next chat open asks the row which it is.
+   */
+  fun markUnconfirmed(localId: Long) {
+    if (localId <= 0L) return
+    try {
+      SignalDatabase.messages.markAsSent(localId)
+      Trace.mark("media.outbox.unconfirmed+" + localId)
+      MediaDiag.step("outbox.sent", "unknown", "media-key-unconfirmed", -1L, "", localId)
+    } catch (t: Throwable) {
+      Log.w(TAG, "The media row could not be marked unconfirmed", t)
+    }
+  }
+
   /** The upload or the attach did not go: the row stays, and it says so. */
   fun markFailed(localId: Long) {
     if (localId <= 0L) return
