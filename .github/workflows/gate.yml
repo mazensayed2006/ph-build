@@ -306,6 +306,31 @@ jobs:
                   per[cls] = per.get(cls, 0) + 1
           for cls in sorted(per):
               print("CLASS %-60s %d" % (cls, per[cls]))
+
+          # WHICH CLASS THE JVM DIED IN. The build log only carries Gradle's wrapper
+          # ("Process 'Gradle Test Executor 9' finished with non-zero exit value 1"), never the test
+          # JVM's own stack, which is why CRASHING_CLASS above can read "none" on a suite that
+          # crashed twice. The last result file written and any system-err Gradle captured are the
+          # two things that name it without forking or excluding anything.
+          newest, newest_at = None, 0.0
+          for path in glob.glob('app/build/test-results/**/*.xml', recursive=True):
+              try:
+                  at = os.path.getmtime(path)
+              except Exception:
+                  continue
+              if at > newest_at:
+                  newest, newest_at = path, at
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              err = (root.findtext('system-err') or '').strip()
+              if err:
+                  print("SYSTEM_ERR %s: %s" % (root.get('name') or os.path.basename(path),
+                                               err.replace('\n', ' ')[:400]))
+          if newest:
+              print("LAST_RESULT_FILE=%s" % os.path.basename(newest))
+              print("LAST_CLASS=%s" % (ET.parse(newest).getroot().get('name') or '?'))
           print("CLASSES=%d REPORTED=%d MISSING=%d" % (total, len(reported), len(missing)))
           try:
               forked = 'forkEvery' in open('app/build.gradle').read()
