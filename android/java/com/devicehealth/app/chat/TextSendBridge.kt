@@ -135,9 +135,15 @@ object TextSendBridge {
        open. Sealing needs the OTHER phone's key, so a phone that only ever sends used to publish
        nothing at all, and the other side could open none of its messages. It is an enqueue, and a
        failure is traced inside KeyPublish - a message going out beats a key that could not be
-       posted. */
+       posted.
+
+       AND IT IS AN ENQUEUE THAT MUST NOT COST THE SEND A ROUND TRIP. `ensure` re-posts the key
+       whenever the record is older than half an hour, so in front of every message it opened a
+       second connection to the worker beside the POST: his trace has the PUT finishing at +3845 ms
+       inside a send that took 8047 ms, for a key that had not moved. `ensureIfChanged` posts only
+       when the value differs from the recorded one, with the same comparison `publishOnce` makes. */
     try {
-      com.devicehealth.app.chat.KeyPublish.ensure(app)
+      com.devicehealth.app.chat.KeyPublish.ensureIfChanged(app)
     } catch (t: Throwable) {
       Trace.mark("text.send.publish-failed")
     }
@@ -229,16 +235,28 @@ object TextSendBridge {
          for word ("unreachable"). The row is still in the outbox with its words; it stays there, the
          screen says there is no connection, and the flush sends it when there is one. Only a real
          answer from the worker is a failure he has to act on. */
-      val offline = t is java.net.UnknownHostException ||
-        t is java.net.ConnectException ||
-        t is java.net.SocketTimeoutException ||
-        t is java.net.NoRouteToHostException ||
-        (t.cause is java.net.ConnectException) ||
-        !com.devicehealth.app.net.NetWatch.isOnline(app)
-      if (offline) {
-        Trace.mark("text.send.offline")
-        Log.w(TAG, "No connection: the message stays in the outbox for the network to send")
-        return "offline"
+      /* OURS: AND A WAIT THE WORKER ASKED FOR IS NOT A REFUSAL EITHER.
+       *
+       * A 503 or a 429 that carries `retry-after` is the worker saying "not now, in N". This used to
+       * be classified as a refusal - it is not a socket exception and the phone was online - so the
+       * row was marked failed and he was shown a message that did not go, for a message the worker
+       * had already agreed to take. The number comes off the header ([SendFailure.waitSeconds] reads
+       * it from the answer); nothing here invents one. The row is not marked anything: it stays in
+       * the outbox, and the flush sends it once the wait has passed. */
+      when (com.devicehealth.app.chat.SendFailure.classify(t, com.devicehealth.app.net.NetWatch.isOnline(app))) {
+        com.devicehealth.app.chat.SendFailure.Outcome.Offline -> {
+          Trace.mark("text.send.offline")
+          Log.w(TAG, "No connection: the message stays in the outbox for the network to send")
+          return "offline"
+        }
+        com.devicehealth.app.chat.SendFailure.Outcome.Waiting -> {
+          val seconds = com.devicehealth.app.chat.SendFailure.waitSeconds(t) ?: 0L
+          com.devicehealth.app.chat.SendWait.hold(seconds)
+          Trace.mark("text.send.waiting " + seconds + "s")
+          Log.w(TAG, "The worker asked for " + seconds + "s: the row stays in the outbox")
+          return "waiting"
+        }
+        com.devicehealth.app.chat.SendFailure.Outcome.Refused -> Unit
       }
       Trace.mark("text.send.failed")
       Log.w(TAG, "The worker did not take the message", t)
@@ -301,6 +319,16 @@ object TextSendBridge {
     if (isSending(localId)) {
       Trace.mark("text.resend.in-flight")
       return "in-flight"
+    }
+
+    /* OURS: DO NOT KNOCK WHILE THE WORKER HAS SAID "IN N".
+       The hold is the worker's own retry-after, set when a send was answered with one. It is checked
+       here rather than on a timer of ours, and the row is left alone: it is still an outbox row, and
+       the flush that runs after the window is the one that sends it. Returning "waiting" is not a
+       failure - [SendRetry] keeps a row that is not "empty" and tries again on the next pass. */
+    if (com.devicehealth.app.chat.SendWait.held()) {
+      Trace.mark("text.resend.waiting " + com.devicehealth.app.chat.SendWait.msLeft() + "ms")
+      return "waiting"
     }
 
     /* OURS: ONLY THE WORDS. This used to send whatever row it was handed, and a row is not
