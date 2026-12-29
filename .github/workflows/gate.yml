@@ -142,6 +142,18 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+  tree-sync:
+    # The tree must be the app at SOURCE_SHA. A fix that exists in one repo and not the other is how
+    # 29/12's 503 wait stayed out of a build while being green elsewhere; this makes that state red.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: the tree against SOURCE_SHA
+        env:
+          PH_APP_TOKEN: ${{ secrets.PH_APP_TOKEN }}
+        run: bash ci/tree-sync-check.sh
+
   unit-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 45
