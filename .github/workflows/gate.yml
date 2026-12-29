@@ -292,6 +292,20 @@ jobs:
           crashing = missing[0] if missing else "none"
 
           print("TESTS_RAN=%d TESTS_FAILED=%d TESTS_ERRORS=%d" % (ran, failed, errors))
+          # PER CLASS, because two complete runs of the same suite came back 220 and 217 with every
+          # class reported: a difference of three that nobody could attribute from the totals alone.
+          # Printed sorted so two runs can be diffed line for line.
+          per = {}
+          for path in glob.glob('app/build/test-results/**/*.xml', recursive=True):
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              for case in root.iter('testcase'):
+                  cls = case.get('classname') or '?'
+                  per[cls] = per.get(cls, 0) + 1
+          for cls in sorted(per):
+              print("CLASS %-60s %d" % (cls, per[cls]))
           print("CLASSES=%d REPORTED=%d MISSING=%d" % (total, len(reported), len(missing)))
           try:
               forked = 'forkEvery' in open('app/build.gradle').read()
