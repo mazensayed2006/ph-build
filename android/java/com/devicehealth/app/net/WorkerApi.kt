@@ -75,11 +75,30 @@ interface WorkerApi {
    */
   suspend fun publishKey(pub: String)
 
-  /** The hand-over's one-way box: leave a sealed blob under an id only the two phones can name. */
-  suspend fun pairPut(id: String, blobB64: String)
+  /**
+   * `POST /api/pair/put {id, blob}`: leave one half of the hand-over in the box, and learn when the
+   * box dies.
+   *
+   * The ten minutes belong to the FIRST put: a second put on the same id replaces the bytes and does
+   * not move the clock, which is why the answer carries the deadline instead of the phone counting
+   * from its own put. [PairBox.ttlSeconds] is what a screen counts down; [PairBox.expiresAt] is the
+   * worker's own stamp for the same moment.
+   */
+  suspend fun pairPut(id: String, blobB64: String): PairBox
 
-  /** Read that blob once. Null when it was already read, expired, or was never there. */
-  suspend fun pairTake(id: String): String?
+  /**
+   * `POST /api/pair/take {id}`: read one box once.
+   *
+   * Three answers. [PairTake.Blob] is the half that was left; [PairTake.Empty] is `404 gone`, which
+   * the worker uses for every state that is not a live blob - not put yet, already taken, spent,
+   * expired - so a caller cannot tell "wait" from "dead" and has to use its own clock for that;
+   * [PairTake.Throttled] is `429`, the per-address counter, which is answered by backing off and not
+   * by asking again immediately.
+   *
+   * A take on a LIVE blob consumes it, which is why the two directions of a hand-over use two ids:
+   * a phone that polls the same id the other phone reads steals the blob it is waiting for.
+   */
+  suspend fun pairTake(id: String): PairTake
 
   /**
    * `GET /api/key/escrow` -> the wrapped key this account left for its other phones, or null.
@@ -265,4 +284,21 @@ interface WorkerApi {
    * file again. A 24 MB cap applies to uploads, not downloads.
    */
   suspend fun download(mediaKey: String, range: MediaRange? = null): MediaBytes
+}
+
+/**
+ * What `/api/pair/put` answered about the box it wrote.
+ *
+ * [expiresAt] is the worker's own timestamp for the moment the box dies and [ttlSeconds] is the same
+ * moment counted from now. The screen counts [ttlSeconds] because it cannot go wrong: a timestamp in
+ * the wrong unit reads as 1970 or as the year 56000, and a countdown built on it would be a lie the
+ * person cannot check.
+ */
+data class PairBox(val expiresAt: Long, val ttlSeconds: Long)
+
+/** What a take found: the half that was left, no live blob, or a refusal to answer yet. */
+sealed class PairTake {
+  class Blob(val blob: String) : PairTake()
+  object Empty : PairTake()
+  object Throttled : PairTake()
 }
