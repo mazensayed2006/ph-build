@@ -254,3 +254,14 @@ jobs:
               --title "$TITLE" \
               --notes "$NOTES"
           fi
+
+      # OURS: the app's Updates row has to be able to find the build that was just delivered. This
+      # step is the only writer: the APK carries no token, and the phone can read a build but never
+      # publish one. arm64 only - that is the artifact a phone installs.
+      - name: publish the update to the worker
+        if: success() && matrix.abi == 'arm64-v8a'
+        env:
+          PH_UPDATE_TOKEN: ${{ secrets.PH_UPDATE_TOKEN }}
+        run: |
+          set -uo pipefail
+          bash ci/publish-update.sh
