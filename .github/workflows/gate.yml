@@ -163,7 +163,7 @@ jobs:
     # 29/12's 503 wait stayed out of a build while being green elsewhere; this makes that state red.
     # Only a build/** branch is a tree; the other branches are the app itself, so there is nothing to
     # compare them to and this job does not judge them.
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/build/')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/build/')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
