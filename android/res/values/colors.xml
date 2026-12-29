@@ -29,6 +29,9 @@
        28/12 12:17). One value in light and in dark, and never the wallpaper: the title, the presence
        line and the sheet's labels sit on these two colours, so "readable against some wallpaper" stops
        being a class of defect instead of being tuned label by label. Contrast between them is 13:1. -->
+  <!-- OURS: the composer's translucent field - 55% of the surface over whatever is behind it, so the
+       wallpaper reads through while the ink stays the fixed on-surface colour in both themes. -->
+  <color name="ph_composer_pill">#8C2B3A45</color>
   <color name="ph_fixed_surface">#FF1B1C1F</color>
   <color name="ph_fixed_on_surface">#FFE2E1E5</color>
   <color name="ph_fixed_on_surface_muted">#99E2E1E5</color>
