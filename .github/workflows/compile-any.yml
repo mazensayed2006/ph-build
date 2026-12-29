@@ -2,9 +2,10 @@ name: compile any tree
 
 # DOES THIS TREE COMPILE? Nothing else. No harness, no APK, no signing, no release.
 #
-# Three compiler tasks: debug Kotlin, debug Java, and the INSTRUMENTED (androidTest) Kotlin. The last
-# one is there because the verifier's androidTest sources had never been compiled by anything - its app
-# code built and its tests were unverified, which is the same as not having them.
+# Five compiler tasks: debug Kotlin, debug Java, the INSTRUMENTED (androidTest) Kotlin, and the unit
+# tests (Kotlin and Java). The androidTest ones are there because the verifier's androidTest sources
+# had never been compiled by anything - its app code built and its tests were unverified, which is the
+# same as not having them; the unit-test ones because the harness only compiles them inside a build.
 #
 # A branch should not need a full gate or a release to learn whether it builds, and the codespace
 # route is gone: Actions is the only build environment we have.
@@ -141,7 +142,11 @@ jobs:
           # every track greps for was never printed on the runs that mattered - the failing ones.
           set +e
           cd android
-          gradle --no-daemon --console=plain :app:compileDebugKotlin :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestKotlin > /tmp/compile.log 2>&1
+          # AND THE UNIT-TEST SOURCES. They were never compiled by anything but a full build, so a
+          # test that does not compile - a renamed method, a changed signature, a new overload the
+          # test does not use - only showed up when a build was already running, and a build is the
+          # expensive way to learn it. Compiling them is the same compiler task on the same tree.
+          gradle --no-daemon --console=plain :app:compileDebugKotlin :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestKotlin :app:compileDebugUnitTestKotlin :app:compileDebugUnitTestJavaWithJavac > /tmp/compile.log 2>&1
           status=$?
           set -e
           echo "COMPILE_EXIT=$status"
