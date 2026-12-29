@@ -246,7 +246,7 @@ class ApiMessageSink(private val api: WorkerApi) : MessageSink {
         mediaType: String?,
         mediaSize: Long?,
         durationMs: Long?
-    ): Boolean {
+    ): AttachOutcome {
         Trace.mark("media.sink.attach")
         // main-thread-ok: AttachmentUploader.run() calls attach on its single-thread io executor
         return try {
@@ -254,11 +254,31 @@ class ApiMessageSink(private val api: WorkerApi) : MessageSink {
                 api.attach(messageId, mediaKey, mediaType ?: "", mediaSize ?: 0L)
             }
             MediaDiag.step("attach", "ok", "", mediaSize ?: -1L, mediaType ?: "", messageId)
-            true
+            AttachOutcome.ATTACHED
         } catch (e: Throwable) {
-            Trace.mark("media.sink.attach.failed")
-            MediaDiag.step("attach", "failed", why(e), mediaSize ?: -1L, mediaType ?: "", messageId)
-            false
+            /* THE ANSWER IS NOT THE WRITE. A 4xx with a body is a refusal: the worker looked at the
+               row and said no, and nothing was written. Anything else - a timeout, a dropped
+               connection, a 5xx - may have run the UPDATE and lost the answer on the way back, which
+               is a message the other phone already has. That is why this used to paint "Send failed"
+               over a delivered picture and start the retry loop. */
+            val status = (e as? WorkerException.Http)?.status ?: 0
+            val refused = status in 400..499 && status != 408 && status != 429
+            Trace.mark("media.sink.attach.failed status=" + status)
+            MediaDiag.step("attach", if (refused) "failed" else "unknown", why(e),
+                mediaSize ?: -1L, mediaType ?: "", messageId)
+            if (refused) return AttachOutcome.REFUSED
+            /* ASK THE ROW ITSELF, ONCE, BEFORE FAILING IT. */
+            val landed: Boolean? = try {
+                val held = runBlocking { api.rowMediaKey(messageId) }
+                !held.isNullOrEmpty()
+            } catch (t: Throwable) {
+                Trace.mark("media.sink.attach.verify-failed " + t.javaClass.simpleName)
+                null
+            }
+            MediaDiag.step("attach.verify", if (landed == true) "ok" else "unknown",
+                if (landed == null) "no-answer" else if (landed) "key-present" else "key-absent",
+                mediaSize ?: -1L, mediaType ?: "", messageId)
+            if (landed == true) AttachOutcome.ATTACHED else AttachOutcome.UNCONFIRMED
         }
     }
 }
