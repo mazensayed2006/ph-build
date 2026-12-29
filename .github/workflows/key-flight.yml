@@ -15,6 +15,12 @@ name: key flight (one class)
 #
 #   gh workflow run key-flight.yml --ref <branch> -f ref=<branch or full sha>
 on:
+  # A DISPATCH NEEDS THE FILE ON THE DEFAULT BRANCH, AND THIS ONE LIVES ON A WORKING BRANCH. The push
+  # trigger is what makes it runnable tonight without putting a workflow on main; the dispatch input
+  # is kept for when it is promoted.
+  push:
+    branches:
+      - 'fix/send-no-key-wait'
   workflow_dispatch:
     inputs:
       ref:
