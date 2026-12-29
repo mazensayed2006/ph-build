@@ -7,6 +7,7 @@ import com.devicehealth.app.Trace
 import com.devicehealth.app.attach.AttachmentKind
 import com.devicehealth.app.attach.MediaBytes
 import com.devicehealth.app.attach.MediaDiag
+import com.devicehealth.app.attach.UploadState
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.attachments.UriAttachment
 import org.thoughtcrime.securesms.database.AttachmentTable
@@ -358,6 +359,51 @@ object MediaOutbox {
       MediaDiag.step("outbox.sent", "unknown", "media-key-unconfirmed", -1L, "", localId)
     } catch (t: Throwable) {
       Log.w(TAG, "The media row could not be marked unconfirmed", t)
+    }
+  }
+
+  /**
+   * THE PICTURE'S OWN STATE, FOR THE CONTROLS THAT DRAW OVER IT.
+   *
+   * The bar, the spinner and the retry above a picture are Signal's transfer controls, and they ask
+   * one question of the attachment row: is it DONE? `ThumbnailView.setImageResource` only shows them
+   * when the state is neither DONE nor PERMANENT_FAILURE, and `TransferControls.deriveRenderState`
+   * answers "gone" for a slide that is DONE. Our media row is written DONE the moment it is created -
+   * correctly, because the file IS on the phone - and nothing ever moved it while the bytes were
+   * going up, so the controls never appeared for a send in flight. The only time they showed was
+   * after a failure, because that is the one moment the row stopped being DONE. That is exactly what
+   * he reported: the first time he ever saw them was the error.
+   *
+   * So the upload drives it: STARTED for as long as the file is moving, DONE when it is up, FAILED
+   * when the attempt really failed. The row's own `transfer_state` is the only thing the view reads,
+   * and it is the same column Signal's own upload writes.
+   */
+  fun transferStateFor(state: UploadState.State): Int? = when (state) {
+    UploadState.State.WAITING,
+    UploadState.State.SENDING,
+    UploadState.State.UPLOADING -> AttachmentTable.TRANSFER_PROGRESS_STARTED
+    UploadState.State.DONE,
+    UploadState.State.UNCONFIRMED -> AttachmentTable.TRANSFER_PROGRESS_DONE
+    UploadState.State.FAILED,
+    UploadState.State.CANCELLED -> AttachmentTable.TRANSFER_PROGRESS_FAILED
+  }
+
+  /** writes the transfer state the controls read. One column, one row, on every state change. */
+  fun markTransfer(localId: Long, state: UploadState.State) {
+    if (localId <= 0L) return
+    val transferState = transferStateFor(state) ?: return
+    try {
+      val values = ContentValues().apply { put("transfer_state", transferState) }
+      SignalDatabase.writableDatabase.update(
+        AttachmentTable.TABLE_NAME,
+        values,
+        AttachmentTable.MESSAGE_ID + " = ?",
+        arrayOf(localId.toString())
+      )
+      Trace.mark("media.transfer " + state.name.lowercase(java.util.Locale.US))
+    } catch (t: Throwable) {
+      /* the picture is still the picture: a row that cannot be marked costs the bar, not the send */
+      Log.w(TAG, "the attachment's transfer state could not be written", t)
     }
   }
 

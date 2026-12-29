@@ -140,6 +140,10 @@ object MediaSendBridge {
 
                     uploader.send(attachment) { state ->
                         Trace.mark("media.send." + state.state.name.lowercase(Locale.US))
+                        /* THE CONTROLS OVER THE PICTURE FOLLOW THE UPLOAD, NOT THE FAILURE. Until this
+                           line, the row stayed DONE for the whole send, so Signal's transfer bar had
+                           nothing to draw and only appeared once the row had failed. */
+                        if (localId != null) MediaOutbox.markTransfer(localId, state.state)
                         /* one row per state change, not per progress tick: the bytes of a 20 MB clip
                            arrive in a hundred updates and a hundred identical rows help nobody */
                         if (state.state != UploadState.State.UPLOADING) {
