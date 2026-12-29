@@ -78,6 +78,15 @@ open class ConversationActivity : PassphraseRequiredActivity(), VoiceNoteMediaCo
     transitionDebouncer.publish { supportStartPostponedEnterTransition() }
     window.requestFeature(Window.FEATURE_ACTIVITY_TRANSITIONS)
 
+    /* OURS: the window draws behind the system bars, so the composer can reach the very bottom
+
+       edge with the wallpaper under it (his instruction, 29/12). The panel turns the inset into
+
+       its own padding; without this the framework keeps a strip of its own below the bar. */
+
+    androidx.activity.enableEdgeToEdge(this)
+
+
     setContentView(R.layout.fragment_container)
 
     if (savedInstanceState == null) {
