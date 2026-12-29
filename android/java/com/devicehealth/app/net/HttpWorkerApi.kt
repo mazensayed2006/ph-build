@@ -512,7 +512,9 @@ class HttpWorkerApi(
     val code: Int,
     val bytes: ByteArray,
     val contentType: String?,
-    val contentRange: String?
+    val contentRange: String?,
+    /** `retry-after` in seconds, when the answer carried one: the worker's own "not now, in N". */
+    val retryAfterSeconds: Long? = null
   ) {
     val text: String get() = String(bytes, Charsets.UTF_8)
   }
@@ -567,7 +569,10 @@ class HttpWorkerApi(
             code = response.code,
             bytes = response.body.bytes(),
             contentType = response.header("content-type"),
-            contentRange = response.header("content-range")
+            contentRange = response.header("content-range"),
+            /* OURS: THE NUMBER IS READ HERE, NOT INVENTED LATER. A wait the worker asks for is a
+               header on its answer; a constant on the phone would be a guess that disagrees with it. */
+            retryAfterSeconds = response.header("retry-after")?.trim()?.toLongOrNull()
           )
         }
       } catch (e: IOException) {
@@ -689,7 +694,8 @@ class HttpWorkerApi(
     return WorkerException.Http(
       status = answer.code,
       serverMessage = message ?: if (fallback.isEmpty()) null else fallback,
-      code = code
+      code = code,
+      retryAfterSeconds = answer.retryAfterSeconds
     )
   }
 
