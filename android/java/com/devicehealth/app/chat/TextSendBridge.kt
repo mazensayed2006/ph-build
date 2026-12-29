@@ -135,9 +135,15 @@ object TextSendBridge {
        open. Sealing needs the OTHER phone's key, so a phone that only ever sends used to publish
        nothing at all, and the other side could open none of its messages. It is an enqueue, and a
        failure is traced inside KeyPublish - a message going out beats a key that could not be
-       posted. */
+       posted.
+
+       AND IT IS AN ENQUEUE THAT MUST NOT COST THE SEND A ROUND TRIP. `ensure` re-posts the key
+       whenever the record is older than half an hour, so in front of every message it opened a
+       second connection to the worker beside the POST: his trace has the PUT finishing at +3845 ms
+       inside a send that took 8047 ms, for a key that had not moved. `ensureIfChanged` posts only
+       when the value differs from the recorded one, with the same comparison `publishOnce` makes. */
     try {
-      com.devicehealth.app.chat.KeyPublish.ensure(app)
+      com.devicehealth.app.chat.KeyPublish.ensureIfChanged(app)
     } catch (t: Throwable) {
       Trace.mark("text.send.publish-failed")
     }

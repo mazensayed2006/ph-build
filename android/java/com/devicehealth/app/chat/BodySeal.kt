@@ -151,6 +151,14 @@ object BodySeal {
   @Volatile
   var testCipher: ((Context, String?) -> Sealed)? = null
 
+  /**
+   * OURS: the peer-key call, replaced in tests. The same convention as [testReader] and [testCipher]:
+   * one hook per thing this object asks the outside world for, so a test can count the asks and hold
+   * one open without a network.
+   */
+  @Volatile
+  var testPeerFetch: ((Context) -> String?)? = null
+
   /** True for a body this build sealed, or the previous build did. */
   fun isOurs(body: String?): Boolean =
     body != null && (body.startsWith(TAG) || body.startsWith(LEGACY_OURS)
@@ -443,10 +451,27 @@ object BodySeal {
    * key (in the sealed blob the recovery code already reads) and the other phone's public key from
    * `GET /api/keys`.
    */
-  private fun cipher(context: Context, allowFetch: Boolean = true): MediaCipher? = synchronized(this) {
+  /**
+   * THE CACHE IS THE ONLY THING THE MONITOR PROTECTS.
+   *
+   * It used to protect the `/api/keys` call as well - the whole derivation sat inside
+   * `synchronized(this)` and the network call went out from in there. Everything that touches the
+   * key therefore queued behind whatever was fetching it: the send's seal, the chat-open
+   * `MediaPipeline.prepare`, and `forget`/`adopt` from the publish. His trace shows what that costs -
+   * a key derive on the `media-key` thread took 3.5 s while a send waited, and the send is the one
+   * thing he can feel.
+   *
+   * So: read the cache under the monitor, fetch outside it, and make every caller waiting for the
+   * same fetch join one call ([peerKeyOnce]) instead of starting its own. Nothing is held across a
+   * network call, so a caller that needs no key (a held cipher, a `forget`, an `adopt`) never waits
+   * for one that does.
+   */
+  private fun cipher(context: Context, allowFetch: Boolean = true): MediaCipher? {
     val now = System.currentTimeMillis()
-    val held = cipher
-    if (held != null && now - cipherAt < TTL_MS) return held
+    synchronized(this) {
+      val held = cipher
+      if (held != null && now - cipherAt < TTL_MS) return held
+    }
 
     /* no fetch when the caller said so: the write path asks for a key it already has, and a body
        with no key is stored as waiting rather than held up behind a request */
@@ -465,9 +490,82 @@ object BodySeal {
       return null
     }
 
-    val peer = try {
-      // main-thread-ok: reached through BodySeal.seal from TextSendBridge.send, which runs on SignalExecutors.BOUNDED_IO
-      runBlocking { HttpWorkerApi.forApp(context).peerPublic() }
+    val peer = peerKeyOnce(context)
+    if (peer.isNullOrEmpty()) {
+      /* the call itself failed: [peerKeyOnce] already said so and recorded when */
+      if (fetchFailedAt == 0L) {
+        Trace.mark("body.key.no-peer")
+        /* the other phone has published nothing: nothing to derive from, and no cipher call is made */
+        KeyDiag.missing(context, "no-peer-key")
+      }
+      return null
+    }
+
+    synchronized(this) {
+      /* ANOTHER THREAD MAY HAVE FINISHED THIS WHILE WE WAITED ON THE FLIGHT: take its cipher rather
+         than deriving a second one from the same key */
+      val again = cipher
+      val madeAt = System.currentTimeMillis()
+      if (again != null && madeAt - cipherAt < TTL_MS) return again
+
+      /* which published key this cipher belongs to: the seal path asks the pin about exactly this
+         value, so a key that moved after the cache was filled is caught at the next seal */
+      lastPeerPub = peer
+
+      val made = MediaCipher.forPeer(context, peer)
+      if (made != null) {
+        cipher = made
+        cipherAt = madeAt
+      } else {
+        /* a peer key was there and the derivation still produced nothing: say which half was missing */
+        val reason = when {
+          !com.devicehealth.app.RecoveryStore.hasIdentity(context) -> "no-identity"
+          com.devicehealth.app.RecoveryStore.identityPrivateJwk(context).orEmpty().isEmpty() -> "identity-unavailable"
+          else -> "no-cipher"
+        }
+        KeyDiag.missing(context, reason)
+      }
+      return made
+    }
+  }
+
+  /* ONE `/api/keys` IN FLIGHT FOR THE WHOLE PROCESS.
+
+     Two callers that want the key at the same moment - the send's seal and the chat-open prepare are
+     exactly that pair - used to serialise behind the object monitor and each pay their own round
+     trip. One [java.util.concurrent.FutureTask] is published here; whoever arrives first runs it on
+     its own thread, and everyone else joins it with `get()`. No pool, no lock held across the call,
+     and the count of `/api/keys` requests for a burst of callers is one. */
+  private val peerFlightLock = Any()
+  @Volatile
+  private var peerFlight: java.util.concurrent.FutureTask<String?>? = null
+
+  /** How long a caller that joined someone else's fetch waits for it before giving up on this pass. */
+  private const val PEER_FETCH_WAIT_MS = 30_000L
+
+  private fun peerKeyOnce(context: Context): String? {
+    val hook = testPeerFetch
+    val task: java.util.concurrent.FutureTask<String?>
+    synchronized(peerFlightLock) {
+      val running = peerFlight
+      if (running != null && !running.isDone) {
+        task = running
+      } else {
+        task = java.util.concurrent.FutureTask<String?> {
+          if (hook != null) {
+            hook(context)
+          } else {
+            // main-thread-ok: reached through BodySeal.seal from TextSendBridge.send, which runs on SignalExecutors.BOUNDED_IO, and refused on the main thread above
+            runBlocking { HttpWorkerApi.forApp(context).peerPublic() }
+          }
+        }
+        peerFlight = task
+      }
+    }
+    /* the first caller here runs it; a second one returns from run() at once and waits below */
+    task.run()
+    return try {
+      task.get(PEER_FETCH_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
     } catch (t: Throwable) {
       Trace.mark("body.key.call-failed")
       /* A CALL THAT FAILED IS NOT A KEY THAT DOES NOT EXIST. The retry pass counted this as an
@@ -478,32 +576,11 @@ object BodySeal {
       KeyDiag.missing(context, "call-failed")
       null
     }
-    if (peer.isNullOrEmpty()) {
-      Trace.mark("body.key.no-peer")
-      /* the other phone has published nothing: nothing to derive from, and no cipher call is made */
-      KeyDiag.missing(context, "no-peer-key")
-      return null
-    }
-    fetchFailedAt = 0L
-    /* which published key this cipher belongs to: the seal path asks the pin about exactly this
-       value, so a key that moved after the cache was filled is caught at the next seal */
-    lastPeerPub = peer
-
-    val made = MediaCipher.forPeer(context, peer)
-    if (made != null) {
-      cipher = made
-      cipherAt = now
-    } else {
-      /* a peer key was there and the derivation still produced nothing: say which half was missing */
-      val reason = when {
-        !com.devicehealth.app.RecoveryStore.hasIdentity(context) -> "no-identity"
-        com.devicehealth.app.RecoveryStore.identityPrivateJwk(context).orEmpty().isEmpty() -> "identity-unavailable"
-        else -> "no-cipher"
-      }
-      KeyDiag.missing(context, reason)
-    }
-    made
   }
+
+  /** OURS: the flight itself, for a test that counts fetches. Same convention as [testPeerFetch]. */
+  @JvmStatic
+  fun peerKeyOnceForTest(context: Context): String? = peerKeyOnce(context)
 
   /** A burst of sends starts one warm, not ten. */
   @Volatile

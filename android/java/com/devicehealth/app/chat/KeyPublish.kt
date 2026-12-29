@@ -63,7 +63,20 @@ object KeyPublish {
    * published keeps quiet across launches, and a phone whose identity blob was replaced publishes
    * the new one the first time it opens the chat.
    */
-  fun ensure(context: Context) = attempt(context.applicationContext, 0)
+  fun ensure(context: Context) = attempt(context.applicationContext, 0, false)
+
+  /**
+   * OURS: the same call for the send path, where a repeat publish is not worth a round trip.
+   *
+   * `ensure` posts the key again once [FRESH_MS] has passed, which is right at launch - it is the
+   * only way to find out the worker's store was wiped - and wrong in front of a message. His trace
+   * has the PUT finishing at +3845 ms inside a send that took 8047 ms, for a key that had not moved.
+   * This asks for the publish only when the value differs from the one recorded, which is the same
+   * comparison `publishOnce` makes, made in the same place: one answer, not two that can disagree.
+   * A phone that has never published (no record) still publishes here, and a key that changed still
+   * goes up before the message that depends on it.
+   */
+  fun ensureIfChanged(context: Context) = attempt(context.applicationContext, 0, true)
 
   /**
    * OURS: the token is written by sign-in and read here, and a call that lands in the gap between
@@ -74,7 +87,7 @@ object KeyPublish {
    * Three tries, two seconds apart, and then it says so and stops. Not a loop: after that the
    * chat-open and first-send calls are what carry it.
    */
-  private fun attempt(app: Context, tryNumber: Int) {
+  private fun attempt(app: Context, tryNumber: Int, changedOnly: Boolean) {
     val account = try { WebSession.sessionToken(app) } catch (t: Throwable) { "" }
     if (account.isEmpty()) {
       if (tryNumber >= 2) {
@@ -84,32 +97,32 @@ object KeyPublish {
       Trace.mark("key.publish.no-token-yet try=" + tryNumber)
       try {
         android.os.Handler(android.os.Looper.getMainLooper())
-          .postDelayed({ attempt(app, tryNumber + 1) }, 2000L)
+          .postDelayed({ attempt(app, tryNumber + 1, changedOnly) }, 2000L)
       } catch (t: Throwable) {
         Trace.mark("key.publish.no-session")
       }
       return
     }
     if (publishedFor.get() == account) return
-    worker.execute { publish(app, account) }
+    worker.execute { publish(app, account, changedOnly) }
   }
 
   /** True while one publish is in flight, so the callers that fire together post one key, not four. */
   private val publishing = java.util.concurrent.atomic.AtomicBoolean(false)
 
-  private fun publish(context: Context, account: String) {
+  private fun publish(context: Context, account: String, changedOnly: Boolean) {
     if (!publishing.compareAndSet(false, true)) {
       Trace.mark("key.publish.in-flight")
       return
     }
     try {
-      publishOnce(context, account)
+      publishOnce(context, account, changedOnly)
     } finally {
       publishing.set(false)
     }
   }
 
-  private fun publishOnce(context: Context, account: String) {
+  private fun publishOnce(context: Context, account: String, changedOnly: Boolean) {
     /* THE GUARD BELONGS INSIDE THE TASK, NOT ONLY IN ensure().
        `ensure` checks publishedFor and then enqueues, so two callers in the same second - the chat
        opening and the media pipeline, which is exactly what his trace shows - both see "not yet
@@ -174,6 +187,15 @@ object KeyPublish {
 
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val same = prefs.getString(KEY, "") == wire
+
+    /* THE SEND PATH ASKS ONLY FOR A CHANGE. Same `same` as the branch below, so the two answers
+       cannot disagree: a value that did not move is not posted in front of a message, and the
+       launch's own `ensure` is still what re-posts it after FRESH_MS. The "already published"
+       mark is deliberately NOT set here - only a path that actually posted may claim it. */
+    if (same && changedOnly) {
+      Trace.mark("key.publish.unchanged")
+      return
+    }
 
     /* unchanged and recently sent: nothing to tell the server */
     if (same && System.currentTimeMillis() - prefs.getLong(KEY_AT, 0L) < FRESH_MS) {
