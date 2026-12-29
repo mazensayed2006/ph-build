@@ -348,7 +348,11 @@ jobs:
               verdict = "TRUNCATED"
               print("TRUNCATED: %d of %d classes reported, no result file for: %s"
                     % (len(reported), total, ", ".join(missing[:15])))
-          elif crashes != baseline:
+          elif crashes > baseline:
+              # A CRASH THAT WENT DOWN IS NOT A REGRESSION. The comparison used to be != , so a run
+              # with zero crashes against a baseline of one came back CRASH_CHANGED - gate 52599003981
+              # was red for having FEWER crashes than the baseline. More than the baseline fails; the
+              # baseline is a ceiling, not an equality.
               verdict = "CRASH_CHANGED"
           print("UNIT_VERDICT=%s (%d of %d classes, %d ran, %d failed, %d errors, %d crashes)"
                 % (verdict, len(reported), total, ran, failed, errors, crashes))
