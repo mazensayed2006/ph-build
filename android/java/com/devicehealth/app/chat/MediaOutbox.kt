@@ -388,6 +388,17 @@ object MediaOutbox {
     UploadState.State.CANCELLED -> AttachmentTable.TRANSFER_PROGRESS_FAILED
   }
 
+  /** The attachment row this message drew, so a progress event can name the same object the view holds. */
+  fun attachmentFor(localId: Long): org.thoughtcrime.securesms.attachments.Attachment? {
+    if (localId <= 0L) return null
+    return try {
+      SignalDatabase.attachments.getAttachmentsForMessage(localId).firstOrNull()
+    } catch (t: Throwable) {
+      Log.w(TAG, "the attachment row could not be read for the progress", t)
+      null
+    }
+  }
+
   /** writes the transfer state the controls read. One column, one row, on every state change. */
   fun markTransfer(localId: Long, state: UploadState.State) {
     if (localId <= 0L) return
@@ -404,6 +415,36 @@ object MediaOutbox {
     } catch (t: Throwable) {
       /* the picture is still the picture: a row that cannot be marked costs the bar, not the send */
       Log.w(TAG, "the attachment's transfer state could not be written", t)
+    }
+  }
+
+  /**
+   * THE BYTES, IN THE ONE SHAPE THE VIEW ALREADY LISTENS FOR.
+   *
+   * `TransferControlView.onPartProgress` updates the bar from `PartProgressEvent` on the default bus,
+   * keyed by the attachment object it is drawing. Our uploader reports sent/total on every chunk, so
+   * the same event is published for the row this send created - the percentage then comes from the
+   * upload itself, not from a timer or a guess. A message with no attachment row (the store refused
+   * it) publishes nothing: there is nothing on screen to fill.
+   */
+  fun publishProgress(localId: Long, sent: Long, total: Long) {
+    if (localId <= 0L) return
+    publishProgress(attachmentFor(localId) ?: return, sent, total)
+  }
+
+  /** the same event for a caller that already holds the attachment - the one the view is drawing. */
+  fun publishProgress(attachment: org.thoughtcrime.securesms.attachments.Attachment, sent: Long, total: Long) {
+    try {
+      org.signal.core.util.eventbus.EventBus.default.post(
+        org.thoughtcrime.securesms.events.PartProgressEvent(
+          attachment,
+          org.thoughtcrime.securesms.events.PartProgressEvent.Type.NETWORK,
+          total,
+          sent
+        )
+      )
+    } catch (t: Throwable) {
+      /* a bar that cannot be filled never costs the send */
     }
   }
 
