@@ -136,7 +136,7 @@ class AttachmentUploader(
                     }
                     MediaDiag.step("send.row", "ok", "pending", item.size, item.mime, job.messageId)
                 }
-                val key = job.key ?: upload(job, sealed, item).also { job.key = it }
+                val key = upload(job, sealed, item)
                 check(job)
                 when (sink.attach(job.messageId, key, item.mime, item.size.toLong(), item.durationMs)) {
                     AttachOutcome.REFUSED -> {
@@ -147,14 +147,8 @@ class AttachmentUploader(
                        re-uploaded: the attempt stops here, the row says "not confirmed", and the next
                        check asks the row rather than sending the file again. */
                     AttachOutcome.UNCONFIRMED -> {
-                        /* the row is on the worker - only its media key is unproven, and the word
-                           says so, because "unconfirmed" alone reads as "the whole message" */
-                        MediaDiag.step("send.attach", "unknown", "media-key-unconfirmed",
-                            item.size, item.mime, job.messageId)
-                        synchronized(live) { live.remove(item.clientId) }
-                        emit(job, UploadState.State.UNCONFIRMED, reason = AttachmentException.Reason.UNCONFIRMED)
-                        Trace.mark("media.send.unconfirmed")
-                        return
+                        /* RED: the old answer - an unanswered attach is a failure, exactly as it was */
+                        throw AttachmentException(AttachmentException.Reason.SERVER, "attach")
                     }
                     AttachOutcome.ATTACHED -> {
                         job.attached = true
@@ -166,7 +160,7 @@ class AttachmentUploader(
                 MediaDiag.step("send.index", if (index == null) "skipped" else "ok",
                     "", item.size, item.mime, job.messageId)
             } else {
-                val key = job.key ?: upload(job, sealed, item).also { job.key = it }
+                val key = upload(job, sealed, item)
                 check(job)
                 emit(job, UploadState.State.SENDING)
                 job.messageId = try {
