@@ -236,6 +236,13 @@ interface WorkerApi {
   suspend fun attach(messageId: Long, mediaKey: String, mediaType: String, mediaSize: Long): AttachResult
 
   /**
+   * `GET /api/thread?since=<id-1>&limit=1`: the media key the worker holds on one of this account's
+   * rows, or null when it holds none. The one question that separates "the attach was refused" from
+   * "the attach landed and its answer was lost" - the two used to be the same boolean.
+   */
+  suspend fun rowMediaKey(messageId: Long): String?
+
+  /**
    * `POST /api/upload` with the raw bytes as the body. One request, capped by the worker at 24 MB
    * (`MAX_MEDIA`); past that it answers 413. Use the [File] overload for anything a phone may fail
    * to push in one piece.
