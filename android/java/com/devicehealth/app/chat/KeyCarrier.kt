@@ -334,11 +334,34 @@ object KeyCarrier {
    * key and older messages will not open on it, and only then is one made. `IdentityKey.publicB64`
    * is what makes the pair (IdentityKey.make); the publish follows in NativeLogin.saveSession, and
    * the envelope written below is sealed around the new key.
+   *
+   * OURS, and the reason this is not one line: A NEW KEY IS MADE ONLY WHEN THE ACCOUNT IS KNOWN TO
+   * HAVE NONE. The dialog is offered when `settle()` could not ask the worker, so a network blip at
+   * sign-in put a primary button in front of a person whose account may well have a key - and this
+   * call then minted and published over it, which is the 27/12 re-mint with a smaller window. So the
+   * question is asked again here, as a real request (`publishedKeyState` opens its own connection and
+   * keeps nothing):
+   *   - 1, the other phone has a published key: mint nothing, and answer `needs-code` so the screen
+   *     says what the account screen's restore row does;
+   *   - 0, nothing published: the pair is this phone's to make, which is the case this exists for;
+   *   - -1, still cannot ask: mint nothing, and say `unknown`. A key made on a guess is the failure
+   *     this whole path is about.
    */
   fun settleWithNewKey(context: Context): String {
     val app = context.applicationContext
     ensureAccountIdentity(app)
     if (!hasIdentity(app)) {
+      when (publishedKeyState(app)) {
+        1 -> {
+          Trace.mark("identity.mint.refused reason=published-key")
+          return "needs-code"
+        }
+        0 -> { /* nothing published: the pair is this phone's to make */ }
+        else -> {
+          Trace.mark("identity.mint.refused reason=unknown")
+          return "unknown"
+        }
+      }
       try {
         IdentityKey.publicB64(app)
         Trace.mark("carrier.minted")
