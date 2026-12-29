@@ -71,7 +71,7 @@ public class NativeSettingsActivity extends Activity {
         } catch (Throwable t) {}
         if (!NativeSettings.ENABLED) { finish(); return; }
 
-        origin = NativeSettings.originOf(Endpoints.BASE);
+        origin = NativeSettings.originOf(Endpoints.base());
 
         boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
@@ -341,7 +341,7 @@ public class NativeSettingsActivity extends Activity {
                 toast(R.string.native_settings_store_failed);
                 return;
             }
-            NativeSettings.startWatch(this, token, Endpoints.BASE);
+            NativeSettings.startWatch(this, token, Endpoints.base());
             toast(R.string.native_settings_alerts_on);
             paintServiceSoon();
             return;
@@ -404,7 +404,7 @@ public class NativeSettingsActivity extends Activity {
         if (issue == NativeSettings.ISSUE_SERVICE) {
             String token = NativeSettings.read(this, NativeSettings.KEY_TOKEN);
             if (token.length() == 0) { toast(R.string.native_settings_session); return; }
-            NativeSettings.startWatch(this, token, Endpoints.BASE);
+            NativeSettings.startWatch(this, token, Endpoints.base());
             paintServiceSoon();
             return;
         }
