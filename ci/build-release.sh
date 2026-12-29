@@ -128,7 +128,7 @@ cd "$REPO/android" || fail "cannot enter $REPO/android"
 # A GATE BUILD SKIPS IT, A DELIVERY BUILD NEVER DOES. Measured in run 51863991193: the harness is
 # 5.5 of the build step's 12.5 minutes, and the gate build exists only to hand the emulator an
 # artifact - the same source is harnessed on the delivery build before anything ships, and the
-# compile gate has already run on it. PH_HARNESS=off is set by build.yml for the x86_64 gate matrix
+# compile gate has already run on it. PH_HARNESS=off is set by gate.yml for the x86_64 gate matrix
 # entry only; the arm64 entry that ships keeps it on. The skip is printed, never silent.
 echo "== harness (android/harness.sh --variant debug)" >> "$LOG"
 # debug, not release: this module has no :app:testReleaseUnitTest task at all, and the harness tests

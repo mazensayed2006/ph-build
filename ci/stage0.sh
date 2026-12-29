@@ -42,7 +42,7 @@
 # Measured on the x86_64 build of 34e3d77c (run 51827228733): neither happens. SignalDatabase opens,
 # the incoming observer runs, the sign-in form and the PIN keypad both render, and errors.log is
 # empty. So: anything that touches native crypto must be gated on an x86_64 build, not on the arm64
-# one that ships. Make one with the `abi: x86_64` input on build.yml (PH_ABI is also honoured by
+# one that ships. Make one with the `abi: x86_64` input on gate.yml (PH_ABI is also honoured by
 # ci/build-release.sh in the tree, which is the copy a build branch actually runs); its release tag
 # carries `-x86_64` so it can never be mistaken for a delivery build. A result from an arm64 APK on
 # this emulator is evidence about the translation, not about the app.

@@ -34,10 +34,10 @@ fi
 python3 - "$SHA" <<'PY'
 import re, sys
 sha = sys.argv[1]
-p = '.github/workflows/build.yml'
+p = '.github/workflows/gate.yml'
 s = open(p, encoding='utf-8').read()
 if not re.search(r'SOURCE_SHA: [0-9a-f]{40}', s):
-    raise SystemExit('SOURCE_SHA not found in build.yml')
+    raise SystemExit('SOURCE_SHA not found in gate.yml')
 s2 = re.sub(r'SOURCE_SHA: [0-9a-f]{40}', 'SOURCE_SHA: ' + sha, s, count=1)
 if s2 != s:
     open(p, 'w', encoding='utf-8').write(s2)

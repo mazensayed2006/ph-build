@@ -16,8 +16,8 @@ TOKEN="${PH_APP_TOKEN:-}"
 
 [ -n "$TOKEN" ] || { echo "TREE_SYNC=SKIPPED (no PH_APP_TOKEN in this run)"; exit 0; }
 
-SHA=$(grep -oE 'SOURCE_SHA: [0-9a-f]{40}' .github/workflows/build.yml | head -1 | awk '{print $2}')
-[ -n "$SHA" ] || { echo "TREE_SYNC=FAILED (no SOURCE_SHA in build.yml)"; exit 1; }
+SHA=$(grep -oE 'SOURCE_SHA: [0-9a-f]{40}' .github/workflows/gate.yml | head -1 | awk '{print $2}')
+[ -n "$SHA" ] || { echo "TREE_SYNC=FAILED (no SOURCE_SHA in gate.yml)"; exit 1; }
 echo "SOURCE_SHA=$SHA"
 
 WORK=$(mktemp -d)
