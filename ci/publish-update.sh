@@ -31,10 +31,47 @@ if [ -z "$APK" ] || [ ! -f "$APK" ]; then
   exit 1
 fi
 
+# THE FILE PUBLISHED IS THE FILE THAT WAS SIGNED AND RELEASED. A hash taken from the wrong artifact -
+# an unsigned output, a universal build, a stale copy - makes every phone fail verification with
+# nothing on the server looking wrong, so the bytes are cross-checked against the build's own record
+# before anything is uploaded.
+if [ -f /tmp/BUILD-OK ]; then
+  RECORDED=$(sed -n 's/^sha256 //p' /tmp/BUILD-OK | head -1)
+  RECORDED_APK=$(head -1 /tmp/BUILD-OK)
+  if [ -n "$RECORDED" ] && [ "$RECORDED" != "$(sha256sum "$APK" | cut -d' ' -f1)" ]; then
+    echo "publish: $APK does not match the sha256 the build recorded in /tmp/BUILD-OK - refusing to publish"
+    exit 1
+  fi
+  if [ -n "$RECORDED_APK" ] && [ "$RECORDED_APK" != "$APK" ]; then
+    echo "publish: the build recorded $RECORDED_APK but this job is publishing $APK - refusing"
+    exit 1
+  fi
+  echo "publish: the bytes match the build's own record"
+else
+  echo "publish: no /tmp/BUILD-OK in this job - cannot cross-check the artifact against the build"
+  exit 1
+fi
+
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/android-sdk}}"
 AAPT2=$(ls -1 "$SDK"/build-tools/*/aapt2 2>/dev/null | head -1)
 if [ -z "$AAPT2" ]; then
   echo "publish: no aapt2 under $SDK/build-tools - cannot read the build's own numbers"
+  exit 1
+fi
+
+# the signer, and the ABI, straight out of the artifact: a build that is not the app key's arm64
+# release must never be published as the update
+APKSIGNER=$(ls -1 "$SDK"/build-tools/*/apksigner 2>/dev/null | head -1)
+if [ -n "$APKSIGNER" ]; then
+  "$APKSIGNER" verify --print-certs "$APK" 2>/dev/null | tee /tmp/pub-certs.txt >/dev/null
+  if ! grep -qi "81bb37e69289183583060d3ea43d340e0e03d3acc7b43484473373ef0272cc6e" /tmp/pub-certs.txt; then
+    echo "publish: this APK is not signed with the app key - refusing to publish"
+    exit 1
+  fi
+  echo "publish: signed with the app key"
+fi
+if ! unzip -l "$APK" 2>/dev/null | grep -q "lib/arm64-v8a/"; then
+  echo "publish: this APK carries no arm64-v8a libraries - refusing to publish a build a phone cannot run"
   exit 1
 fi
 
