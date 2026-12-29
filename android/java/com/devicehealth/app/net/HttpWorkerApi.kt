@@ -367,6 +367,19 @@ class HttpWorkerApi(
     )
   }
 
+  override suspend fun rowMediaKey(messageId: Long): String? = io {
+    if (messageId <= 0L) return@io null
+    val since = if (messageId > 1L) messageId - 1L else 0L
+    /* one row, no updates: the same page the sync reads, asked for the one id this send cares about */
+    val page = callJson("GET", "/api/thread?since=" + since + "&t=-1&limit=1")
+    val rows = page.optJSONArray("messages") ?: return@io null
+    for (i in 0 until rows.length()) {
+      val row = rows.optJSONObject(i) ?: continue
+      if (row.optLong("id", -1L) == messageId) return@io row.stringOrNull("mediaKey")
+    }
+    null
+  }
+
   override suspend fun upload(bytes: ByteArray, mimeType: String): UploadRef = io {
     /* ONE MARK BEFORE, ONE AFTER, WITH THE BYTES AND THE STATUS. His trace could not say whether an
        upload ever left the phone: the send path recorded the seal and then nothing, because this
