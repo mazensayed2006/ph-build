@@ -103,4 +103,8 @@ jobs:
           done
           echo "=== gradle tail"
           tail -40 /tmp/t.log
-          exit 0
+          # THE RUN'S CONCLUSION IS GRADLE'S. It used to end with `exit 0`, so a red test produced a
+          # green run: the tick said success whatever happened, and every "it was green" read off
+          # this workflow was worth nothing. The diagnostics above still print on the way out, so a
+          # red proof stays readable in the log; what changed is that the run now says red.
+          exit $status
