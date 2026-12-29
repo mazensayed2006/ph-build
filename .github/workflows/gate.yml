@@ -34,6 +34,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # OURS (30/12): the workflow's own shell, checked before the twenty-minute build instead of
+      # after it. The release step shipped with backticks inside a notes string, which the shell read
+      # as command substitution; compile, tree-sync and the unit suite all passed and the failure
+      # landed in the last step of the apk job. This takes two seconds.
+      - name: the workflow's run blocks are valid shell, and carry no backticks
+        run: python3 ci/workflow-guard.py .github/workflows/gate.yml
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -524,7 +531,7 @@ jobs:
           SHA=$(sha256sum /tmp/final.apk | cut -d' ' -f1)
           if [ "${{ matrix.abi }}" = "arm64-v8a" ]; then TAG="apk-$SOURCE_SHA"; else TAG="apk-$SOURCE_SHA-${{ matrix.abi }}"; fi
           NOTES="DELIVERY BUILD - signed with the app key (cert SHA-256 81bb37e69289183583060d3ea43d340e0e03d3acc7b43484473373ef0272cc6e, the same key every installed copy has). source $SOURCE_SHA, build tree ${GITHUB_SHA:0:8}, $SIZE bytes, sha256 $SHA. abi ${{ matrix.abi }}."
-          NOTES="$NOTES"$'\n\n'"The crash header reads `sha <x> tree <y>`. x is BuildConfig.GIT_SHA, which CI sets to SOURCE_SHA, the source commit this release is tagged with; y is BuildConfig.TREE_SHA, the short sha of the build tree commit the APK was assembled in. Quote both when a header is read: they name different commits and neither substitutes for the other."
+          NOTES="$NOTES"$'\n\n'"The crash header reads: sha <x> tree <y>. x is BuildConfig.GIT_SHA, which CI sets to SOURCE_SHA, the source commit this release is tagged with; y is BuildConfig.TREE_SHA, the short sha of the build tree commit the APK was assembled in. Quote both when a header is read: they name different commits and neither substitutes for the other."
           TITLE="phone-health ${SOURCE_SHA:0:8} - delivery build (${{ matrix.abi }})"
           # a re-run of the same tree must not fail on its own earlier release: replace the asset and
           # the notes instead of trying to create a tag that is already there.
