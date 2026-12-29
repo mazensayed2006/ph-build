@@ -35,7 +35,11 @@
     <style name="Theme.PhoneHealth.TheirViews" parent="Signal.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/signal_colorSurface</item>
         <item name="android:statusBarColor">@color/signal_colorSurface</item>
-        <item name="android:navigationBarColor">@color/signal_colorSurface</item>
+        <!-- OURS: the navigation bar is transparent, not a painted strip. The white band under the
+             composer was this attribute - the theme painted @color/signal_colorSurface there - and no
+             amount of edge-to-edge in the activity can show the chat background through a strip the
+             theme fills itself. Clearing it is what lets the chat reach the bottom edge. -->
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">@bool/ph_light_status_bar</item>
         <!-- OURS: their light and dark base themes both set this (bubble_themes.xml:424,520) and
              the four contact_search_* rows ask for it by name; a theme of ours that does not

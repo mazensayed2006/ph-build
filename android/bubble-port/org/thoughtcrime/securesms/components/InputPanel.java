@@ -86,6 +86,23 @@ public class InputPanel extends ConstraintLayout
                ConversationStickerSuggestionAdapter.EventListener
 {
 
+    /**
+     * OURS: the bar owns the navigation-bar inset instead of sitting above a painted band.
+     *
+     * The composer is meant to reach the very bottom edge with the wallpaper running under it (his
+     * instruction, 29/12). That only works if the window draws behind the system bars and the panel
+     * turns the inset into its own padding - otherwise the framework keeps a strip of its own colour
+     * below the bar and the bar stops short of the edge, which is the thing he objected to. The inset
+     * is consumed here so nothing above it gets padded twice.
+     */
+    @Override
+    public android.view.WindowInsets onApplyWindowInsets(android.view.WindowInsets insets) {
+        int bottom = insets.getInsets(android.view.WindowInsets.Type.navigationBars()).bottom;
+        setPadding(getPaddingLeft(), getPaddingTop(), getPaddingRight(), bottom);
+        return insets;
+    }
+
+
   private static final String TAG = Log.tag(InputPanel.class);
 
   private static final long QUOTE_REVEAL_DURATION_MILLIS = 150;
