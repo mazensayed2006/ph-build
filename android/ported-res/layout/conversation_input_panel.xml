@@ -5,7 +5,6 @@
     android:id="@+id/bottom_panel"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/signal_background_primary"
     android:clipChildren="false"
     android:clipToPadding="false">
 
@@ -141,7 +140,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         app:layout_constraintBottom_toBottomOf="@id/compose_bubble"
-        app:layout_constraintEnd_toStartOf="@id/attachment_barrier"
+        app:layout_constraintEnd_toStartOf="@id/composer_camera"
         app:layout_constraintStart_toEndOf="@id/emoji_toggle"
         android:visibility="visible"
         app:layout_constraintTop_toBottomOf="@id/compose_bubble_top_elements">
@@ -162,6 +161,39 @@
         </org.thoughtcrime.securesms.components.ComposeText>
 
     </FrameLayout>
+
+    <!-- OURS: the camera and the microphone live INSIDE the field, the way his reference has them:
+         emoji, the words, camera, mic, all inside the pill, with the accent plus outside it. They are
+         new views - `quick_camera_toggle` is in the attach drawer, not here - and they are constrained
+         to the pill's own end so the RTL layout puts the emoji at the right and these at the left
+         without a second layout. -->
+    <ImageButton
+        android:id="@+id/composer_camera"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/conversation_activity__quick_attachment_drawer_toggle_camera_description"
+        android:padding="8dp"
+        android:scaleType="fitCenter"
+        app:layout_constraintBottom_toBottomOf="@id/compose_bubble"
+        app:layout_constraintEnd_toStartOf="@id/composer_mic"
+        app:layout_constraintTop_toBottomOf="@id/compose_bubble_top_elements"
+        app:srcCompat="@drawable/symbol_camera_24"
+        app:tint="@color/signal_colorOnSurfaceVariant" />
+
+    <ImageButton
+        android:id="@+id/composer_mic"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/DraftDatabase_Draft_voice_note"
+        android:padding="8dp"
+        android:scaleType="fitCenter"
+        app:layout_constraintBottom_toBottomOf="@id/compose_bubble"
+        app:layout_constraintEnd_toStartOf="@id/attachment_barrier"
+        app:layout_constraintTop_toBottomOf="@id/compose_bubble_top_elements"
+        app:srcCompat="@drawable/ic_mic_24"
+        app:tint="@color/signal_colorOnSurfaceVariant" />
 
     <androidx.constraintlayout.widget.Barrier
         android:id="@+id/attachment_barrier"
@@ -263,7 +295,7 @@
         android:layout_marginTop="2dp"
         android:layout_marginEnd="14dp"
         android:layout_marginBottom="2dp"
-        android:background="@drawable/circle_tintable"
+        android:background="@drawable/ph_composer_plus"
         app:layout_constraintBottom_toBottomOf="@id/compose_bubble"
         app:layout_constraintEnd_toEndOf="parent">
 
@@ -278,7 +310,7 @@
             android:padding="9dp"
             android:scaleType="fitCenter"
             app:srcCompat="@drawable/symbol_plus_24"
-            app:tint="@color/conversation_send_button_tint" />
+            app:tint="@color/native_on_accent" />
 
         <ImageButton
             android:id="@+id/send_edit_button"

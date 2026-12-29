@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: the composer's field is a translucent pill over whatever is behind it, not a solid block on
+     a painted strip (his instruction, 29/12: "exactly that" of the Signal-shaped render). The alpha is
+     what lets the wallpaper read through; the blur is the platform's, applied by the panel on API 31+
+     and replaced by this colour alone below it. -->
 <shape
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
 
     <solid
-        android:color="@color/signal_colorSurfaceVariant" />
+        android:color="@color/ph_composer_pill" />
 
     <corners
-        android:radius="20dp" />
+        android:radius="24dp" />
 
 </shape>

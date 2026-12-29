@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: the accent disc that sits OUTSIDE the pill at the trailing end, holding the plus. His
+     reference: a filled circle in the accent colour, the pill's height, a small gap from the field.
+     The disc is the accent; the plus on it is drawn in the on-accent ink by the button's tint. -->
+<shape
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+
+    <solid
+        android:color="@color/native_accent" />
+
+</shape>
