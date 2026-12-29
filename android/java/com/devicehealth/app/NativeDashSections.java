@@ -99,6 +99,11 @@ final class NativeDashSections {
     private TextView peerNameView;
     private TextView peerStateView;
     private TextView peerUserValue;
+    /* OURS: the other account's username, as the last answer named it. Every command that acts on
+       the other phone sends it, so the worker resolves that account by name instead of falling back
+       to "the first other account" (src/api.js peerRowAdmin). Refreshed by paintPeer, so a rename
+       from this screen cannot leave a stale name behind the buttons. */
+    private String peerUsername = "";
     private TextView usageValue;
     private View usageBar;
 
@@ -348,6 +353,7 @@ final class NativeDashSections {
            showed "Unknown" because the store's recipient row is inserted from the ACI alone */
         if (peer != null) {
             com.devicehealth.app.chat.PeerName.remember(host, peer.optString("username", ""));
+            peerUsername = peer.optString("username", "");
         }
         column.addView(section(R.string.native_dash_other_phone), gap(24));
         column.addView(peerCard(peer), gap(10));
@@ -715,6 +721,7 @@ final class NativeDashSections {
         if (peer == null) { peerStateView.setText("\u2014"); return; }
         String name = peer.optString("displayName", "");
         String user = peer.optString("username", "");
+        if (user.length() > 0) peerUsername = user;
         if (peerNameView != null) {
             peerNameView.setText(name.length() == 0 ? (user.length() == 0 ? "\u2014" : user) : name);
         }
@@ -1800,11 +1807,18 @@ final class NativeDashSections {
     }
 
     /* the code: eight characters, an hour, once - shown to the person holding the phone and kept
-       nowhere after the sheet closes */
+       nowhere after the sheet closes.
+
+       OURS: it names the account. With no name the worker answers with a code for "the first other
+       account", which after a removal is not necessarily the other phone - and the phone that typed
+       it would pair to whatever account the worker picked. A screen that no longer knows which
+       account the other phone is has no code to issue, and says so. */
     private void provision() {
+        final String who = peerUsername;
+        if (who == null || who.length() == 0) { toast(R.string.native_dash_peer_missing); return; }
         new Thread(new Runnable() {
             public void run() {
-                final NativeProfile.Result r = NativeDash.provision(token);
+                final NativeProfile.Result r = NativeDash.provision(token, who);
                 host.runOnUiThread(new Runnable() {
                     public void run() {
                         if (r.kind != NativeProfile.OK || r.json == null) { toastText(message(r)); return; }
@@ -1929,14 +1943,25 @@ final class NativeDashSections {
                 .show();
     }
 
+    /* Remove the device. Named, for the same reason the code is: a revoke that cannot find the peer
+       must not remove the first other account instead. And it rebuilds the screen when it lands:
+       the worker drops the pairing with the device (src/api.js revoke -> unpaired), so the rows that
+       need a pairing are rows this screen can no longer offer, and `paired` is read once, when the
+       screen is built. Repainting the peer card alone left "Link a new device" and "Remove the
+       device" tappable on an account that had just stopped being paired. */
     private void revoke() {
+        final String who = peerUsername;
+        if (who == null || who.length() == 0) { toast(R.string.native_dash_peer_missing); return; }
         new Thread(new Runnable() {
             public void run() {
-                final NativeProfile.Result r = NativeDash.revoke(token);
+                final NativeProfile.Result r = NativeDash.revoke(token, who);
                 host.runOnUiThread(new Runnable() {
                     public void run() {
                         if (r.kind == NativeProfile.OK) {
                             toast(R.string.native_dash_revoke_done);
+                            /* the whole screen, from a fresh /api/me: the pairing is gone, so the row
+                               set is not the one that was built */
+                            if (reload != null) { reload.run(); return; }
                             loadPeer();
                             return;
                         }

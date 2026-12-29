@@ -22,6 +22,7 @@
   <string name="native_login_err_session">Session expired</string>
   <string name="native_login_err_network">Could not connect</string>
   <string name="native_login_key_elsewhere">This account already has a key. To bring it to this phone, open Account, then My recovery code, and enter your 24 words.</string>
+  <string name="native_login_could_not_check">Could not finish setting up this phone\'s key, so no key was made. Try again in a moment. If this phone is new, your key comes from Account, then My recovery code.</string>
   <string name="native_login_err_store">Could not save</string>
   <string name="native_mint_title">This phone gets a new key</string>
   <string name="native_mint_body">This phone will make a new key now. Older messages on this phone will not open after it. The other phone will ask you to accept the new key.</string>
@@ -249,6 +250,7 @@
   <string name="native_dash_online">Online now</string>
   <string name="native_dash_last_seen">Last seen %1$s</string>
   <string name="native_dash_peer_username">Username</string>
+  <string name="native_dash_peer_missing">There is no other account linked yet, so there is no code to issue. Invite it first.</string>
   <string name="native_dash_peer_password">Password</string>
   <string name="native_dash_peer_password_value">Change</string>
   <string name="native_dash_peer_username_title">Their username</string>
