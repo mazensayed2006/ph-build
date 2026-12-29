@@ -1,8 +1,11 @@
 package com.devicehealth.app.pair
 
 import android.content.Context
-import com.devicehealth.app.RecoveryStore
+import com.devicehealth.app.MediaCipher
 import com.devicehealth.app.Trace
+import org.thoughtcrime.securesms.recovery.RecoveryInstaller
+import org.thoughtcrime.securesms.recovery.RecoveryMaterial
+import org.thoughtcrime.securesms.recovery.RecoveryStoreBridge
 import java.math.BigInteger
 import java.security.KeyFactory
 import java.security.KeyPair
@@ -15,7 +18,6 @@ import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.ECPoint
 import java.security.spec.ECPublicKeySpec
-import java.security.spec.EllipticCurve
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyAgreement
@@ -23,18 +25,34 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * MOVING THIS PHONE'S IDENTITY TO ANOTHER PHONE, WITH A CODE AND NOTHING ELSE.
+ * MOVING THIS PHONE'S ACCOUNT TO ANOTHER PHONE, WITH A CODE AND NOTHING ELSE.
  *
  * His decision (27 Dec): the 24 words must not be the normal way onto a new device. The new phone
- * shows six digits; the old phone takes them once, seals its identity pair under a key derived from
- * the code AND from an ephemeral ECDH between the two phones, and leaves the sealed bytes where the
- * new phone can collect them once.
+ * shows six digits; the old phone takes them once, seals what a restore needs under a key derived
+ * from the code AND from an ephemeral ECDH between the two phones, and leaves the sealed bytes where
+ * the new phone can collect them once.
+ *
+ * WHAT TRAVELS, AND WHY IT IS NO LONGER JUST THE KEY. Until this change the payload was the app's
+ * identity pair alone: the new phone became the same key and nothing else, so it had no history key,
+ * no database secret and no profile key. It could open what the server still held and could not open
+ * the snapshot the old phone left. The payload is now the whole `RecoveryMaterial` - the same bytes
+ * the paper envelope carries - so six digits stand in for the 24 words, and the words stay for the
+ * case with no second phone at all, which is exactly the split he decided on.
  *
  * WHY SIX DIGITS ARE NOT THE LOCK. Six digits is a million guesses, so the code is never the key on
  * its own: the sealing key is HKDF over the ECDH secret of two ephemeral pairs, with the code in the
  * info. A person guessing the code still needs the new phone's ephemeral private half to derive
  * anything, and a person who photographs the code and holds the blob can open neither. The code
  * proves the two people are in the same room; the ECDH makes the bytes useless to everyone else.
+ * Nothing here may ever be "simplified" into a KDF over the digits: at 600,000 PBKDF2 rounds a
+ * million codes is minutes on one graphics card.
+ *
+ * AND THE TWO SCREENS HAVE TO AGREE. Carrying the material raises what a swapped box is worth: with
+ * the identity pair it was one key, now it is the password, the history key and the database secret.
+ * So the old phone shows twelve characters of the public it took out of the box, the new phone shows
+ * twelve characters of its own, and the person compares them before anything is sealed. `seal`
+ * refuses a fingerprint it was not given, so that confirmation is in the code path and not only in
+ * the screen - a screen can be edited, this cannot.
  *
  * WHAT THE WORKER SEES. A storage id (a hash of the code) and opaque bytes. It cannot open them, it
  * serves them once, and the phone deletes them on the first read; anything never read expires with
@@ -153,26 +171,49 @@ object PairHandover {
     return a.size - b.size
   }
 
-  /**
-   * The old phone's half: this phone's identity pair, sealed under the derived key.
-   *
-   * The payload is the identity as the blob holds it (`priv` JWK and `pub`), because that is exactly
-   * what the new phone has to write to become this phone. Envelope: `50 31 | nonce | ct||tag`, with
-   * the info string as AAD so a blob cannot be replayed as another kind of payload.
-   */
-  fun sealIdentity(context: Context, code: String, targetPublicB64: String, eph: KeyPair): ByteArray? {
+  /** Twelve hex characters of a SHA-256. Public values only; never a key. */
+  fun fingerprint(value: String): String {
     return try {
-      val priv = RecoveryStore.identityPrivateJwk(context)
-      val pub = RecoveryStore.identityPublic(context)
-      if (priv.isNullOrEmpty() || pub.isNullOrEmpty()) {
-        Trace.mark("pair.seal.no-identity")
-        return null
-      }
-      val payload = org.json.JSONObject().apply {
-        put("priv", priv)
-        put("pub", pub)
-      }.toString().toByteArray(Charsets.UTF_8)
+      val d = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
+      val sb = StringBuilder()
+      for (i in 0 until 6) sb.append(String.format("%02x", d[i]))
+      sb.toString()
+    } catch (t: Throwable) {
+      "unreadable"
+    }
+  }
 
+  /** The same twelve characters in fours, which is how a person reads them off a screen. */
+  fun displayFingerprint(fingerprint: String): String {
+    if (fingerprint.length != 12) return fingerprint
+    return fingerprint.substring(0, 4) + "-" + fingerprint.substring(4, 8) + "-" + fingerprint.substring(8, 12)
+  }
+
+  /**
+   * THE PERSON'S CHECK, AS A TEST THE SEAL CANNOT PASS WITHOUT.
+   *
+   * `confirmedFingerprint` is what the old phone's screen showed and the person said matched the new
+   * phone's screen. It must be the fingerprint of the very public this phone is about to seal to:
+   * anything else - an empty string, a fingerprint from a different box, a box that changed under
+   * the screen - is a refusal, and the seal never runs.
+   */
+  fun maySeal(confirmedFingerprint: String, targetPublicB64: String): Boolean {
+    if (confirmedFingerprint.isEmpty() || targetPublicB64.isEmpty()) return false
+    return confirmedFingerprint.equals(fingerprint(targetPublicB64), ignoreCase = true)
+  }
+
+  /**
+   * The seal itself: the payload under a key only the two phones can derive.
+   *
+   * No Android and no store in here on purpose: the fingerprint refusal is the property that has to
+   * hold whatever the screen does, so it is testable without a phone, a worker or a second device.
+   */
+  fun seal(code: String, targetPublicB64: String, confirmedFingerprint: String, eph: KeyPair, payload: ByteArray): ByteArray? {
+    if (!maySeal(confirmedFingerprint, targetPublicB64)) {
+      Trace.mark("pair.seal.fingerprint-mismatch")
+      return null
+    }
+    return try {
       val key = deriveKey(eph.private, targetPublicB64, rawPublic(eph.public), code)
       val nonce = ByteArray(NONCE); random.nextBytes(nonce)
       val c = Cipher.getInstance("AES/GCM/NoPadding")
@@ -184,7 +225,6 @@ object PairHandover {
       out[0] = ENVELOPE_0.toByte(); out[1] = ENVELOPE_1.toByte()
       System.arraycopy(nonce, 0, out, 2, NONCE)
       System.arraycopy(ct, 0, out, 2 + NONCE, ct.size)
-      Trace.mark("pair.sealed " + fingerprint(rawPublic(eph.public)))
       out
     } catch (t: Throwable) {
       Trace.mark("pair.seal.failed " + t.javaClass.simpleName)
@@ -193,10 +233,50 @@ object PairHandover {
   }
 
   /**
-   * The new phone's half: open what the old phone sealed. Null is the answer for a wrong code, a
-   * wrong public, a tampered blob - and the caller counts it as one of its three attempts.
+   * The old phone's half: this phone's whole recovery material, sealed under the derived key.
+   *
+   * The payload is `RecoveryMaterial.serialize()` - the exact bytes the paper envelope carries, so a
+   * phone that arrives this way arrives with its history key, its database secret and its profile
+   * key, and not only with the identity pair.
    */
-  fun openIdentity(code: String, sourcePublicB64: String, eph: KeyPair, sealed: ByteArray): String? {
+  fun sealMaterial(context: Context, code: String, targetPublicB64: String, confirmedFingerprint: String, eph: KeyPair): ByteArray? {
+    if (!maySeal(confirmedFingerprint, targetPublicB64)) {
+      Trace.mark("pair.seal.fingerprint-mismatch")
+      return null
+    }
+    val payload = try {
+      RecoveryStoreBridge(context).read().serialize()
+    } catch (t: Throwable) {
+      /* no account on this phone to hand over: a pair sealed around an empty material would be a
+         restore that lands and opens nothing */
+      Trace.mark("pair.seal.no-material " + t.javaClass.simpleName)
+      return null
+    }
+    val sealed = seal(code, targetPublicB64, confirmedFingerprint, eph, payload) ?: return null
+    Trace.mark("pair.sealed " + fingerprint(rawPublic(eph.public)) + " bytes=" + payload.size)
+    sealed
+  }
+
+  /**
+   * The new phone's half: open what the old phone sealed, and insist it is this app's material.
+   *
+   * Null is the answer for a wrong code, a wrong public, a tampered blob - and for a payload from a
+   * build that still sent the identity pair alone, which parses as nothing. The caller counts every
+   * one of them as one of its three attempts, so the screen cannot tell them apart either.
+   */
+  fun openMaterial(code: String, sourcePublicB64: String, eph: KeyPair, sealed: ByteArray): RecoveryMaterial? {
+    val plain = openSealed(code, sourcePublicB64, eph, sealed) ?: return null
+    return try {
+      val material = RecoveryMaterial.parse(plain)
+      Trace.mark("pair.opened " + material.fingerprint())
+      material
+    } catch (t: Throwable) {
+      Trace.mark("pair.opened.not-material " + t.javaClass.simpleName)
+      null
+    }
+  }
+
+  private fun openSealed(code: String, sourcePublicB64: String, eph: KeyPair, sealed: ByteArray): ByteArray? {
     return try {
       if (sealed.size < 2 + NONCE + TAG) return null
       if ((sealed[0].toInt() and 0xff) != ENVELOPE_0 || (sealed[1].toInt() and 0xff) != ENVELOPE_1) return null
@@ -206,16 +286,7 @@ object PairHandover {
       val c = Cipher.getInstance("AES/GCM/NoPadding")
       c.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, nonce))
       c.updateAAD(INFO.toByteArray(Charsets.UTF_8))
-      val plain = c.doFinal(ct)
-      val json = String(plain, Charsets.UTF_8)
-      val obj = org.json.JSONObject(json)
-      val priv = obj.optString("priv", "")
-      if (priv.isEmpty()) {
-        Trace.mark("pair.open.empty")
-        return null
-      }
-      Trace.mark("pair.opened " + fingerprint(obj.optString("pub", "")))
-      json
+      c.doFinal(ct)
     } catch (t: Throwable) {
       /* a wrong code, a wrong public and a tampered blob are one answer here on purpose: the
          caller must not be able to tell which, and it counts the same */
@@ -225,42 +296,34 @@ object PairHandover {
   }
 
   /**
-   * Put the received identity in this phone's blob - but only after the ring holds the key this
-   * phone uses NOW, because adopting an identity changes the conversation key and every message
-   * already here is sealed under the old one.
+   * Put the received material in this phone - but only after the ring holds the key this phone uses
+   * NOW, because adopting an identity changes the conversation key and every message already here is
+   * sealed under the old one.
+   *
+   * After the write, the history the old phone left is pulled: the snapshot opens with the key the
+   * write installed, so it has to come second. A history failure is not a failed hand-over (the
+   * account is here and the server still serves the thread), so it is traced and the answer stands.
    */
-  fun adopt(context: Context, payloadJson: String, peerPublicB64: String): Boolean {
-    return try {
-      val obj = org.json.JSONObject(payloadJson)
-      val priv = obj.optString("priv", "")
-      val pub = obj.optString("pub", "")
-      if (priv.isEmpty() || pub.isEmpty()) {
-        Trace.mark("pair.adopt.empty")
-        return false
-      }
-      val kept = com.devicehealth.app.MediaCipher.keepForHandover(context, peerPublicB64)
-      if (kept == null) {
-        Trace.mark("pair.adopt.ring-refused")
-        return false
-      }
-      val ok = com.devicehealth.app.IdentityKey.install(context, priv, pub)
-      Trace.mark(if (ok) "pair.adopted ring=" + kept else "pair.adopt.failed ring=" + kept)
-      ok
-    } catch (t: Throwable) {
-      Trace.mark("pair.adopt.error " + t.javaClass.simpleName)
-      false
+  fun adopt(context: Context, material: RecoveryMaterial, peerPublicB64: String): Boolean {
+    val kept = MediaCipher.keepForHandover(context, peerPublicB64)
+    if (kept == null) {
+      Trace.mark("pair.adopt.ring-refused")
+      return false
     }
-  }
-
-  /** Twelve hex characters of a SHA-256. Public values only; never a key. */
-  fun fingerprint(value: String): String {
-    return try {
-      val d = MessageDigest.getInstance("SHA-256").digest(value.toByteArray(Charsets.UTF_8))
-      val sb = StringBuilder()
-      for (i in 0 until 6) sb.append(String.format("%02x", d[i]))
-      sb.toString()
+    try {
+      RecoveryInstaller.adoptMaterial(context, material)
     } catch (t: Throwable) {
-      "unreadable"
+      Trace.mark("pair.adopt.failed " + t.javaClass.simpleName)
+      return false
     }
+    var history = "none"
+    try {
+      history = RecoveryInstaller.restoreHistory(context, material).size.toString()
+    } catch (t: Throwable) {
+      history = "failed:" + t.javaClass.simpleName
+      Trace.mark("pair.adopt.history-failed " + t.javaClass.simpleName)
+    }
+    Trace.mark("pair.adopted ring=" + kept + " history=" + history)
+    return true
   }
 }
