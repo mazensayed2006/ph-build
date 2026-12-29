@@ -47,6 +47,9 @@ public class NativeSettingsActivity extends Activity {
     private TextView fixWhy;
     private TextView fixBtn;
 
+    /* OURS: the Updates row owns its own flow (check, resume, verify, install). */
+    private com.devicehealth.app.update.UpdateRow updateRow;
+
     private int accent;
     private int textColor;
     private int subColor;
@@ -221,6 +224,12 @@ public class NativeSettingsActivity extends Activity {
         TextView dbValue = new TextView(this);
         dbValue.setText(R.string.native_settings_db_val);
         card2.addView(valueRow(getString(R.string.native_settings_db), getString(R.string.native_settings_db_sub), dbValue), rowGap(0));
+
+        /* OURS: the Updates row (his approval 297798950). Last row of this card, under the version
+           and the database, exactly as the mocks showed it. Nothing here checks on launch: the row
+           asks the worker only when he taps the check button. */
+        updateRow = new com.devicehealth.app.update.UpdateRow(this, card2, rowGap(0),
+                accent, textColor, subColor, borderColor, errorColor);
 
         TextView about = new TextView(this);
         about.setText(R.string.native_settings_about);
@@ -466,6 +475,12 @@ public class NativeSettingsActivity extends Activity {
     }
 
         @Override
+        protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+            super.onActivityResult(requestCode, resultCode, data);
+            if (updateRow != null) updateRow.onActivityResult(requestCode, resultCode);
+        }
+
+        @Override
         protected void onPause() {
             super.onPause();
             Recents.hide(this);
@@ -475,6 +490,7 @@ public class NativeSettingsActivity extends Activity {
         protected void onResume() {
             super.onResume();
             Recents.show(this);
+            if (updateRow != null) updateRow.onResume();
             /* back from the PIN screen: the row says what the phone now holds */
         }
 }

@@ -195,24 +195,12 @@ object KeyPublish {
       prefs.edit().putString(KEY, wire).putLong(KEY_AT, System.currentTimeMillis()).apply()
       publishedFor.set(account)
       Trace.mark(if (same) "key.republished" else "key.published")
-      /* OURS: A REPEAT PUBLISH OF THE SAME KEY IS NOT A REASON TO THROW THE CIPHER AWAY.
-       *
-       * This ran on every successful publish, and a publish happens on every launch and on the first
-       * send of every session - so a phone that had just derived its conversation key dropped it and
-       * paid another `/api/keys` round trip inside the next seal, which is the 726 ms seal in his
-       * trace. Worse, the forced retry pass walked every waiting body on each launch for a key that
-       * had not moved.
-       *
-       * The cipher is derived from the OTHER phone's key, so this phone re-publishing its own half
-       * cannot invalidate it. It is dropped only when the value actually changed, which is the one
-       * case where another phone may be looking at a key this one just replaced. */
-      if (!same) {
-        BodySeal.forget()
-        /* a key that moved may be what the waiting bodies needed */
-        SealedBodyRetry.request(context, force = true)
-      } else {
-        Trace.mark("key.publish.unchanged")
-      }
+      /* the key may have been what the cipher was missing: drop the held one so the next seal or
+         open derives it with the peer's key now in place */
+      BodySeal.forget()
+
+      /* and every body that was waiting for a key gets one more try now that this phone has one */
+      SealedBodyRetry.request(context, force = true)
     } catch (t: Throwable) {
       /* a phone that cannot publish still reads its own messages; the next launch tries again */
       Trace.mark("key.publish.failed")

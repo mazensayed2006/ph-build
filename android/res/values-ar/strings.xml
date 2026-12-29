@@ -460,4 +460,21 @@
   <string name="pair_row_info">انقل مفتاح التليفون ده لتليفون تاني بستة أرقام - من غير ٢٤ كلمة</string>
   <string name="errors_nothing_to_clear">مفيش حاجة تتمسح.</string>
   <string name="media_unavailable">الملف ده مش متاح.</string>
+
+  <!-- OURS: صف التحديثات، في الحالات الستة اللي وافق عليها كموك (297798950). -->
+  <string name="native_update_title">التحديثات</string>
+  <string name="native_update_sub">نزّل أحدث إصدار من جوّه التطبيق</string>
+  <string name="native_update_check">تحقق</string>
+  <string name="native_update_start">حدث</string>
+  <string name="native_update_cancel">إلغاء</string>
+  <string name="native_update_cancelled">تم إلغاء التنزيل</string>
+  <string name="native_update_downloading">جاري التنزيل</string>
+  <string name="native_update_latest">إنت على آخر إصدار</string>
+  <string name="native_update_failed">مش قادر أوصل للسيرفر — جرّب تاني</string>
+  <string name="native_update_checking">بتحقق...</string>
+  <string name="native_update_verifying">بتحقق من الملف اللي اتنزّل</string>
+  <string name="native_update_installing">جاري التثبيت</string>
+  <string name="native_update_need_permission">اسمح بالتثبيت من التطبيق</string>
+  <string name="native_update_install_failed">التحديث مااتثبتش</string>
+  <string name="native_update_of">من</string>
 </resources>

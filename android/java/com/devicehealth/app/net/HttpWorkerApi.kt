@@ -39,13 +39,6 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/**
- * OURS: how long an attempt may have taken and still be worth a second one. A failure faster than
- * this was a blip; a failure that took longer was the answer, and waiting again only adds the wait.
- * File-level because the class already has one companion object and Kotlin allows only one.
- */
-private const val FAST_FAILURE_MS = 2_000L
-
 class HttpWorkerApi(
   rawBaseUrl: String,
   private val tokens: TokenStore,
@@ -534,7 +527,6 @@ class HttpWorkerApi(
   ): Answer {
     var attempt = 0
     while (true) {
-      val attemptStartedAt = android.os.SystemClock.elapsedRealtime()
       val builder = Request.Builder().url(absoluteUrl)
       for ((name, value) in headers) builder.header(name, value)
       if (auth) builder.header("Authorization", "Bearer " + (tokens.token() ?: throw WorkerException.NoToken()))
@@ -571,18 +563,9 @@ class HttpWorkerApi(
           )
         }
       } catch (e: IOException) {
-        /* OURS: A FAILURE THAT ALREADY SPENT ITS TIMEOUT DOES NOT GET ANOTHER WAIT.
-         *
-         * This retried every IOException once. A connect that burned the client's 15 s and then failed
-         * was therefore paid for twice, and the composer's send sat there for thirty seconds on a link
-         * that had already said it was not there - his "unreachable" message that arrived a minute
-         * late. A retry is worth it when the first attempt failed FAST: a reset mid-flight, a socket
-         * closed by a proxy, a DNS answer that came back wrong. When the attempt itself took longer
-         * than FAST_FAILURE_MS, the answer is already in and the second wait is the whole cost. */
-        val spent = android.os.SystemClock.elapsedRealtime() - attemptStartedAt
-        Trace.mark("http.retry " + absoluteUrl.substringAfter("://").substringBefore('?')
-          + " attempt=" + (attempt + 1) + " after=" + spent + "ms")
-        if (!retry || attempt >= 1 || spent > FAST_FAILURE_MS) throw WorkerException.Network(e)
+        /* the retry is a second round trip and belongs in the count, not hidden inside one number */
+        Trace.mark("http.retry " + absoluteUrl.substringAfter("://").substringBefore('?') + " attempt=" + (attempt + 1))
+        if (!retry || attempt >= 1) throw WorkerException.Network(e)
         attempt++
       }
     }

@@ -37,16 +37,9 @@ class ConversationContextMenu(private val anchor: View, items: List<ActionItem>)
 
     elevation = 20f
 
-    /* OURS: NO TOUCH INTERCEPTOR, AND THAT IS THE FIX FOR "TAPPING OUTSIDE DOES NOTHING".
-     *
-     * This used to return true for ACTION_OUTSIDE. A popup's touch interceptor runs before the
-     * popup's own touch handling, and returning true ends the event there - so the one event that
-     * dismisses a non-focusable popup was swallowed and the menu stayed on screen for ever. Nothing
-     * else in the app dismisses it: the overlay's own gesture relay only sees the scrubber's drags.
-     *
-     * With the interceptor gone, ACTION_OUTSIDE reaches PopupDecorView.onTouchEvent, which dismisses -
-     * and the dismiss listener the controller sets on this menu takes the reaction strip with it.
-     */
+    setTouchInterceptor { _, event ->
+      event.action == MotionEvent.ACTION_OUTSIDE
+    }
 
     contextMenuList.setItems(items)
 
@@ -59,17 +52,7 @@ class ConversationContextMenu(private val anchor: View, items: List<ActionItem>)
   fun getMaxWidth(): Int = contentView.measuredWidth
   fun getMaxHeight(): Int = contentView.measuredHeight
 
-  /**
-   * OURS: placed where the overlay measured it, in window coordinates.
-   *
-   * `showAsDropDown` measures its offsets from the ANCHOR'S BOTTOM, not its top-left, so the menu
-   * landed a whole anchor-height below the point the placement had worked out - and because the anchor
-   * is the conversation view, that point is fixed, which is why the menu looked pinned to the screen
-   * instead of belonging to the message he long-pressed.
-   *
-   * `showAtLocation` takes the window's own coordinates, which is exactly what the placement produces.
-   */
-  fun show(windowX: Int, windowY: Int) {
-    showAtLocation(anchor, Gravity.TOP or Gravity.START, windowX, windowY)
+  fun show(offsetX: Int, offsetY: Int) {
+    showAsDropDown(anchor, offsetX, offsetY, Gravity.TOP or Gravity.START)
   }
 }

@@ -29,6 +29,10 @@
     <!-- the fetch, the send-progress notification and the background connection are dataSync -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- OURS: the app hands a verified package to the system installer itself (the Updates row),
+         instead of sending him to a file manager. The per-app permission is still asked for on
+         the first install, from inside the app. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
@@ -278,6 +282,9 @@
             android:exported="false"
             android:foregroundServiceType="dataSync"/>
         <receiver android:name=".WatchdogReceiver" android:exported="false"/>
+        <!-- OURS: the installer's answer after the Updates row commits a session. Not exported:
+             only this app can start it, and the session names it explicitly. -->
+        <receiver android:name=".update.UpdateInstallReceiver" android:exported="false"/>
         <receiver android:name=".DrainReceiver" android:exported="false"/>
         <!-- OURS: the notification's own buttons. Signal declares these four in its manifest and
              none of them was declared here, so every action the shade offers was a broadcast with

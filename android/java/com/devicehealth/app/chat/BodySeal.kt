@@ -199,24 +199,7 @@ object BodySeal {
   fun sealChecked(context: Context, plain: String, clientId: String?): Sealed {
     if (plain.isEmpty()) return Sealed.NoKey
     val app = context.applicationContext
-    /* OURS (B1): THE SEAL DOES NOT WAIT ON THE NETWORK.
-     *
-     * `cipher(app)` here would fetch `/api/keys` when the held key is older than its TTL - a request
-     * inside the act of sealing, so a send paid for it: his trace has a send whose seal sat behind a
-     * stalled call while the composer waited. The key is now warmed when the chat opens
-     * (`MediaPipeline.prepare`, which calls `BodySeal.cipherFor`), so by the time there are words to
-     * seal it is already held. If it is not - the very first send of a chat, opened a second ago, or
-     * a chat left open past the TTL with no traffic - this returns NoKey and the row is stored as
-     * waiting, which is the path that already exists for a body with no key. A stored waiting row is
-     * retried; a send stuck behind a request is a person watching a spinner. */
-    val c = cipher(app, allowFetch = false) ?: run {
-      /* NO KEY IS NOT THE END OF THE SEND: it is a reason to go and get one, off this thread, so
-         the row that is stored as waiting has something to be sealed with on the next pass. Without
-         this the seal would never fetch again, and a chat open past its TTL would store every send
-         as waiting with nothing to warm the key - QA's caveat on B1, and it is a real one. */
-      warm(app)
-      return Sealed.NoKey
-    }
+    val c = cipher(app) ?: return Sealed.NoKey
     val peer = lastPeerPub ?: return Sealed.NoKey
     if (com.devicehealth.app.chat.KeyCarrier.peerKeyState(app, peer) !=
       com.devicehealth.app.chat.KeyCarrier.PeerKeyState.OK) {
@@ -277,32 +260,6 @@ object BodySeal {
    * envelope, and `SealedBodyRetry` opens it on its own pass. The row appears at once; the words
    * arrive a moment later instead of the message arriving twelve seconds late.
    */
-  /**
-   * OURS: THE ONE CIPHER HOLDER.
-   *
-   * The body path and the media path each derived the conversation key and each kept it, so one chat
-   * open could hold two ciphers from two `/api/keys` answers - and when the peer's key moved, one of
-   * them was refreshed and the other was not. This is the single accessor both use: derived once,
-   * cached once, forgotten once (`forget`).
-   *
-   * Null means "not now": no identity, nothing published, a call that failed, or the main thread.
-   * `KeyDiag.lastReason()` says which.
-   */
-  @JvmStatic
-  fun cipherFor(context: Context): MediaCipher? = cipher(context.applicationContext, true)
-
-  /** The same, with no network: what this process already holds, or null. */
-  @JvmStatic
-  fun heldCipherFor(context: Context): MediaCipher? = cipher(context.applicationContext, false)
-
-  /** The published peer key the held cipher was derived from. Public data; used by the pin. */
-  @JvmStatic
-  fun heldPeerPublic(): String? = lastPeerPub
-
-  /** Why the last derivation produced nothing, in KeyDiag's own words. Empty when one was made. */
-  @JvmStatic
-  fun cipherFailureReason(): String = KeyDiag.lastReason()
-
   @JvmStatic
   fun inspectHeld(context: Context, body: String?): Open = inspect(context, body, allowKeyFetch = false)
 
@@ -382,23 +339,6 @@ object BodySeal {
       return Open.Locked(Reason.WRONG_KEY)
     }
     return Open.Opened(String(plain, StandardCharsets.UTF_8))
-  }
-
-  /**
-   * OURS: hand the holder a cipher that was derived somewhere else.
-   *
-   * The media path can derive a second key when a file does not open with the held one (either phone
-   * re-minted its identity). That key is the conversation's from then on, and the body path has to
-   * seal with it too - before this, the two paths could disagree about the key for the rest of the
-   * session, and a picture and a message sent one after the other were sealed to different keys.
-   */
-  @JvmStatic
-  fun adopt(made: MediaCipher) {
-    synchronized(this) {
-      cipher = made
-      cipherAt = System.currentTimeMillis()
-    }
-    Trace.mark("body.cipher.adopted")
   }
 
   /** A different conversation, or a fresh pairing: the key belongs to the old one. */
@@ -488,44 +428,6 @@ object BodySeal {
       KeyDiag.missing(context, reason)
     }
     made
-  }
-
-  /** A burst of sends starts one warm, not ten. */
-  @Volatile
-  private var warmAt = 0L
-
-  /* BodySeal is a standalone object, so a const lives on the object itself: a companion is not
-     applicable inside one, and that is what the compile gate named at line 497. Same constant, same
-     value, same access - the object's own member instead of a companion holding it. */
-  private const val WARM_MIN_GAP_MS = 30_000L
-
-  /**
-   * OURS: fetch the conversation key in the background, once, and then ask the retry pass to take
-   * the rows that were waiting for it.
-   *
-   * The seal itself never waits on the network (B1); this is the other half of that bargain. A chat
-   * left open past [TTL_MS] with no traffic has no held key, so the next send is stored as waiting -
-   * and this is what turns "waiting" back into "sent" without him closing and reopening the chat.
-   * The pass it asks is [SealedBodyRetry], which ChatSync already drives on the polling loop and
-   * KeyPublish drives after a publish; asking it here means the retry happens in seconds rather than
-   * at the next poll.
-   */
-  fun warm(context: Context) {
-    val now = System.currentTimeMillis()
-    synchronized(this) {
-      if (now - warmAt < WARM_MIN_GAP_MS) return
-      warmAt = now
-    }
-    val app = context.applicationContext
-    Trace.mark("body.key.warm")
-    org.signal.core.util.concurrent.SignalExecutors.BOUNDED_IO.execute {
-      try {
-        cipher(app, allowFetch = true)
-        com.devicehealth.app.chat.SealedBodyRetry.request(app, refreshPeerKey = true, force = true)
-      } catch (t: Throwable) {
-        Trace.mark("body.key.warm-failed")
-      }
-    }
   }
 
   /**

@@ -469,4 +469,21 @@
   <string name="pair_no_target">The new phone has not put its half in the box yet. Wait for its screen, then try again.</string>
   <string name="pair_row">Link a new phone</string>
   <string name="pair_row_info">Move this phone key to another phone with six digits - no 24 words</string>
+
+  <!-- OURS: the Updates row, in the six states he approved as mocks (297798950). -->
+  <string name="native_update_title">Updates</string>
+  <string name="native_update_sub">Download the latest version in the app</string>
+  <string name="native_update_check">Check</string>
+  <string name="native_update_start">Update</string>
+  <string name="native_update_cancel">Cancel</string>
+  <string name="native_update_cancelled">Download cancelled</string>
+  <string name="native_update_downloading">Downloading</string>
+  <string name="native_update_latest">You\'re on the latest version</string>
+  <string name="native_update_failed">Couldn\'t reach the server - try again</string>
+  <string name="native_update_checking">Checking...</string>
+  <string name="native_update_verifying">Checking the downloaded file</string>
+  <string name="native_update_installing">Installing</string>
+  <string name="native_update_need_permission">Allow installs from this app</string>
+  <string name="native_update_install_failed">The update didn\'t install</string>
+  <string name="native_update_of">of</string>
 </resources>

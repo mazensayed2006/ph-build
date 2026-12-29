@@ -38,23 +38,9 @@ object KeyDiag {
 
   private val lastAt = ConcurrentHashMap<String, Long>()
 
-  /**
-   * OURS: the reason of the most recent miss, whether or not the row was rate limited.
-   *
-   * The rate limit is right for the worker's table and wrong for a caller that has to say WHY a file
-   * had no key: `MediaPipeline` asks for the sentence a failed upload shows, and a suppressed row must
-   * not turn "the other phone has published nothing" into "no key".
-   */
-  @Volatile
-  private var last: String = ""
-
-  @JvmStatic
-  fun lastReason(): String = last
-
   @JvmStatic
   fun missing(context: Context?, why: String) {
     if (context == null) return
-    last = why
     val app = context.applicationContext
     val now = System.currentTimeMillis()
     val was = lastAt.put(why, now)

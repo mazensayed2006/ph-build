@@ -19,6 +19,9 @@ import android.content.Context
  */
 object MediaPipeline {
 
+    @Volatile
+    private var cipherProvider: () -> AttachmentCipher = { NoCipher }
+
     /**
      * Why the last derivation found no cipher, so the sentence a failed file gets is the true one:
      * "no-peer" (nothing published), "unauthorized" (the session ended), "call-failed" (the call
@@ -35,49 +38,57 @@ object MediaPipeline {
     @Volatile
     private var app: Context? = null
 
+    /** Installs the real cipher. A provider that returns [NoCipher] means "not ready yet". */
+    @JvmStatic
+    fun installCipher(provider: () -> AttachmentCipher) {
+        cipherProvider = provider
+        com.devicehealth.app.Trace.mark("media.cipher.installed")
+    }
+
     /**
-     * OURS: THE ONE CIPHER, FROM THE ONE HOLDER.
+     * The cipher for this file, derived here when nothing installed one.
      *
-     * The body path and the media path used to derive and cache the conversation key separately, so a
-     * single chat open could hold two ciphers built from two `/api/keys` answers - and when the other
-     * phone's key moved, one was refreshed and the other kept sealing to the key nobody could derive
-     * again. `BodySeal` is the holder now; this asks it, and keeps only the SENTENCE a failed file
-     * shows (`keyFailure`), which is this slice's business.
-     *
-     * The pin is checked here as well as on the body path: a file is sealed with the same key, so a
-     * peer key that moved and was not accepted must not be used for a picture either - the upload
-     * waits and the row says why, instead of handing the file to a key nobody agreed to.
+     * [prepare] is one shot at the chat opening, and anything that goes wrong inside it - the key
+     * publish refused, `/api/keys` answering nothing before the session is up - used to leave
+     * [NoCipher] in place for the whole session: every voice note and every file then failed at the
+     * seal with "no key", while typed words still went out because `BodySeal` derives its own lazily.
+     * This derives the same way, on the thread that is already sealing (the uploader, the downloader,
+     * never the UI), so a key that arrives late is used by the next send rather than the next launch.
      */
     @JvmStatic
     fun cipher(): AttachmentCipher {
-        val context = app ?: return NoCipher
-
-        val shared = com.devicehealth.app.chat.BodySeal.cipherFor(context)
-        if (shared != null) {
-            val peer = com.devicehealth.app.chat.BodySeal.heldPeerPublic()
-            if (peer != null &&
-                com.devicehealth.app.chat.KeyCarrier.peerKeyState(context, peer) !=
-                com.devicehealth.app.chat.KeyCarrier.PeerKeyState.OK) {
-                com.devicehealth.app.Trace.mark("media.key.changed")
-                keyFailure = "key-changed"
-                return NoCipher
+        val held = cipherProvider()
+        if (held !== NoCipher) {
+            /* THE HELD CIPHER IS NOT FOREVER, AND THIS IS THE BUG THAT COST A NIGHT.
+               `prepare()` derives once and installs; nothing ever asked whether the key it installed
+               is still the key this conversation has. When the other phone's identity moved, the
+               installed cipher went on sealing with the key derived from the public it was built
+               with, while every row printed the NEW key both phones agreed on - so the file on the
+               worker was sealed with a key nobody could derive again, the receiver reported
+               "wrong-key-or-tampered" with the correct key in hand, and the sending phone could only
+               open its own file through a kept key from the ring.
+               The check is cheap: `forPeer` reads the stored key and returns it only when it is the
+               one bound to the peer public in hand, and the peer public itself is TTL-cached. When
+               the two disagree the fresh cipher is installed and used for this seal. */
+            try {
+                val context = app
+                val mine = (held as? com.devicehealth.app.MediaCipher)?.keyId()
+                val pub = if (context == null) null else peerPublic(context)
+                if (context != null && mine != null && !pub.isNullOrEmpty()) {
+                    val fresh = com.devicehealth.app.MediaCipher.forPeer(context, pub)
+                    if (fresh != null && fresh.keyId() != mine) {
+                        com.devicehealth.app.Trace.mark("media.cipher.refreshed " + mine + " -> " + fresh.keyId())
+                        installCipher { fresh }
+                        return fresh
+                    }
+                }
+            } catch (t: Throwable) {
+                /* a check that cannot run must not cost the seal: the held cipher is what we have */
+                com.devicehealth.app.Trace.mark("media.cipher.check-failed")
             }
-            keyFailure = ""
-            return shared
+            return held
         }
-
-        /* no cipher: the reason comes from the holder, so the sentence names the true cause -
-           "no-peer-key" is nothing published, "call-failed" is a link, "main-thread" is a caller */
-        val why = com.devicehealth.app.chat.BodySeal.cipherFailureReason()
-        keyFailure = when (why) {
-            "no-peer-key", "no-peer" -> "no-peer"
-            "call-failed" -> "call-failed"
-            "main-thread" -> "main-thread"
-            "no-identity", "identity-unavailable" -> "no-peer"
-            "" -> "derive-failed"
-            else -> why
-        }
-        return NoCipher
+        return derive() ?: NoCipher
     }
 
     /** Opens a file with the agreed key. Null when it does not open. */
@@ -93,11 +104,16 @@ object MediaPipeline {
     @JvmStatic
     fun open(seal: AttachmentSeal, clientId: String?): ByteArray? {
         val context = app ?: return null
-        val held = com.devicehealth.app.chat.BodySeal.cipherFor(context)
-        val opened = held?.open(seal, clientId)
-        if (opened != null) return opened
+        val held = peerCipher(context)?.open(seal, clientId)
+        if (held != null) return held
 
-        /* THE KEPT KEY DID NOT OPEN IT, SO DERIVE ONE NOW. */
+        /* THE KEPT KEY DID NOT OPEN IT, SO DERIVE ONE NOW.
+           The conversation key is derived once and kept, which is right until either phone re-mints
+           its identity: then the kept key is stale, the file downloads, opens nothing and no row is
+           written - the gate's B phone did exactly that (media.download.done, media.key.ready, four
+           media.open.failed, media.row.failed in one second, nothing in the thread). A second
+           derivation from the identities as they are now is cheap, and if it opens the file it also
+           becomes the kept key, with the old one left in the ring for the files already here. */
         val deriveAt = System.currentTimeMillis()
         val fresh = try {
             val pub = peerPublic(context)
@@ -105,17 +121,34 @@ object MediaPipeline {
         } catch (t: Throwable) {
             null
         }
+        /* a second derivation is ECDH plus a worker request, not a decrypt: it gets its own line so
+           the open span above stays the held-key attempt it is named for */
         com.devicehealth.app.Trace.mark("media.key.derive-in-open " + (System.currentTimeMillis() - deriveAt) + "ms")
-        val rederived = fresh?.open(seal, clientId)
-        if (rederived != null) {
+        val opened = fresh?.open(seal, clientId)
+        if (opened != null) {
             com.devicehealth.app.Trace.mark("media.key.rederived")
-            /* the fresh key is the conversation's now: the body path has to see it too, or the next
-               typed message seals to the key this open just proved wrong */
-            com.devicehealth.app.chat.BodySeal.adopt(fresh)
+            installCipher { fresh }
         }
-        return rederived
+        return opened
     }
 
+    /** The conversation key: ECDH between the two identity keys, then HKDF (`MediaCipher`). */
+    private fun peerCipher(context: Context): AttachmentCipher? {
+        return try {
+            val pub = peerPublic(context)
+            if (pub.isNullOrEmpty()) null else com.devicehealth.app.MediaCipher.forPeer(context, pub)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    /* THE OTHER PHONE'S PUBLIC KEY, ASKED FOR ONCE A MINUTE AND NOT ONCE A FILE.
+
+       Opening a file asked `GET /api/keys` every single time, and so did sealing one - a whole round
+       trip per picture, per voice note, in each direction. On a phone with a slow link that is the
+       delay he feels, and it is paid for a value that only changes when the other phone re-mints its
+       identity. One minute is short enough that a re-pair is picked up on the next file and long
+       enough that a burst of media costs one request. */
     @Volatile private var peerKey: String? = null
     @Volatile private var peerKeyAt: Long = 0L
     private const val PEER_KEY_TTL_MS = 60_000L
@@ -129,12 +162,55 @@ object MediaPipeline {
         val pub = kotlinx.coroutines.runBlocking {
             com.devicehealth.app.net.HttpWorkerApi.forApp(context).peerPublic()
         }
+        /* only reached on a TTL miss: this is the worker round trip a file pays for once a minute,
+           and it is the number that belongs next to the download's `srv` */
         com.devicehealth.app.Trace.mark("media.key.peer " + (System.currentTimeMillis() - fetchAt) + "ms")
         if (!pub.isNullOrEmpty()) {
             peerKey = pub
             peerKeyAt = now
         }
         return pub
+    }
+
+    private fun derive(): AttachmentCipher? {
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            com.devicehealth.app.Trace.mark("media.key.main-thread")
+            keyFailure = "main-thread"
+            return null
+        }
+        val context = app ?: return null
+        return try {
+            val pub = peerPublic(context)
+            if (pub.isNullOrEmpty()) {
+                com.devicehealth.app.Trace.mark("media.key.no-peer")
+                keyFailure = "no-peer"
+                return null
+            }
+            /* OURS: the same pin the body obeys. A file is sealed with the same conversation key, so a
+               key that moved and was not accepted must not be used here either - the upload waits and
+               the row says why, instead of handing the file to a key nobody agreed to. */
+            if (com.devicehealth.app.chat.KeyCarrier.peerKeyState(context, pub) !=
+                com.devicehealth.app.chat.KeyCarrier.PeerKeyState.OK) {
+                com.devicehealth.app.Trace.mark("media.key.changed")
+                keyFailure = "key-changed"
+                return null
+            }
+            val made = com.devicehealth.app.MediaCipher.forPeer(context, pub)
+            if (made != null) {
+                installCipher { made }
+                keyFailure = ""
+            } else {
+                keyFailure = "derive-failed"
+            }
+            made
+        } catch (t: Throwable) {
+            com.devicehealth.app.Trace.mark("media.key.call-failed")
+            /* A dead session and an absent key both end at the same seal, and the file then says
+               "the other phone is not linked" for a phone that is linked and a session that is not.
+               The caller asks [lastKeyFailure] and says the true one. */
+            keyFailure = if (t is com.devicehealth.app.net.WorkerException.Unauthorized) "unauthorized" else "call-failed"
+            null
+        }
     }
 
     /**
@@ -159,30 +235,92 @@ object MediaPipeline {
                 } catch (t: Throwable) {
                     com.devicehealth.app.Trace.mark("media.sweep-failed")
                 }
-
-                /* OUR OWN HALF FIRST, THROUGH THE ONE OWNER OF THAT WRITE.
-                   This used to POST /api/keys itself, beside KeyPublish doing the same thing on
-                   launch and before the first send: two owners, two requests, and two opinions about
-                   whether the value had changed. KeyPublish.ensure is the owner - it canonicalises
-                   the value, refuses anything that is not a P-256 point, and republishes only when
-                   the record says it is time. */
-                try {
-                    com.devicehealth.app.chat.KeyPublish.ensure(app)
-                } catch (t: Throwable) {
-                    com.devicehealth.app.Trace.mark("media.prepare.publish-failed")
-                    MediaDiag.step("key.publish", "failed", t.javaClass.simpleName)
+                val api = com.devicehealth.app.net.HttpWorkerApi.forApp(app)
+                // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts, never on the caller's thread
+                /* our own key first: the other phone can only derive the conversation key if this
+                   phone has published its half. Cheap (one KV put) and safe to repeat. */
+                /* Made here when the blob has none: `RecoveryStore` only reads the `id` object, so a
+                   phone that has only ever run the native app published nothing at all. */
+                val mine = com.devicehealth.app.MediaCipher.identityPublicB64(app)
+                if (mine.isNotEmpty()) {
+                    /* OURS: the shape of the value this phone is about to publish, and whether the
+                       worker will take it.
+                       `POST /api/keys` accepts ^[A-Za-z0-9+/=]{40,200}$ and answers 400 to anything
+                       else, and a 400 has two causes that look identical in the row below: a value
+                       that never went through IdentityKey.publicB64's canonical step, or a blob
+                       whose half canonical could not read and returned unchanged. `describe` names
+                       the shape and never the key: 88c/65B/point is a publishable point, not-base64
+                       is a value the canonical step could not read. */
+                    val shape = com.devicehealth.app.PeerPublic.describe(mine)
+                    val accepted = mine.matches(Regex("^[A-Za-z0-9+/=]{40,200}$"))
+                    MediaDiag.step(
+                        "key.publish.shape",
+                        if (accepted) "accepted" else "refused",
+                        shape
+                    )
+                    try {
+                        // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts
+                        kotlinx.coroutines.runBlocking { api.publishKey(mine) }
+                        /* WHAT WAS POSTED, BESIDE WHAT THIS PHONE CALLS ITSELF. The worker serves
+                           whatever was published, so a phone holding a peer public that is not the
+                           peer's current identity means the publish put the wrong value there - and
+                           nothing recorded the value that went out. `posted=` is that value, and
+                           `self=` is the same call, so a row where they disagree is a publish that
+                           sent something other than this phone's identity. `peer24=` on the receive
+                           side is the same public as it came back, so a value mangled in transit or
+                           in the store shows as a prefix that does not match. */
+                        val posted = com.devicehealth.app.MediaCipher.peerFingerprint(mine)
+                        val selfNow = try {
+                            com.devicehealth.app.MediaCipher.peerFingerprint(
+                                com.devicehealth.app.MediaCipher.identityPublicB64(app))
+                        } catch (t: Throwable) { "unreadable" }
+                        com.devicehealth.app.Trace.mark("media.prepare.published posted=" + posted + " self=" + selfNow)
+                        MediaDiag.step("key.publish", "ok", "posted=" + posted + " self=" + selfNow + " " + shape)
+                    } catch (t: Throwable) {
+                        /* best effort: the other phone needs this half, but this phone's own cipher only
+                           needs theirs - a refused publish must not cost this session its key.
+                           The reason carries the HTTP status when there is one: "failed Http" is what
+                           this row said while the worker was answering 400 "bad key", and a status is
+                           the difference between a refused value and a network that is down. */
+                        com.devicehealth.app.Trace.mark("media.prepare.publish-failed")
+                        val why = if (t is com.devicehealth.app.net.WorkerException.Http)
+                            "Http " + t.status + " " + (t.serverMessage ?: "")
+                        else t.javaClass.simpleName
+                        MediaDiag.step("key.publish", "failed", (why.trim() + " " + shape).trim())
+                    }
+                } else {
+                    com.devicehealth.app.Trace.mark("media.prepare.no-own-key")
+                    MediaDiag.step("key.publish", "skipped", "no-own-key")
                 }
 
-                /* AND THE KEY ITSELF, ONCE, HERE. The first seal or open of the session then costs no
-                   round trip, and there is exactly one derivation and one cache for the whole app
-                   (BodySeal). A phone with no peer key yet gets the reason, not a silent failure. */
-                val made = com.devicehealth.app.chat.BodySeal.cipherFor(app)
-                if (made == null) {
-                    com.devicehealth.app.Trace.mark("media.prepare.no-key")
-                    MediaDiag.step("key.derive", "failed", com.devicehealth.app.chat.BodySeal.cipherFailureReason())
+                // main-thread-ok: this runs inside the "media-key" Runnable that prepare() starts
+                val pub = kotlinx.coroutines.runBlocking { api.peerPublic() }
+                /* OURS: the shape of what the worker published, and never the key itself. The
+                   derivation failed on this phone with IllegalArgumentException, which is what both
+                   the base64 decode and the 65-byte raw-point check throw, and the length and the
+                   first two characters are enough to say which one it was: a DER SPKI, an unpadded
+                   or URL-safe base64, or a 64-byte x||y with no 0x04 in front. */
+                if (pub == null) {
+                    MediaDiag.step("key.peer.shape", "none", "")
                 } else {
-                    com.devicehealth.app.Trace.mark("media.prepare.key")
-                    MediaDiag.step("key.derive", "ok", "conversation")
+                    MediaDiag.step(
+                        "key.peer.shape",
+                        "len=" + pub.length,
+                        if (pub.length >= 2) pub.substring(0, 2) else "-"
+                    )
+                }
+                if (pub == null) {
+                    com.devicehealth.app.Trace.mark("media.prepare.no-key")
+                    MediaDiag.step("key.peer", "failed", "no-peer")
+                } else {
+                    val cipher = com.devicehealth.app.MediaCipher.forPeer(app, pub)
+                    if (cipher == null) {
+                        com.devicehealth.app.Trace.mark("media.prepare.failed")
+                        MediaDiag.step("key.derive", "failed", "derive-failed")
+                    } else {
+                        installCipher { cipher }
+                        MediaDiag.step("key.derive", "ok", "conversation")
+                    }
                 }
             } catch (t: Throwable) {
                 com.devicehealth.app.Trace.mark("media.prepare.failed")
