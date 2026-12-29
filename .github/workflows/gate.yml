@@ -232,139 +232,29 @@ jobs:
           # WHICH TESTS. The gradle log names a class at best, and often nothing; the results XML names
           # the test and carries its message. Printed whether or not the build failed, so a green run
           # says how many tests actually ran.
-          echo "===== results, from app/build/test-results ====="
-          # THE COLOUR COMES FROM THE ASSERTIONS, NOT FROM GRADLE (QA ruling, 29/12).
+          # THE COLOUR COMES FROM THE XML, AND AN INCOMPLETE RUN IS RETRIED ONCE (QA, 29/12).
           #
-          # What this replaces: the step ended with `exit "$status"` where $status was gradle's, so a
-          # JVM that died at teardown coloured the job red over `TESTS_RAN=220 TESTS_FAILED=0` with no
-          # failing test anywhere - and a suite that reported 219 of 222 classes read as a green.
-          # Both are gone: the exit code is computed below from the XML, and a class that compiled but
-          # has no result file is TRUNCATED, its own failure with both counts printed. A known
-          # teardown crash is reported and counted, and fails only when the count changes.
-          python3 - <<'PY'
-          import glob, os, re, sys, xml.etree.ElementTree as ET
-
-          try:
-              baseline = int(open('ci/unit-crash-baseline.txt').read().strip())
-          except Exception:
-              baseline = 1
-
-          ran = failed = errors = 0
-          reported = set()
-          for path in glob.glob('app/build/test-results/**/*.xml', recursive=True):
-              try:
-                  root = ET.parse(path).getroot()
-              except Exception as exc:
-                  print("unreadable:", path, exc)
-                  continue
-              for case in root.iter('testcase'):
-                  ran += 1
-                  reported.add(case.get('classname') or '?')
-                  fails = [c for c in case if c.tag in ('failure', 'error')]
-                  if not fails:
-                      continue
-                  if fails[0].tag == 'error':
-                      errors += 1
-                  else:
-                      failed += 1
-                  print("FAILED %s.%s" % (case.get('classname'), case.get('name')))
-                  msg = (fails[0].get('message') or '').strip().replace('\n', ' ')
-                  if msg:
-                      print("       " + msg[:300])
-
-          expected = set()
-          for root_dir in ('app/build/tmp/kotlin-classes/debugUnitTest',
-                           'app/build/intermediates/javac/debugUnitTest/classes'):
-              for path in glob.glob(root_dir + '/**/*.class', recursive=True):
-                  name = os.path.relpath(path, root_dir)[:-len('.class')].replace(os.sep, '.')
-                  if name.endswith('Test') or name.endswith('Tests'):
-                      expected.add(name)
-          missing = sorted(expected - reported)
-          extra = sorted(reported - expected)
-          total = len(expected) if expected else len(reported)
-
-          crashes = 0
-          try:
-              crashes = len(re.findall(r"finished with non-zero exit value",
-                                       open('/tmp/unit.log', errors='ignore').read()))
-          except Exception:
-              pass
-          crashing = missing[0] if missing else "none"
-
-          print("TESTS_RAN=%d TESTS_FAILED=%d TESTS_ERRORS=%d" % (ran, failed, errors))
-          # PER CLASS, because two complete runs of the same suite came back 220 and 217 with every
-          # class reported: a difference of three that nobody could attribute from the totals alone.
-          # Printed sorted so two runs can be diffed line for line.
-          per = {}
-          for path in glob.glob('app/build/test-results/**/*.xml', recursive=True):
-              try:
-                  root = ET.parse(path).getroot()
-              except Exception:
-                  continue
-              for case in root.iter('testcase'):
-                  cls = case.get('classname') or '?'
-                  per[cls] = per.get(cls, 0) + 1
-          for cls in sorted(per):
-              print("CLASS %-60s %d" % (cls, per[cls]))
-
-          # WHICH CLASS THE JVM DIED IN. The build log only carries Gradle's wrapper
-          # ("Process 'Gradle Test Executor 9' finished with non-zero exit value 1"), never the test
-          # JVM's own stack, which is why CRASHING_CLASS above can read "none" on a suite that
-          # crashed twice. The last result file written and any system-err Gradle captured are the
-          # two things that name it without forking or excluding anything.
-          newest, newest_at = None, 0.0
-          for path in glob.glob('app/build/test-results/**/*.xml', recursive=True):
-              try:
-                  at = os.path.getmtime(path)
-              except Exception:
-                  continue
-              if at > newest_at:
-                  newest, newest_at = path, at
-              try:
-                  root = ET.parse(path).getroot()
-              except Exception:
-                  continue
-              err = (root.findtext('system-err') or '').strip()
-              if err:
-                  print("SYSTEM_ERR %s: %s" % (root.get('name') or os.path.basename(path),
-                                               err.replace('\n', ' ')[:400]))
-          if newest:
-              print("LAST_RESULT_FILE=%s" % os.path.basename(newest))
-              print("LAST_CLASS=%s" % (ET.parse(newest).getroot().get('name') or '?'))
-          print("CLASSES=%d REPORTED=%d MISSING=%d" % (total, len(reported), len(missing)))
-          try:
-              forked = 'forkEvery' in open('app/build.gradle').read()
-          except Exception:
-              forked = False
-          print("EXCLUDED: none" + (" (forkEvery is set in app/build.gradle)" if forked else ""))
-          print("EXECUTOR_CRASHES=%d BASELINE=%d CRASHING_CLASS=%s" % (crashes, baseline, crashing))
-          if extra:
-              print("UNEXPECTED_RESULT_FILES: " + ", ".join(extra[:10]))
-
-          verdict = "GREEN"
-          if failed + errors > 0:
-              verdict = "FAILED"
-          elif missing:
-              verdict = "TRUNCATED"
-              print("TRUNCATED: %d of %d classes reported, no result file for: %s"
-                    % (len(reported), total, ", ".join(missing[:15])))
-          elif crashes > baseline:
-              # A CRASH THAT WENT DOWN IS NOT A REGRESSION. The comparison used to be != , so a run
-              # with zero crashes against a baseline of one came back CRASH_CHANGED - gate 52599003981
-              # was red for having FEWER crashes than the baseline. More than the baseline fails; the
-              # baseline is a ceiling, not an equality.
-              verdict = "CRASH_CHANGED"
-          print("UNIT_VERDICT=%s (%d of %d classes, %d ran, %d failed, %d errors, %d crashes)"
-                % (verdict, len(reported), total, ran, failed, errors, crashes))
-          sys.exit(0 if verdict == "GREEN" else 1)
-          PY
-          # THE PYTHON'S STATUS IS THE STEP'S. Without this line the step ended on the `tail` below,
-          # which returns 0, so a run with TESTS_FAILED=1 and EXECUTOR_CRASHES above baseline still
-          # showed a green tick - caught by the red proof, run 52580581807.
+          # ci/unit-result.py owns the rule: a run is VALID when every compiled test class produced a
+          # result file; a valid run's colour comes from its assertions; an invalid run is retried once
+          # on the same sha, and if the retry is valid the retry's colour stands with the invalid
+          # attempt printed as one line. If both are invalid the job is red and TRUNCATED - an
+          # incomplete suite is not evidence, whatever the reason the JVM died. The crash count is
+          # printed every time and never fails anything; there is no baseline.
+          echo "===== results, from app/build/test-results ====="
+          python3 ci/unit-result.py 1
           unit_verdict=$?
-          # gradle's own status is printed, and is never the colour
+          if [ "$unit_verdict" -eq 3 ]; then
+            echo "===== the suite was incomplete: retrying once on the same sha, no rebuild ====="
+            set +e
+            gradle --no-daemon --console=plain --build-cache --stacktrace :app:testDebugUnitTest >> /tmp/unit.log 2>&1
+            retry_status=$?
+            set -e
+            echo "RETRY_GRADLE_EXIT=$retry_status"
+            python3 ci/unit-result.py 2
+            unit_verdict=$?
+          fi
           echo "UNIT_EXIT=$status (gradle; the colour above comes from the XML)"
-          if [ "$status" -ne 0 ]; then
+          if [ "$unit_verdict" -ne 0 ]; then
             echo "===== the tail of the log ====="
             tail -n 80 /tmp/unit.log
           fi

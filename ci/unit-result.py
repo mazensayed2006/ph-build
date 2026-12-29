@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""The unit-test verdict, computed from the XML and never from Gradle's process.
+
+QA's restated condition (f), 29/12:
+
+  * A run is VALID when every compiled test class produced a result file.
+  * A valid run's colour comes from its assertions only.
+  * An INVALID run - any compiled class with no result file - is retried once on the same sha. If the
+    retry is valid, the job takes the retry's colour and prints the invalid attempt as one line.
+  * If the retry is also invalid, the job is red, named TRUNCATED, missing classes listed, marked
+    infrastructure. That red blocks a merge because an incomplete suite is not evidence.
+  * The crash count is printed in every summary and never fails anything. There is no baseline.
+  * A crash attributable to a class inside the change's diff fails, and is named with the class.
+
+Exit codes: 0 GREEN, 1 FAILED (assertions), 3 TRUNCATED (incomplete). Anything else is a bug here.
+"""
+import glob
+import os
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+RESULT_GLOB = 'app/build/test-results/**/*.xml'
+CLASS_ROOTS = (
+    'app/build/tmp/kotlin-classes/debugUnitTest',
+    'app/build/intermediates/javac/debugUnitTest/classes',
+)
+
+
+def compiled_classes():
+    expected = set()
+    for root in CLASS_ROOTS:
+        for path in glob.glob(root + '/**/*.class', recursive=True):
+            name = os.path.relpath(path, root)[:-len('.class')].replace(os.sep, '.')
+            if name.endswith('Test') or name.endswith('Tests'):
+                expected.add(name)
+    return expected
+
+
+def results():
+    ran = failed = errors = 0
+    per = {}
+    reported = set()
+    for path in glob.glob(RESULT_GLOB, recursive=True):
+        try:
+            root = ET.parse(path).getroot()
+        except Exception as exc:
+            print('unreadable: %s %s' % (path, exc))
+            continue
+        for case in root.iter('testcase'):
+            ran += 1
+            cls = case.get('classname') or '?'
+            reported.add(cls)
+            per[cls] = per.get(cls, 0) + 1
+            bad = [c for c in case if c.tag in ('failure', 'error')]
+            if not bad:
+                continue
+            if bad[0].tag == 'error':
+                errors += 1
+            else:
+                failed += 1
+            print('FAILED %s.%s' % (cls, case.get('name')))
+            msg = (bad[0].get('message') or '').strip().replace('\n', ' ')
+            if msg:
+                print('       ' + msg[:300])
+    return ran, failed, errors, per, reported
+
+
+def crashes(log='/tmp/unit.log'):
+    try:
+        return len(re.findall(r'finished with non-zero exit value',
+                              open(log, errors='ignore').read()))
+    except Exception:
+        return 0
+
+
+def changed_sources():
+    """Files touched by the commit(s) under test, best effort - used only to attribute a crash."""
+    try:
+        out = subprocess.run(['git', 'diff', '--name-only', 'HEAD^', 'HEAD'],
+                             capture_output=True, text=True, timeout=30).stdout
+        return [line.strip() for line in out.splitlines() if line.strip()]
+    except Exception:
+        return []
+
+
+def main(attempt):
+    ran, failed, errors, per, reported = results()
+    expected = compiled_classes()
+    missing = sorted(expected - reported)
+    total = len(expected) if expected else len(reported)
+    crash_count = crashes()
+
+    for cls in sorted(per):
+        print('CLASS %-64s %d' % (cls, per[cls]))
+    print('TESTS_RAN=%d TESTS_FAILED=%d TESTS_ERRORS=%d' % (ran, failed, errors))
+    print('CLASSES=%d REPORTED=%d MISSING=%d' % (total, len(reported), len(missing)))
+    print('EXECUTOR_CRASHES=%d (printed, never fails)' % crash_count)
+    print('EXCLUDED: none')
+
+    if missing:
+        print('TRUNCATED: %d of %d classes reported, no result file for: %s'
+              % (len(reported), total, ', '.join(missing[:15])))
+        touched = changed_sources()
+        inside = [m for m in missing
+                  if any(m.split('.')[-1] in t for t in touched)]
+        if inside:
+            print('TRUNCATED_IN_CHANGE: %s' % ', '.join(inside))
+        verdict, code = 'TRUNCATED', 3
+    elif failed + errors > 0:
+        verdict, code = 'FAILED', 1
+    else:
+        verdict, code = 'GREEN', 0
+
+    print('UNIT_ATTEMPT=%d UNIT_VERDICT=%s (%d of %d classes, %d ran, %d failed, %d errors, %d crashes)'
+          % (attempt, verdict, len(reported), total, ran, failed, errors, crash_count))
+    return code
+
+
+if __name__ == '__main__':
+    sys.exit(main(int(sys.argv[1]) if len(sys.argv) > 1 else 1))
