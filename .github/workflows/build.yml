@@ -240,7 +240,7 @@ jobs:
           SHA=$(sha256sum /tmp/final.apk | cut -d' ' -f1)
           if [ "${{ matrix.abi }}" = "arm64-v8a" ]; then TAG="apk-$SOURCE_SHA"; else TAG="apk-$SOURCE_SHA-${{ matrix.abi }}"; fi
           NOTES="DELIVERY BUILD - signed with the app key (cert SHA-256 81bb37e69289183583060d3ea43d340e0e03d3acc7b43484473373ef0272cc6e, the same key every installed copy has). source $SOURCE_SHA, build tree ${GITHUB_SHA:0:8}, $SIZE bytes, sha256 $SHA. abi ${{ matrix.abi }}."
-          NOTES="$NOTES"$'\n\n'"The app prints the BUILD TREE sha in its crash header and on its diagnostics screen, not the source sha: BuildConfig.GIT_SHA comes from the tree CI clones, which is this build branch commit. Quote both when a header is read, or the two numbers will never match."
+          NOTES="$NOTES"$'\n\n'"The crash header reads `sha <x> tree <y>`. x is BuildConfig.GIT_SHA, which CI sets to SOURCE_SHA, the source commit this release is tagged with; y is BuildConfig.TREE_SHA, the short sha of the build tree commit the APK was assembled in. Quote both when a header is read: they name different commits and neither substitutes for the other."
           TITLE="phone-health ${SOURCE_SHA:0:8} - delivery build (${{ matrix.abi }})"
           # a re-run of the same tree must not fail on its own earlier release: replace the asset and
           # the notes instead of trying to create a tag that is already there.
