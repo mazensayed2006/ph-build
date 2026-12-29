@@ -152,6 +152,11 @@ object MediaSendBridge {
                         if (state.state == UploadState.State.DONE && localId != null) {
                             MediaOutbox.markSent(localId)
                         }
+                        if (state.state == UploadState.State.UNCONFIRMED) {
+                            /* delivered-but-unconfirmed: the worker may hold the row and the file. Not
+                               a failure, and not a normal sent either - see MediaOutbox.markUnconfirmed. */
+                            if (localId != null) MediaOutbox.markUnconfirmed(localId)
+                        }
                         if (state.state == UploadState.State.FAILED) {
                             if (localId != null) MediaOutbox.markFailed(localId)
                             Handler(Looper.getMainLooper()).post {
