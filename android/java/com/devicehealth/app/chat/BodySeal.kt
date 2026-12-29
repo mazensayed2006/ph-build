@@ -137,6 +137,20 @@ object BodySeal {
   @Volatile
   var testReader: ((Context, String) -> Open)? = null
 
+  /**
+   * The harness has no identity (the blob is wrapped with an AndroidKeyStore key, and the test
+   * keystore is not the phone's), so it installs its own cipher and gets the same three answers the
+   * real one gives. Null in every build that ships, and when it is null nothing here is consulted:
+   * `testCipher?.let` does not run, and `sealChecked` takes exactly the path it took before this
+   * existed.
+   *
+   * The same shape as [testReader] on purpose - one convention for test hooks in this file, not two.
+   * It cannot be reached from outside the process: there is no intent, preference or route that sets
+   * it, and the only writer is a test in the harness package.
+   */
+  @Volatile
+  var testCipher: ((Context, String?) -> Sealed)? = null
+
   /** True for a body this build sealed, or the previous build did. */
   fun isOurs(body: String?): Boolean =
     body != null && (body.startsWith(TAG) || body.startsWith(LEGACY_OURS)
@@ -197,6 +211,7 @@ object BodySeal {
    * same bytes. A caller that has no row yet passes null and gets an unbound body, exactly as before.
    */
   fun sealChecked(context: Context, plain: String, clientId: String?): Sealed {
+    testCipher?.let { return it(context, clientId) }
     if (plain.isEmpty()) return Sealed.NoKey
     val app = context.applicationContext
     /* OURS (B1): THE SEAL DOES NOT WAIT ON THE NETWORK.
