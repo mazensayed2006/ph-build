@@ -245,6 +245,7 @@
   <string name="native_dash_online">متصل الآن</string>
   <string name="native_dash_last_seen">آخر ظهور %1$s</string>
   <string name="native_dash_peer_username">اسم المستخدم</string>
+  <string name="native_dash_peer_missing">مفيش حساب تاني مربوط لسة، فمفيش كود يتعمل. اعمله دعوة الأول.</string>
   <string name="native_dash_peer_password">كلمة المرور</string>
   <string name="native_dash_peer_password_value">تغيير</string>
   <string name="native_dash_peer_username_title">اسم مستخدم الطرف التاني</string>

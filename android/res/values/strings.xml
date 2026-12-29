@@ -249,6 +249,7 @@
   <string name="native_dash_online">Online now</string>
   <string name="native_dash_last_seen">Last seen %1$s</string>
   <string name="native_dash_peer_username">Username</string>
+  <string name="native_dash_peer_missing">There is no other account linked yet, so there is no code to issue. Invite it first.</string>
   <string name="native_dash_peer_password">Password</string>
   <string name="native_dash_peer_password_value">Change</string>
   <string name="native_dash_peer_username_title">Their username</string>
