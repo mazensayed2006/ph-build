@@ -90,13 +90,27 @@ http_prep(){
 }
 http_prep || { echo "SETUP=FAILED (the account itself does not sign in over HTTP; the phone was not touched)"; exit 1; }
 
-# ---------- 1. the sign-in form ----------
+# ---------- 1. the sign-in form, or the door the taps open when there is already a session ----------
+# 30/12, RUN 52805864988: ONE dump after a fixed wait, taken before the taps had opened anything, held
+# neither "Username" nor "Sign in", so this script fell through to "the install already has a session" -
+# and the very next screen it photographed WAS the sign-in form, so the run died on it. A screen that
+# shows neither is not evidence of a session. Poll until one of the two actually appears, name which,
+# and fail when neither does: unknown is not success.
 start
 # the health page hides its door behind taps on the battery card; five of them open it
 for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
-sleep 6; dump setup-1
+MODE=""
+for i in $(seq 1 10); do
+  sleep 6; dump setup-1
+  if has setup-1 "Username" || has setup-1 "Sign in"; then MODE=FORM; break; fi
+  # the settings screen is behind the same door, and it only opens for a session
+  if has setup-1 "Updates"; then MODE=SESSION; break; fi
+  echo "round $i: neither the sign-in form nor the settings door is on screen yet; tapping the door again"
+  for j in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
+done
+echo "setup-1: MODE=${MODE:-UNKNOWN} fields=$(fields setup-1)"
 
-if has setup-1 "Username" || has setup-1 "Sign in"; then
+if [ "$MODE" = "FORM" ]; then
   U=$(python3 "$W/where.py" "$W/setup-1.xml" class 'android.widget.EditText#0')
   P=$(python3 "$W/where.py" "$W/setup-1.xml" class 'android.widget.EditText#1')
   echo "sign-in form: user=$U pass=$P  fields=$(fields setup-1)"
@@ -133,8 +147,32 @@ if has setup-1 "Username" || has setup-1 "Sign in"; then
   # A sign-in on a cold emulator is not instant, and the old script force-stopped the app eight
   # seconds after typing, which throws away a request that is still in flight.
   verdict=""
+  SUBMITS=0
   for i in $(seq 1 15); do
     sleep 6; dump setup-2
+    # THE FORM COMES FIRST, ALWAYS. RUN 52807702250 read "code from the other phone" off the sign-in
+    # screen itself, because the form carries a button with exactly those words
+    # (native_login_have_code, "I have a code from the other phone") - so the run declared the account
+    # linked to another phone at round 1, while the app had never even submitted. A phrase that is on
+    # the form cannot mean the form is gone; the form is checked first, and the linked-phone screen is
+    # matched on its own sentence (native_login_code_needed).
+    if has setup-2 "Username" || has setup-2 "Sign in"; then
+      verdict="FORM"
+      # THE FIRST TAP CAN BE EATEN BY THE SOFT KEYBOARD. RUN 52810370413 tapped "Sign in" once and
+      # then only watched the screen for ninety seconds, so a tap that the IME swallowed looked
+      # exactly like a sign-in that the worker refused - and the stub's log held not one request.
+      # Close the keyboard (only when it is actually up) and press the button again, three times.
+      if [ $((i % 3)) -eq 0 ] && [ "$SUBMITS" -lt 3 ]; then
+        if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+          adb shell input keyevent 4 >/dev/null 2>&1; sleep 1
+          echo "the keyboard was up; closed it (round $i)"
+        fi
+        tapf setup-2 "Sign in" || true
+        SUBMITS=$((SUBMITS+1))
+        echo "submit again: round $i, attempt $SUBMITS"
+      fi
+      continue
+    fi
     if has setup-2 "PIN"; then
       echo "the app is asking for the account PIN after signing in (round $i)"
       verdict="PIN"
@@ -147,15 +185,11 @@ if has setup-1 "Username" || has setup-1 "Sign in"; then
       verdict="MINT"
       continue
     fi
-    if has setup-2 "code from the other phone" || has setup-2 "8-character"; then
+    if has setup-2 "This phone was removed from the account"; then
       verdict="CODE"
       echo "===== the account answered by asking for the code from the other phone; the screen reads ====="
       sed -n '1,10p' "$W/setup-2-texts.txt"
       break
-    fi
-    if has setup-2 "Username" || has setup-2 "Sign in"; then
-      verdict="FORM"
-      continue
     fi
     verdict="OTHER"
     echo "the sign-in screen is gone after $((i * 6))s; the screen now reads:"
@@ -165,10 +199,17 @@ if has setup-1 "Username" || has setup-1 "Sign in"; then
   echo "sign-in: last verdict $verdict after the wait"
   if [ "$verdict" = "FORM" ] || [ "$verdict" = "CODE" ] || [ "$verdict" = "PIN" ]; then
     echo "SETUP=FAILED (the app never left the sign-in path: $verdict; the dump is $W/setup-2-texts.txt)"
+    # EVERY LINE, NOT THE FIRST TEN. The form's own error message sits BELOW the button, so the
+    # ten-line print cut off exactly the sentence that says why the sign-in did not take.
+    sed -n '1,40p' "$W/setup-2-texts.txt" | sed 's/^/  /'
     exit 1
   fi
+elif [ "$MODE" = "SESSION" ]; then
+  echo "no sign-in screen: the settings door is open, so this install already has a session"
 else
-  echo "no sign-in screen: the install already has a session"
+  echo "SETUP=FAILED (after 60s neither the sign-in form nor the settings door appeared; the screen reads:)"
+  sed -n '1,10p' "$W/setup-1-texts.txt"
+  exit 1
 fi
 
 # the mint prompt: a new install has no key of its own until it makes one
