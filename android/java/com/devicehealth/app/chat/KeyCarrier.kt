@@ -298,8 +298,26 @@ object KeyCarrier {
   ): String {
     return when (publishedKeyState()) {
       1 -> {
-        Trace.mark("identity.adopted source=none reason=published-key")
-        NEEDS_CODE
+        /* THE DECISION COMES FROM A READ TAKEN AFTER THE LAST POSSIBLE WRITE (30/12).
+         *
+         * The two reads above are not one read. `hasIdentity` was asked before the worker was, and the
+         * worker's answer takes a round trip - which is long enough for the publisher's own thread to
+         * mint the pair and publish it, because `KeyPublish` mints as a side effect of publishing. The
+         * ring from run 52731692290 shows exactly that, 173ms apart on one install:
+         *   identity.made / key.published            pool-10-thread-1
+         *   identity.adopted source=none ...         Thread-15   (the sign-in thread, deciding)
+         * So a phone that had just made its own key was told it had none and sent to the words.
+         *
+         * One re-read closes the window the two reads opened. Not a lock: a lock would close a window
+         * nobody has seen yet, and the only state that matters is whether this phone holds an identity
+         * at the moment it decides. */
+        if (hasIdentity()) {
+          Trace.mark("identity.adopted source=late reason=published-key")
+          MINTED
+        } else {
+          Trace.mark("identity.adopted source=none reason=published-key")
+          NEEDS_CODE
+        }
       }
       0 -> {
         Trace.mark("identity.minted reason=no-published-key")
