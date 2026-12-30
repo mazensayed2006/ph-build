@@ -96,22 +96,34 @@ if "$ADB" shell "[ -d $APEXCACERTS ] && echo yes" | grep -q yes; then
     && cp $APEXCACERTS/* /data/local/tmp/cacerts/ 2>/dev/null; \\
     cp /system/etc/security/cacerts/$(basename "$HASHED") /data/local/tmp/cacerts/ && \\
     chmod 644 /data/local/tmp/cacerts/*" 2>&1 | sed 's/^/  apex: /'
-  # THREE FORMS OF THE MOUNT, BECAUSE THIS TOYBOX REFUSED THE FIRST ONE. RUN 52814625611:
-  # "mount: bad /etc/fstab: No such file or directory" - toybox mount wants a device it recognises
-  # or a bind, and a tmpfs by name alone is neither on this image. Whichever form takes is proved by
-  # reading the file back out of the directory.
+  # EVERY FORM IS TRIED AND EVERY ANSWER IS PRINTED. RUNS 52814625611 and 52816447887 both came back
+  # with "mount: bad /etc/fstab: No such file or directory" for a tmpfs AND for a bind, which is the
+  # message toybox mount gives when it cannot work out what to mount - so the next attempt says, out
+  # loud, who we are, what the directory is, what the mount tool's own usage is, and what each form
+  # returns, instead of guessing at a one-line error.
+  "$ADB" shell "id" 2>&1 | sed 's/^/  apex: id: /'
+  "$ADB" shell "ls -ld $APEXCACERTS" 2>&1 | sed 's/^/  apex: dir: /'
+  "$ADB" shell "cat /proc/mounts | grep -m2 conscrypt" 2>&1 | sed 's/^/  apex: mounted as: /'
   MOUNTED=no
-  for form in "-t tmpfs -o mode=755 tmpfs" "-t tmpfs none" "--bind /data/local/tmp/cacerts"; do
-    case "$form" in
-      --bind*) OUT=$("$ADB" shell "mount $form $APEXCACERTS" 2>&1) ;;
-      *)       OUT=$("$ADB" shell "mount $form $APEXCACERTS && cp /data/local/tmp/cacerts/* $APEXCACERTS/" 2>&1) ;;
-    esac
-    echo "  apex: mount $form -> ${OUT:-ok}"
+  try_mount(){ # $1 = the whole mount command, printed as it is run
+    local out
+    out=$("$ADB" shell "$1; echo rc=\$?" 2>&1 | tr '\n' ' ')
+    echo "  apex: [$1] -> $out"
     if "$ADB" shell "ls $APEXCACERTS/$(basename "$HASHED")" 2>/dev/null | grep -q "$(basename "$HASHED")"; then
-      MOUNTED=yes; echo "  apex: took with mount $form"; break
+      MOUNTED=yes
     fi
-  done
-  [ "$MOUNTED" = "yes" ] || { echo "FAIL none of the three mount forms put the CA in $APEXCACERTS"; exit 1; }
+  }
+  try_mount "mount -t tmpfs tmpfs $APEXCACERTS && cp /data/local/tmp/cacerts/* $APEXCACERTS/"
+  [ "$MOUNTED" = "yes" ] || try_mount "toybox mount -t tmpfs -o rw,mode=755 tmpfs $APEXCACERTS && cp /data/local/tmp/cacerts/* $APEXCACERTS/"
+  [ "$MOUNTED" = "yes" ] || try_mount "mount -o bind /data/local/tmp/cacerts $APEXCACERTS"
+  if [ "$MOUNTED" != "yes" ]; then
+    echo "  apex: none took; turning SELinux permissive and trying the two that failed"
+    "$ADB" shell "setenforce 0; getenforce" 2>&1 | sed 's/^/  apex: selinux: /'
+    try_mount "mount -t tmpfs tmpfs $APEXCACERTS && cp /data/local/tmp/cacerts/* $APEXCACERTS/"
+    [ "$MOUNTED" = "yes" ] || try_mount "mount -o bind /data/local/tmp/cacerts $APEXCACERTS"
+  fi
+  [ "$MOUNTED" = "yes" ] || { echo "FAIL no mount form put the CA in $APEXCACERTS (see the answers above)"; exit 1; }
+  echo "  apex: the CA is in $APEXCACERTS"
   if ! "$ADB" shell "ls $APEXCACERTS/$(basename "$HASHED")" 2>/dev/null | grep -q "$(basename "$HASHED")"; then
     echo "FAIL the CA is not in the APEX store; an app on this image will not trust the stub"
     exit 1
