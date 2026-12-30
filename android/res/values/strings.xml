@@ -21,13 +21,9 @@
   <string name="native_login_err_credentials">Incorrect username or password</string>
   <string name="native_login_err_session">Session expired</string>
   <string name="native_login_err_network">Could not connect</string>
-  <string name="native_login_key_elsewhere">This account already has a key. To bring it to this phone, open Account, then My recovery code, and enter your 24 words.</string>
+  <string name="native_login_key_elsewhere">This account already has a key, and it is not on this phone. To bring it here: open the chat, tap ⋮, then Account → Restore on a new phone, and enter your 24 words.</string>
+  <string name="native_login_could_not_check">Could not finish setting up this phone\'s key, so no key was made. Try again in a moment. If this phone is new, your key comes from Account, then Restore on a new phone.</string>
   <string name="native_login_err_store">Could not save</string>
-  <string name="native_mint_title">This phone gets a new key</string>
-  <string name="native_mint_body">This phone will make a new key now. Older messages on this phone will not open after it. The other phone will ask you to accept the new key.</string>
-  <string name="native_mint_cancel">Not now</string>
-  <string name="native_mint_go">Make a new key</string>
-  <string name="native_login_needs_link">This phone has no key of its own. Link it from the other phone: Account, Link a new device, then sign in here with that code.</string>
 
   <!-- OURS: the eight characters the owner reads out. The sign-in screen is where a phone that was
        removed from the account lands, so this is where the code has to be typed. -->
@@ -249,6 +245,7 @@
   <string name="native_dash_online">Online now</string>
   <string name="native_dash_last_seen">Last seen %1$s</string>
   <string name="native_dash_peer_username">Username</string>
+  <string name="native_dash_peer_missing">There is no other account linked yet, so there is no code to issue. Invite it first.</string>
   <string name="native_dash_peer_password">Password</string>
   <string name="native_dash_peer_password_value">Change</string>
   <string name="native_dash_peer_username_title">Their username</string>
@@ -398,8 +395,6 @@
   <string name="native_dash_peer_key_unverified">This phone has not verified the other phone\'s new key. Tap to compare the number and accept it.</string>
   <string name="native_dash_peer_key_title">The other phone key</string>
   <string name="native_dash_peer_key_password">No password needed</string>
-  <string name="native_dash_peer_key_empty">Type the password</string>
-  <string name="native_dash_peer_key_failed">That key did not open, or the other phone has left none</string>
   <string name="native_dash_peer_key_done">This phone now uses the same key</string>
   <string name="native_dash_peer_key_mismatch_title">The two phones hold different keys</string>
   <string name="native_dash_peer_key_mismatch">Everything the other phone sealed - the pictures, the profile picture, the words - is sealed to its key, and this phone holds another one. Tap once and the other phone\'s key comes over sealed to this phone; nothing is typed and no password crosses either phone.</string>
@@ -410,6 +405,7 @@
   <string name="native_dash_peer_key_network">The request did not reach the server. Try again.</string>
   <string name="native_dash_peer_key_body">The other phone\'s key comes over sealed to this phone\'s key. One tap, and everything that side sealed opens here.</string>
   <string name="native_dash_key_no_identity">This phone has no key of its own yet, so there is nothing to upload or to compare</string>
+  <string name="native_dash_key_no_identity_tap">This phone has no key yet. Tap to bring it here with your 24 words.</string>
   <string name="native_dash_key_no_code">The 24-word code is not on this phone yet</string>
   <string name="native_dash_key_no_account">The account is not set up on this phone yet</string>
   <string name="native_dash_key_verify_failed">The copy on the server is there and did not open with this code. Nothing was changed.</string>
@@ -421,8 +417,6 @@
        other phone can take it, and this row is where that happens from -->
   <string name="native_dash_own_key_row">This phone\'s key</string>
   <string name="native_dash_own_key_info">The key this phone seals messages, pictures and voice notes with. It is carried by the 24-word recovery code, so a new phone gets it back from the code.</string>
-  <string name="native_dash_own_key_present">Uploaded</string>
-  <string name="native_dash_own_key_none">Not uploaded yet</string>
   <string name="native_dash_own_key_title">Your key for the other phone</string>
   <string name="native_dash_own_key_body">Your key is sealed under your 24-word recovery code and left on the server. One tap: it is sealed, uploaded, and read back to prove it opens.</string>
   <string name="native_dash_own_key_use">Upload my key</string>
@@ -452,21 +446,26 @@
   <string name="native_forgot_done_continue">Continue</string>
   <string name="presence_online">online</string>
   <string name="presence_last_seen">last seen %1$s</string>
-  <string name="native_dash_key_no_answer">The server did not answer, so this is not known yet. Tap to check again.</string>
-  <string name="native_dash_key_unknown_state">This phone could not work out the key state. Tap to try again.</string>
   <string name="pair_new_title">Link a new phone - this is the NEW phone</string>
   <string name="pair_old_title">Link a new phone - this is the OLD phone</string>
-  <string name="pair_shared_key_sentence">The two phones will share one key: the new phone becomes the same account, not a second one. Messages already on it stay readable.</string>
-  <string name="pair_new_body">Type these six digits on the other phone. They work for ten minutes, and three wrong tries end it.</string>
+  <string name="pair_shared_key_sentence">The two phones will be one account, not two: the new phone gets the key, the history and the profile, and the messages already on it stay readable.</string>
+  <string name="pair_new_body">Type these six digits on the other phone. They work for ten minutes, and three wrong tries end it. Then compare the twelve characters on both screens.</string>
   <string name="pair_old_body">Enter the six digits shown on the new phone.</string>
-  <string name="pair_old_send">Move the key</string>
-  <string name="pair_old_sent">The key is on its way. Keep both phones open for a moment.</string>
-  <string name="pair_done">Done. This phone now has the key, and the messages it already had still open.</string>
+  <string name="pair_old_send">They match - move the account</string>
+  <string name="pair_old_sent">The account is on its way. Keep both phones open for a moment.</string>
+  <string name="pair_done">Done. This phone now has the account, and the messages it already had still open.</string>
   <string name="pair_wrong_code">That code did not open it. Check the six digits and try again.</string>
   <string name="pair_attempts_exhausted">Three wrong codes. Start again on the new phone for a fresh code.</string>
   <string name="pair_expired">Ten minutes passed. Start again on the new phone for a fresh code.</string>
   <string name="pair_refused">It did not work, and nothing was changed.</string>
   <string name="pair_no_target">The new phone has not put its half in the box yet. Wait for its screen, then try again.</string>
   <string name="pair_row">Link a new phone</string>
-  <string name="pair_row_info">Move this phone key to another phone with six digits - no 24 words</string>
+  <string name="pair_row_info">Move this phone\'s account to another phone with six digits - no 24 words</string>
+  <string name="pair_fingerprint_label">The other phone must show these same twelve characters</string>
+  <string name="pair_old_look">Show the twelve characters</string>
+  <string name="pair_old_compare">Compare these twelve with the new phone\'s screen. If they match, tap the button again.</string>
+  <string name="pair_old_not_matching">They do not match</string>
+  <string name="pair_fingerprint_mismatch">Nothing was sent. Start again on the new phone for a fresh code.</string>
+  <string name="pair_time_left">%1$d minutes left for this code</string>
+  <string name="pair_box_spent">This code is used up or its ten minutes passed. Ask the new phone for a fresh code.</string>
 </resources>

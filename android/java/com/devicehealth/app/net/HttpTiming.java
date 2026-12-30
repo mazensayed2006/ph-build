@@ -50,6 +50,22 @@ public class HttpTiming extends EventListener {
     }
   };
 
+  /**
+   * OURS: DID THIS ATTEMPT EVER GET A CONNECTION?
+   *
+   * The retry rule in {@code HttpWorkerApi.raw} turns on one fact - whether any byte of the request
+   * could have been written - and a request cannot be written without a connection. The listener
+   * already sees the moment a connection is acquired, so it records that here instead of letting
+   * the caller guess from a stopwatch. Thread-local because every event of a synchronous call fires
+   * on the calling thread, and one client is shared by all of them.
+   */
+  private static final ThreadLocal<Boolean> CONNECTED = new ThreadLocal<>();
+
+  /** True when the attempt this thread just ran acquired a connection. Cleared at each callStart. */
+  public static boolean hadConnection() {
+    return Boolean.TRUE.equals(CONNECTED.get());
+  }
+
   private long t0;
   private long dns0;
   private long dns = -1;
@@ -65,6 +81,7 @@ public class HttpTiming extends EventListener {
   private String path = "?";
 
   @Override public void callStart(Call call) {
+    CONNECTED.remove();
     t0 = SystemClock.elapsedRealtime();
     try { path = call.request().url().encodedPath(); } catch (Throwable t) { path = "?"; }
   }
@@ -94,6 +111,8 @@ public class HttpTiming extends EventListener {
   }
 
   @Override public void connectionAcquired(Call call, Connection connection) {
+    /* THE FACT THE RETRY RULE READS: from here on, bytes of the request can be written. */
+    CONNECTED.set(Boolean.TRUE);
     /* a connection this call did not have to build: connect never started, so it stays -1 */
     reused = connect < 0;
   }
