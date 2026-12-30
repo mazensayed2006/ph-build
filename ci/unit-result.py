@@ -133,29 +133,29 @@ def main(attempt):
         print('UNIT_ATTEMPT=%d UNIT_VERDICT=TRUNCATED (0 of 0 classes)' % attempt)
         return 3
 
-    # A CRASH THAT BELONGS TO THE CHANGE FAILS, AND IS NAMED (the rule at the top of this file).
-    # A dead executor names no class, so the attribution is the test class the change itself touched:
-    # when one exists, that class is the suspect and the run is red rather than merely truncated.
+    # THE MISSING CHECK COMES FIRST (Main, 30/12 21:56): the crash is the moment result files are
+    # lost, so a run that lost them is TRUNCATED - and if the crash check ran first it would answer
+    # FAILED and never print which classes are missing. The incomplete run is the stronger statement,
+    # and it is the one that names what is missing.
+    touched = changed_sources()
+    crashed_in_change = []
     if crash_count > 0:
-        touched = changed_sources()
-        suspects = sorted(c for c in expected
-                          if any(c.split('.')[-1] == os.path.basename(t).split('.')[0] for t in touched))
-        if suspects:
-            print('CRASH_IN_CHANGE: %s (an executor died and the change touches this class)'
-                  % ', '.join(suspects))
-            print('UNIT_ATTEMPT=%d UNIT_VERDICT=FAILED (%d crashes, attributed to %s)'
-                  % (attempt, crash_count, ', '.join(suspects)))
-            return 1
+        # A dead executor names no class, so the attribution is a test class the change itself
+        # touched: when one exists, that class is the suspect.
+        crashed_in_change = sorted(c for c in expected
+                                   if any(c.split('.')[-1] == os.path.basename(t).split('.')[0] for t in touched))
 
     if missing:
         print('TRUNCATED: %d of %d classes reported, no result file for: %s'
               % (len(reported), total, ', '.join(missing[:15])))
-        touched = changed_sources()
-        inside = [m for m in missing
-                  if any(m.split('.')[-1] in t for t in touched)]
+        inside = [m for m in missing if any(m.split('.')[-1] in t for t in touched)]
         if inside:
             print('TRUNCATED_IN_CHANGE: %s' % ', '.join(inside))
         verdict, code = 'TRUNCATED', 3
+    elif crashed_in_change:
+        print('CRASH_IN_CHANGE: %s (an executor died and the change touches this class)'
+              % ', '.join(crashed_in_change))
+        verdict, code = 'FAILED', 1
     elif failed + errors > 0:
         verdict, code = 'FAILED', 1
     else:
