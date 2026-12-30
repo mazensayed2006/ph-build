@@ -164,6 +164,17 @@ class ReactionScrubber(private val emojiCount: Int, private val deadZoneSize: Fl
     return Outcome.Scrubbing(consumed = consumed, previousIndex = selectedIndex, index = selectedIndex)
   }
 
+  /**
+   * OURS (30/12): the slot a point on the strip belongs to, or [NO_SELECTION].
+   *
+   * The menu popup sees a press on the emoji strip as an ACTION_OUTSIDE and has no gesture to scrub
+   * with, so the overlay has to read that single point itself. It reads it HERE rather than working
+   * the index out again: the strip's ends are in layout order, so under RTL `stripEnd` is the smaller
+   * number, and a second copy of the arithmetic would quietly take every tap on the wrong slot - or
+   * none at all - for an Arabic screen. One mapping, used by both paths.
+   */
+  fun slotAt(x: Float, y: Float): Int = selectionAt(x, y, geometry.stripTop, geometry.stripBottom)
+
   private fun selectionAt(x: Float, y: Float, bandStart: Float, bandEnd: Float): Int {
     if (!geometry.isStripVisible) {
       return NO_SELECTION

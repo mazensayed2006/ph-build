@@ -16,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -37,6 +38,10 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 class CoreFlowsTest {
+
+  /** closes the store and sweeps the data dir: see HarnessTearDown for why */
+  @get:Rule
+  val tearDown = HarnessTearDown()
 
     // ---------------------------------------------------------------------------------------------
     // the send path
