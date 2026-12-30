@@ -4,6 +4,7 @@ import com.devicehealth.app.attach.UploadState
 import com.devicehealth.app.chat.MediaOutbox
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,6 +27,10 @@ import org.thoughtcrime.securesms.database.AttachmentTable
  */
 @RunWith(RobolectricTestRunner::class)
 class MediaTransferStateTest {
+
+  /** closes the store and sweeps the data dir: see HarnessTearDown for why */
+  @get:Rule
+  val tearDown = HarnessTearDown()
 
     @Test
     fun aSendInFlightReadsAsStarted() {
