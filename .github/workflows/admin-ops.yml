@@ -24,6 +24,7 @@ on:
           - feed
           - commit
           - devices
+          - diag
       a:
         description: 'pair: account a (id or name)'
         required: false
@@ -105,6 +106,31 @@ jobs:
       # WHO IS WRITING THE ERROR FEED. Counts per device, never a body and never a row id: the
       # question is whether a test suite is still writing into production, and the device name
       # answers it ("robolectric" is the JVM harness, sdk_gphone64_x86_64 is the emulator).
+      # WHAT THE APP ITSELF SAID IT DID WITH MEDIA, FROM HIS PHONE. MediaDiag.step writes one row per
+      # step of the receive path (the file, the row, the mime, the size) into the same error feed, so
+      # the media question can be answered from the device that has the media - without asking him
+      # for anything and without a JVM store. Only rows whose type starts with receive./media./update.
+      - name: diag
+        if: ${{ inputs.mode == 'diag' }}
+        env:
+          DIAG_KEY: ${{ secrets.DIAG_KEY }}
+        run: |
+          set -uo pipefail
+          [ -n "${DIAG_KEY:-}" ] || { echo "DIAG_KEY is not set on this repo; nothing was called."; exit 1; }
+          CODE=$(curl -sS -o /tmp/g.json -w '%{http_code}' -H "x-key: $DIAG_KEY" "$BASE/api/errors?limit=500")
+          echo "GET /api/errors?limit=500 -> HTTP $CODE"
+          [ "$CODE" = "200" ] || { head -c 200 /tmp/g.json; echo; exit 1; }
+          echo "rows: $(jq '.rows|length' /tmp/g.json)"
+          echo "the media lines, newest first (type, message, and the numbers the app attached):"
+          jq -r '
+            [ .rows[]
+              | select((.type // "") | test("^(receive|media|update|attach)\."))
+              | {ts: .ts, device: (.device // "?"), type: .type, message: (.message // "")} ]
+            | sort_by(-.ts) | .[0:60] | .[]
+            | "  \(.ts)\t\(.device)\t\(.type)\t\(.message)"' /tmp/g.json
+          echo "counts by type:"
+          jq -r '[ .rows[] | select((.type // "") | test("^(receive|media|update|attach)\.")) ] | group_by(.type) | map({t: .[0].type, n: length}) | sort_by(-.n) | .[] | "  \(.n)\t\(.t)"' /tmp/g.json
+
       - name: devices
         if: ${{ inputs.mode == 'devices' }}
         env:
