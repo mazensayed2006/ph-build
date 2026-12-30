@@ -160,6 +160,22 @@ object RecoveryInstaller {
   }
 
   /**
+   * OURS: the pairing's landing.
+   *
+   * The material the old phone sealed is written exactly as a paper restore writes it - no envelope,
+   * no code, no server read: the bytes already opened on this phone. The history wiring starts here
+   * so this phone keeps appending to the snapshot from its first message; the pull of what the old
+   * phone already left is the caller's (`PairHandover.adopt`), because that one needs the network and
+   * this one is the write.
+   */
+  fun adoptMaterial(context: Context, material: RecoveryMaterial): RecoveryMaterial {
+    RecoveryStoreBridge(context).write(material)
+    wireHistory(context, server(context, material.e164), material)
+    Trace.mark("recovery.adopted " + material.fingerprint())
+    return material
+  }
+
+  /**
    * The written-code envelope this account has on the worker, or null.
    *
    * Read only: it asks the worker and changes nothing. The account row names the number, so the call

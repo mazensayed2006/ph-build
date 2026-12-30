@@ -35,12 +35,28 @@
     <style name="Theme.PhoneHealth.TheirViews" parent="Signal.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/signal_colorSurface</item>
         <item name="android:statusBarColor">@color/signal_colorSurface</item>
-        <item name="android:navigationBarColor">@color/signal_colorSurface</item>
+        <!-- OURS: the navigation bar is transparent, not a painted strip. The white band under the
+             composer was this attribute - the theme painted @color/signal_colorSurface there - and no
+             amount of edge-to-edge in the activity can show the chat background through a strip the
+             theme fills itself. Clearing it is what lets the chat reach the bottom edge. -->
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">@bool/ph_light_status_bar</item>
         <!-- OURS: their light and dark base themes both set this (bubble_themes.xml:424,520) and
              the four contact_search_* rows ask for it by name; a theme of ours that does not
              answer it is "Failed to resolve attribute at index 13" at inflate. -->
         <item name="contactCheckboxBackground">@drawable/contact_selection_checkbox</item>
+    </style>
+    <!-- OURS (30/12): the conversation host's own theme, because theirs is not enough.
+         `ConversationHostActivity` took `Signal.DayNight.NoActionBar` directly, and that theme never
+         sets `android:statusBarColor` - so Android painted the status bar with the theme's
+         `colorPrimaryDark`, which is `signal_colorPrimary`. In the dark theme that is #B6C5FA, the
+         lavender band across the top of his screenshot. The theme fix for the composer strip went to
+         `Theme.PhoneHealth.TheirViews`, which this screen has never used, which is why nothing moved.
+         Both bars are transparent here: the app paints the status-bar inset with the header's own
+         fixed colour, and the conversation background reaches the bottom edge. -->
+    <style name="Theme.PhoneHealth.ConversationHost" parent="Signal.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
     <style name="Theme.Signal.RoundedBottomSheet" parent="ThemeOverlay.Material3.BottomSheetDialog" />
 

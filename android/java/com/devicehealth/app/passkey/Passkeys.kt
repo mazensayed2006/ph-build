@@ -53,7 +53,7 @@ object Passkeys {
      database and one origin: the routes are mounted on the app's worker, and the credential is
      scoped to the host that holds the account. This must stay the app's own origin - it is the RP
      ID the phone's provider checks against the asset links that origin publishes. */
-  private val PASSKEY_ORIGIN = com.devicehealth.app.Endpoints.BASE.trimEnd('/')
+  private val PASSKEY_ORIGIN = com.devicehealth.app.Endpoints.base().trimEnd('/')
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 

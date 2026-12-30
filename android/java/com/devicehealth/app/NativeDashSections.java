@@ -99,6 +99,11 @@ final class NativeDashSections {
     private TextView peerNameView;
     private TextView peerStateView;
     private TextView peerUserValue;
+    /* OURS: the other account's username, as the last answer named it. Every command that acts on
+       the other phone sends it, so the worker resolves that account by name instead of falling back
+       to "the first other account" (src/api.js peerRowAdmin). Refreshed by paintPeer, so a rename
+       from this screen cannot leave a stale name behind the buttons. */
+    private String peerUsername = "";
     private TextView usageValue;
     private View usageBar;
 
@@ -348,6 +353,7 @@ final class NativeDashSections {
            showed "Unknown" because the store's recipient row is inserted from the ACI alone */
         if (peer != null) {
             com.devicehealth.app.chat.PeerName.remember(host, peer.optString("username", ""));
+            peerUsername = peer.optString("username", "");
         }
         column.addView(section(R.string.native_dash_other_phone), gap(24));
         column.addView(peerCard(peer), gap(10));
@@ -715,6 +721,7 @@ final class NativeDashSections {
         if (peer == null) { peerStateView.setText("\u2014"); return; }
         String name = peer.optString("displayName", "");
         String user = peer.optString("username", "");
+        if (user.length() > 0) peerUsername = user;
         if (peerNameView != null) {
             peerNameView.setText(name.length() == 0 ? (user.length() == 0 ? "\u2014" : user) : name);
         }
@@ -1212,79 +1219,42 @@ final class NativeDashSections {
             .show();
     }
 
+    /**
+     * OURS: the account screen's one key line, and the row is whichever case is true.
+     *
+     * Two things can be wrong with keys, and they need different rows:
+     *
+     *   - this phone has no identity: the fix is the 24 words, so the row opens the restore form -
+     *     the same one the recovery section's own row opens. It used to open `ownKeyForm`, which
+     *     uploads a key this phone does not have and could only answer "no-identity";
+     *   - the other phone's key MOVED: that is the event a person has to see (it is the fingerprint
+     *     of the 27/12 re-mint), and the surface for it is `peerKeyRow` - one row, one call site,
+     *     which reads `KeyCarrier.pendingKey` and opens `KeyNotice.showChangedKey`. Nothing else on
+     *     the account screen shows it, and a toast inside the chat only reaches somebody who is in
+     *     the chat.
+     *
+     * Nothing is drawn when neither is true: a row a person never has to touch is a row that only
+     * ever tells him something is wrong.
+     */
     private void addKeyTroubleLine() {
-        final String pending = com.devicehealth.app.chat.KeyCarrier.INSTANCE.pendingKey(host);
-        final boolean waiting = pending != null && pending.length() > 0;
         final boolean noKey = !com.devicehealth.app.chat.KeyCarrier.INSTANCE.hasIdentity(host);
-        if (!waiting && !noKey) {
+        if (noKey) {
+            TextView value = value();
+            value.setText(R.string.native_dash_key_no_identity_tap);
+            /* the label follows the case: it read "The other phone key" even when the row was about
+               THIS phone having none, so a stranger looked for the fault on the other side */
+            column.addView(valueRow(R.drawable.symbol_key_24, R.string.native_dash_own_key_row,
+                    value, new View.OnClickListener() {
+                        public void onClick(View v) { askRestore(); }
+                    }, R.string.native_dash_own_key_info), gap(10));
+            com.devicehealth.app.Trace.mark("dash.key.trouble.none");
             return;
         }
-        TextView value = value();
-        value.setText(waiting ? R.string.native_dash_peer_key_unverified : R.string.native_dash_key_no_identity);
-        column.addView(valueRow(R.drawable.symbol_key_24, R.string.native_dash_peer_key_row,
-                value, new View.OnClickListener() {
-                    public void onClick(View v) {
-                        if (waiting) {
-                            String key = com.devicehealth.app.chat.KeyCarrier.INSTANCE.pendingKey(host);
-                            if (key != null && key.length() > 0) {
-                                com.devicehealth.app.KeyNotice.showChangedKey(host, key, null);
-                                return;
-                            }
-                        }
-                        ownKeyForm();
-                    }
-                }, waiting ? R.string.native_dash_peer_key_info : R.string.native_dash_own_key_info),
-                gap(10));
-        com.devicehealth.app.Trace.mark(waiting ? "dash.key.trouble.peer" : "dash.key.trouble.none");
-    }
-
-    /* THIS PHONE'S KEY: whether the account has left one on the worker, and the one step that puts
-       it there when it has not. The value is the worker's answer, never a guess: a call that did
-       not answer keeps the dash. */
-    private void addOwnKeyRow() {
-        final TextView value = value();
-        value.setText("\u2014");
-        column.addView(valueRow(R.drawable.symbol_key_24, R.string.native_dash_own_key_row,
-                value, new View.OnClickListener() {
-                    public void onClick(View v) { ownKeyForm(); }
-                }, R.string.native_dash_own_key_info), gap(10));
-        final Activity activity = host;
-        new Thread(new Runnable() {
-            public void run() {
-                final String state = com.devicehealth.app.chat.KeyCarrier.INSTANCE.status(activity);
-                activity.runOnUiThread(new Runnable() {
-                    public void run() {
-                        if (activity.isFinishing()) return;
-                        if ("present".equals(state)) { value.setText(R.string.native_dash_own_key_present); return; }
-                        if ("none".equals(state)) { value.setText(R.string.native_dash_own_key_none); return; }
-                        /* NEVER A BARE DASH. An empty value on this row is what made him think the
-                           two phones were not paired (27 Dec): the row answered "—" for every
-                           reason it did not have a word for, and the reasons are different - no
-                           account on this phone, no identity yet, or the worker did not answer.
-                           Each says itself, and the row still opens the form that fixes it. */
-                        if ("no-identity".equals(state)) { value.setText(R.string.native_dash_key_no_identity); return; }
-                        if ("no-account".equals(state)) { value.setText(R.string.native_dash_key_no_account); return; }
-                        if ("no-code".equals(state)) { value.setText(R.string.native_dash_key_no_code); return; }
-                        if ("failed".equals(state)) { value.setText(R.string.native_dash_key_no_answer); return; }
-                        value.setText(R.string.native_dash_key_unknown_state);
-                    }
-                });
-            }
-        }, "own-key").start();
-    }
-
-    /* OURS: one tap, no field. The key is carried by the recovery code now, which is already on this
-       phone, so there is nothing to type: this seals the material (with this app's identity in it)
-       under that code, puts it on the worker, and reads it back to prove it opens. */
-    private void ownKeyForm() {
-        confirmKeyDialog(R.string.native_dash_own_key_title, R.string.native_dash_own_key_body,
-                R.string.native_dash_own_key_use, new KeySubmit() {
-                    public String run(String ignored) {
-                        return com.devicehealth.app.chat.KeyCarrier.INSTANCE.ensureUploaded(host);
-                    }
-                }, null, new Runnable() {
-                    public void run() { if (reload != null) reload.run(); }
-                });
+        final String pending = com.devicehealth.app.chat.KeyCarrier.INSTANCE.pendingKey(host);
+        if (pending != null && pending.length() > 0) {
+            column.addView(peerKeyRow(), gap(10));
+            com.devicehealth.app.Trace.mark("dash.key.trouble.peer");
+        }
     }
 
     /* OURS: the other phone's key arrives sealed to this phone's published key, so this is one tap as
@@ -1349,16 +1319,16 @@ final class NativeDashSections {
     }
 
     /**
-     * OURS: the one-time ask, made by the chat itself.
+     * OURS: the other account's key, taken when the two phones hold different ones.
      *
-     * Shown when the other account's published key is not this phone's - the case that was missed:
-     * a phone that has been in use has an identity of its own, so it never asked, and the two keys
-     * stayed different while everything the other phone sealed refused to open here (his report,
-     * 251107551: the media frozen, the profile picture with it).
+     * Shown when the other account's published key is not the one this phone last accepted - the case
+     * that was missed: a phone that has been in use has an identity of its own, so it never asked, and
+     * the two keys stayed different while everything the other phone sealed refused to open here (his
+     * report, 251107551: the media frozen, the profile picture with it).
      *
-     * Taking its key (`KeyCarrier.inheritFromPeerBox`) is one tap: the other phone leaves its identity
-     * sealed to this phone's published key, so nothing is typed. Closing the dialog keeps this phone's
-     * key and says plainly what that costs.
+     * Taking it (`KeyCarrier.inheritFromPeerBox`) is one tap and nothing is typed: the other phone
+     * leaves its identity sealed to this phone's published key, and this phone opens it with its own
+     * private half. Closing the dialog keeps this phone's key and says plainly what that costs.
      */
     private void askPeerKeyDialog(final Runnable declined, final Runnable onApplied) {
         confirmKeyDialog(R.string.native_dash_peer_key_mismatch_title, R.string.native_dash_peer_key_mismatch,
@@ -1370,13 +1340,12 @@ final class NativeDashSections {
     }
 
     /**
-     * OURS: this phone's own key has never been wrapped, so the other phone has nothing to take.
+     * OURS: this phone's key, put where a restore can find it.
      *
-     * The wrap needs the password, and the password is the one thing this app does not keep: it is
-     * known only at sign-in. A phone that was already signed in before the escrow existed therefore
-     * never produced a blob, and the other side's password field had nothing to open (his report,
-     * 251120431). This asks for it once, wraps, and puts the blob up; the password is used for that
-     * one call and not written anywhere.
+     * Nothing is typed here either: the material is sealed under the 24-word code this phone already
+     * holds (`KeyCarrier.ensureUploaded`), uploaded, and read back to prove it opens. The dialog exists
+     * to say that in one sentence before it happens, not to collect a secret - the password this app
+     * never keeps is not part of this path.
      */
     private void askOwnKeyDialog(final Runnable declined, final Runnable onApplied) {
         confirmKeyDialog(R.string.native_dash_own_key_title, R.string.native_dash_own_key_body,
@@ -1401,108 +1370,8 @@ final class NativeDashSections {
         if ("no-box".equals(reason)) return host.getString(R.string.native_dash_key_no_box);
         if ("wrong-key".equals(reason)) return host.getString(R.string.native_dash_key_wrong_key);
         if ("no-blob".equals(reason)) return host.getString(R.string.native_dash_peer_key_no_blob);
-        if ("wrong-password".equals(reason) || "no-password".equals(reason)) {
-            return host.getString(R.string.native_dash_peer_key_failed);
-        }
         if ("failed".equals(reason)) return host.getString(R.string.native_dash_own_key_failed);
         return host.getString(R.string.native_dash_peer_key_network);
-    }
-
-    /**
-     * One password, one call, one answer.
-     *
-     * The two asks - the other account's key, and this account's own key being wrapped for the first
-     * time - differ only in the words and in the call behind them, so they share this dialog. The
-     * field is emptied whatever happened: the password was typed to open or seal one blob, not to
-     * stay on the screen.
-     */
-    private void keyDialog(int titleRes, int bodyRes, int useRes, int labelRes, final KeySubmit submit,
-                           final Runnable declined, final Runnable onApplied) {
-        int pad = dp(20);
-        LinearLayout box = new LinearLayout(host);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPaddingRelative(pad, dp(8), pad, 0);
-
-        if (bodyRes != 0) {
-            TextView body = new TextView(host);
-            body.setText(bodyRes);
-            body.setTextSize(14);
-            body.setTextColor(c.sub);
-            box.addView(body);
-        }
-
-        final EditText in = new EditText(host);
-        in.setSingleLine(true);
-        in.setHint(labelRes);
-        in.setTextSize(16);
-        in.setTextColor(c.text);
-        in.setBackground(round(c.field, dp(12), dp(1), c.border));
-        in.setPaddingRelative(dp(12), dp(10), dp(12), dp(10));
-        in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        LinearLayout.LayoutParams inLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        inLp.topMargin = dp(12);
-        inLp.bottomMargin = dp(12);
-        box.addView(in, inLp);
-
-        final TextView err = new TextView(host);
-        err.setTextSize(13);
-        err.setTextColor(c.error);
-        err.setPaddingRelative(0, dp(8), 0, 0);
-        err.setVisibility(View.GONE);
-        box.addView(err);
-
-        ScrollView sc = new ScrollView(host);
-        sc.addView(box);
-
-        final boolean[] applied = new boolean[1];
-        final AlertDialog d = new AlertDialog.Builder(host)
-                .setTitle(titleRes)
-                .setView(sc)
-                .setPositiveButton(useRes, null)
-                .setNegativeButton(R.string.native_dash_peer_key_leave, null)
-                .create();
-
-        d.setOnShowListener(new DialogInterface.OnShowListener() {
-            public void onShow(DialogInterface di) {
-                d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
-                    public void onClick(View v) {
-                        final String typed = in.getText().toString();
-                        if (typed.length() == 0) {
-                            fail(err, host.getString(R.string.native_dash_peer_key_empty));
-                            return;
-                        }
-                        busy(d, true);
-                        new Thread(new Runnable() {
-                            public void run() {
-                                final String reason = submit.run(typed);
-                                host.runOnUiThread(new Runnable() {
-                                    public void run() {
-                                        busy(d, false);
-                                        in.setText("");
-                                        if ("ok".equals(reason)) {
-                                            applied[0] = true;
-                                            d.dismiss();
-                                            toast(R.string.native_dash_peer_key_done);
-                                            if (onApplied != null) onApplied.run();
-                                            return;
-                                        }
-                                        fail(err, keyFailure(reason));
-                                    }
-                                });
-                            }
-                        }).start();
-                    }
-                });
-            }
-        });
-        /* closed without an answer: nothing changed, and the caller hears it once */
-        d.setOnDismissListener(new DialogInterface.OnDismissListener() {
-            public void onDismiss(DialogInterface di) {
-                if (!applied[0] && declined != null) declined.run();
-            }
-        });
-        d.show();
     }
 
     /**
@@ -1800,11 +1669,18 @@ final class NativeDashSections {
     }
 
     /* the code: eight characters, an hour, once - shown to the person holding the phone and kept
-       nowhere after the sheet closes */
+       nowhere after the sheet closes.
+
+       OURS: it names the account. With no name the worker answers with a code for "the first other
+       account", which after a removal is not necessarily the other phone - and the phone that typed
+       it would pair to whatever account the worker picked. A screen that no longer knows which
+       account the other phone is has no code to issue, and says so. */
     private void provision() {
+        final String who = peerUsername;
+        if (who == null || who.length() == 0) { toast(R.string.native_dash_peer_missing); return; }
         new Thread(new Runnable() {
             public void run() {
-                final NativeProfile.Result r = NativeDash.provision(token);
+                final NativeProfile.Result r = NativeDash.provision(token, who);
                 host.runOnUiThread(new Runnable() {
                     public void run() {
                         if (r.kind != NativeProfile.OK || r.json == null) { toastText(message(r)); return; }
@@ -1929,14 +1805,25 @@ final class NativeDashSections {
                 .show();
     }
 
+    /* Remove the device. Named, for the same reason the code is: a revoke that cannot find the peer
+       must not remove the first other account instead. And it rebuilds the screen when it lands:
+       the worker drops the pairing with the device (src/api.js revoke -> unpaired), so the rows that
+       need a pairing are rows this screen can no longer offer, and `paired` is read once, when the
+       screen is built. Repainting the peer card alone left "Link a new device" and "Remove the
+       device" tappable on an account that had just stopped being paired. */
     private void revoke() {
+        final String who = peerUsername;
+        if (who == null || who.length() == 0) { toast(R.string.native_dash_peer_missing); return; }
         new Thread(new Runnable() {
             public void run() {
-                final NativeProfile.Result r = NativeDash.revoke(token);
+                final NativeProfile.Result r = NativeDash.revoke(token, who);
                 host.runOnUiThread(new Runnable() {
                     public void run() {
                         if (r.kind == NativeProfile.OK) {
                             toast(R.string.native_dash_revoke_done);
+                            /* the whole screen, from a fresh /api/me: the pairing is gone, so the row
+                               set is not the one that was built */
+                            if (reload != null) { reload.run(); return; }
                             loadPeer();
                             return;
                         }
@@ -2317,6 +2204,12 @@ final class NativeDashSections {
                                 if (failure == null) {
                                     d.dismiss();
                                     toast(R.string.native_dash_restore_ok);
+                                    /* OURS: the screen is rebuilt, not just toasted. A restore that
+                                       landed leaves this screen describing the phone it was before
+                                       the words were entered - "no key yet", an unverified key, a
+                                       link that was waiting - and the person has just done the one
+                                       thing that changes all of it. */
+                                    if (reload != null) reload.run();
                                     return;
                                 }
                                 /* OURS: a rate-limited read is not a wrong code. The worker allows
