@@ -9,6 +9,15 @@ name: deploy worker
 # refuses it with 10021 "invalid or missing text property") and must not be: keep_bindings does that
 # job. Listing them in `bindings` is what made the first attempt fail. Only the non-secret bindings
 # are sent, with the values they already have.
+#
+# THE DEP GOES INTO THE UPLOAD COPY, NEVER INTO THE REPO. b is the module hash and two uploads of one
+# commit share it by definition, so a check that compares only b passes against the previous
+# deployment. dep - a fresh token per upload, written into the copy that goes up - is what tells this
+# upload from the one before it. The repo file stays the file a person reads.
+#
+# THE STANDBY IS LEVELLED AFTER THE PRIMARY, and only when VERCEL_TOKEN is set. Absent, the step says
+# so and the run still succeeds: the primary is what serves, and a missing standby token is not a
+# failed deploy. It never runs before the primary - the standby carries only a build already live.
 on:
   workflow_dispatch:
     inputs:
@@ -20,6 +29,10 @@ on:
         description: 'also bind CI_TOKEN from this repo secret (true/false)'
         required: true
         default: 'false'
+      level_standby:
+        description: 'also level the standby, if VERCEL_TOKEN is set (true/false)'
+        required: true
+        default: 'true'
 
 permissions:
   contents: read
@@ -32,7 +45,7 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: the token is present
         env:
@@ -79,15 +92,20 @@ jobs:
           [ "$n" -gt 0 ] || { echo "no secret bindings found on the live worker - refusing, because a deploy that carries none would strip them all"; exit 1; }
           jq -e '.keep_bindings == ["secret_text"]' /tmp/meta.json > /dev/null || { echo "keep_bindings is not set - refusing"; exit 1; }
 
-      - name: upload the module
+      - name: write this upload's dep and upload the module
         env:
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           set -euo pipefail
+          DEP=$(python3 -c "import sys;sys.path.insert(0,'ph/deployed/tools');import module_hash;print(module_hash.new_dep())")
+          echo "DEP=$DEP" >> "$GITHUB_ENV"
+          echo "this upload's dep: $DEP (written into the copy, not the repo)"
+          python3 -c "import sys;sys.path.insert(0,'ph/deployed/tools');import module_hash;open('/tmp/upload-api.js','wb').write(module_hash.with_dep(open('ph/deployed/api.js','rb').read(), sys.argv[1]))" "$DEP"
+          echo "the repo file is untouched: $(git -C ph status --porcelain -- deployed/api.js | wc -l) changes"
           CODE=$(curl -sS -o /tmp/upload.json -w '%{http_code}' -X PUT \
             -H "Authorization: Bearer $CF" \
             -F 'metadata=@/tmp/meta.json;type=application/json' \
-            -F 'api.js=@ph/deployed/api.js;type=application/javascript+module' \
+            -F 'api.js=@/tmp/upload-api.js;type=application/javascript+module' \
             -F 'webauthn.mjs=@ph/deployed/webauthn.mjs;type=application/javascript+module' \
             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER")
           echo "PUT script -> HTTP $CODE"
@@ -144,7 +162,29 @@ jobs:
         run: |
           set -euo pipefail
           sleep 10
+          echo "expected b (the module hash of the repo file):"
+          python3 -c "import sys; sys.path.insert(0,'ph/deployed/tools'); import module_hash; print('  b =', module_hash.module_hash(open('ph/deployed/api.js','rb').read()))"
+          echo "expected dep (this upload): $DEP"
           for i in 1 2 3; do curl -sS "$BASE/api/ping" | jq -c '{b, dep, contract, vapid}'; sleep 8; done
-          echo "the repo file stamps itself: $(grep -o "const PH_HASH = '[0-9a-f]*'" ph/deployed/api.js)"
-          echo "the module hash of the deployed bytes, from the repo file:"
-          python3 -c "import sys; sys.path.insert(0,'ph/deployed/tools'); import module_hash; print('  expected b =', module_hash.module_hash(open('ph/deployed/api.js','rb').read()))"
+          ans=$(curl -sS "$BASE/api/ping")
+          echo "$ans" > /tmp/ping.json
+          python3 -c "import json,sys; a=json.load(open('/tmp/ping.json')); sys.exit(0 if a.get('dep')==sys.argv[1] else 1)" "$DEP" \
+            && echo "the edge names this upload: dep $DEP" \
+            || { echo "THE EDGE IS NOT SERVING THIS UPLOAD: it answers dep $(jq -r .dep /tmp/ping.json), this upload wrote $DEP"; exit 1; }
+
+      - name: level the standby
+        if: ${{ inputs.level_standby == 'true' }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -uo pipefail
+          if [ -z "${VERCEL_TOKEN:-}" ]; then
+            echo "VERCEL_TOKEN is not set on this repo, so the standby was NOT levelled. It still serves the build it had."
+            echo "The primary is deployed and serving; this is the standby only. Add the secret and run this workflow again to level it."
+            exit 0
+          fi
+          python3 ph/deployed/tools/standby_deploy.py || {
+            echo "STANDBY NOT LEVELLED. The primary IS deployed and serving the build; the standby still serves the one it had."
+            exit 1
+          }
+          echo "the standby was levelled with the build the primary is serving"
