@@ -64,7 +64,10 @@ class ConversationContextMenu(
      * dismisses as it did before, so the fix that removed the old interceptor still holds.
      */
     if (onOutsideTouchOnStrip != null) {
-      setTouchInterceptor { event ->
+      /* PopupWindow's interceptor is a View.OnTouchListener: it hands over the decor view and the
+         event, and only the event is ours. The first version of this took one argument and did not
+         compile - the compiler said so in the gate rather than in a build, which is the right place. */
+      setTouchInterceptor { _, event ->
         event.action == MotionEvent.ACTION_OUTSIDE && onOutsideTouchOnStrip(event)
       }
     }
