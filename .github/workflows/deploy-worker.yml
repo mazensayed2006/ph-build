@@ -4,6 +4,11 @@ name: deploy worker
 # environment, used, and never printed. The module that goes up is the one in the repo at the ref
 # given, and the binding list is read from the LIVE worker first - so a deploy carries every binding
 # that exists, keeps every secret by name, and cannot silently drop one.
+#
+# SECRETS ARE KEPT, NOT RE-SENT. A secret_text binding cannot be uploaded with a value (Cloudflare
+# refuses it with 10021 "invalid or missing text property") and must not be: keep_bindings does that
+# job. Listing them in `bindings` is what made the first attempt fail. Only the non-secret bindings
+# are sent, with the values they already have.
 on:
   workflow_dispatch:
     inputs:
@@ -53,20 +58,26 @@ jobs:
             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/settings")
           echo "GET settings -> HTTP $CODE"
           [ "$CODE" = "200" ] || { head -c 400 /tmp/settings.json; echo; exit 1; }
-          jq '{main_module: "api.js", compatibility_date: "2026-09-01", keep_bindings: ["secret_text"],
-               bindings: [.result.bindings[] | if .type == "secret_text" then {name, type}
-                          elif .type == "plain_text" then {name, type, text}
-                          elif .type == "d1" then {name, type, id}
-                          elif .type == "kv_namespace" then {name, type, namespace_id}
-                          elif .type == "analytics_engine" then {name, type, dataset}
-                          else {name, type} end]}' /tmp/settings.json > /tmp/meta.json
-          echo "bindings carried: $(jq '.bindings | length' /tmp/meta.json)"
+          cp /tmp/settings.json /tmp/settings-before.json
+          jq '.result as $r
+              | {main_module: "api.js", compatibility_date: "2026-09-01", keep_bindings: ["secret_text"]}
+                + (if $r.observability then {observability: $r.observability} else {} end)
+                + {bindings: [$r.bindings[]
+                    | select(.type != "secret_text")
+                    | if .type == "plain_text" then {name, type, text}
+                      elif .type == "d1" then {name, type, id}
+                      elif .type == "kv_namespace" then {name, type, namespace_id}
+                      elif .type == "analytics_engine" then {name, type, dataset}
+                      else {name, type} end]}' /tmp/settings.json > /tmp/meta.json
           echo "top-level keys: $(jq -c 'keys' /tmp/meta.json)"
           echo "keep_bindings: $(jq -c '.keep_bindings' /tmp/meta.json)"
-          echo "every binding, type and whether it carries a text value:"
-          jq -r '.bindings[] | "  \(.type) \(.name) text=\(if has("text") then "yes(len \(.text|tostring|length))" else "absent" end)"' /tmp/meta.json
-          echo "the binding the API named, in full, with any value redacted:"
-          jq -c '.bindings[] | select(.name == "CLEANUP_CODE") | {name, type, has_text: has("text")}' /tmp/meta.json
+          echo "non-secret bindings sent ($(jq '.bindings|length' /tmp/meta.json)):"
+          jq -r '.bindings[] | "  \(.type) \(.name)"' /tmp/meta.json
+          echo "secret bindings kept by name, values never sent ($(jq '[.result.bindings[]|select(.type=="secret_text")]|length' /tmp/settings.json)):"
+          jq -r '.result.bindings[] | select(.type=="secret_text") | "  \(.name)"' /tmp/settings.json
+          n=$(jq '[.result.bindings[]|select(.type=="secret_text")]|length' /tmp/settings.json)
+          [ "$n" -gt 0 ] || { echo "no secret bindings found on the live worker - refusing, because a deploy that carries none would strip them all"; exit 1; }
+          jq -e '.keep_bindings == ["secret_text"]' /tmp/meta.json > /dev/null || { echo "keep_bindings is not set - refusing"; exit 1; }
 
       - name: upload the module
         env:
@@ -82,6 +93,26 @@ jobs:
           echo "PUT script -> HTTP $CODE"
           head -c 400 /tmp/upload.json; echo
           [ "$CODE" = "200" ] || exit 1
+
+      - name: the deploy carried every binding
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          sleep 5
+          CODE=$(curl -sS -o /tmp/settings-after.json -w '%{http_code}' -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/settings")
+          echo "GET settings after -> HTTP $CODE"
+          [ "$CODE" = "200" ] || exit 1
+          jq -r '.result.bindings[] | "\(.type) \(.name)"' /tmp/settings-before.json | sort > /tmp/before.txt
+          jq -r '.result.bindings[] | "\(.type) \(.name)"' /tmp/settings-after.json  | sort > /tmp/after.txt
+          echo "bindings before: $(wc -l < /tmp/before.txt), after: $(wc -l < /tmp/after.txt)"
+          if diff -u /tmp/before.txt /tmp/after.txt; then
+            echo "every binding carried: the name and type set is identical before and after"
+          else
+            echo "BINDINGS CHANGED ACROSS THE UPLOAD - this deploy dropped or added one. Stop here."
+            exit 1
+          fi
 
       - name: bind CI_TOKEN
         if: ${{ inputs.bind_ci_token == 'true' }}
@@ -99,10 +130,19 @@ jobs:
           echo "PUT secret CI_TOKEN -> HTTP $CODE"
           head -c 200 /tmp/cibind.json; echo
           [ "$CODE" = "200" ] || exit 1
+          sleep 5
+          CODE=$(curl -sS -o /tmp/settings-ci.json -w '%{http_code}' -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/settings")
+          echo "GET settings after binding CI_TOKEN -> HTTP $CODE"
+          jq -r '.result.bindings[] | select(.name=="CI_TOKEN") | "CI_TOKEN is bound as \(.type)"' /tmp/settings-ci.json
+          jq -e '[.result.bindings[] | select(.name=="CI_TOKEN" and .type=="secret_text")] | length == 1' /tmp/settings-ci.json > /dev/null \
+            || { echo "CI_TOKEN is not bound as a secret - the flag will never be set"; exit 1; }
 
       - name: what the edge serves now
         run: |
           set -euo pipefail
-          sleep 15
-          for i in 1 2 3; do curl -sS "$BASE/api/ping" | jq -c '{b, dep, contract, vapid}'; sleep 10; done
+          sleep 10
+          for i in 1 2 3; do curl -sS "$BASE/api/ping" | jq -c '{b, dep, contract, vapid}'; sleep 8; done
           echo "the repo file stamps itself: $(grep -o "const PH_HASH = '[0-9a-f]*'" ph/deployed/api.js)"
+          echo "the module hash of the deployed bytes, from the repo file:"
+          python3 -c "import sys; sys.path.insert(0,'ph/deployed/tools'); import module_hash; print('  expected b =', module_hash.module_hash(open('ph/deployed/api.js','rb').read()))"
