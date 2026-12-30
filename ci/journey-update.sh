@@ -78,6 +78,13 @@ step "1. the device: hosts entry and CA"
 ADB="$ADB" CERTDIR="$CERTDIR" HOST="$HOST" bash "$HERE/update-stub-device.sh" || { echo "FAIL the device could not be wired to the stub"; exit 1; }
 
 step "2. install and sign in"
+# THE ACCOUNT FIRST, OVER HTTP: the stored PH_CI_USER is a throwaway that a cleanup deletes, and when
+# it answers 401 this step used to fail with a message about the phone. ci_account tries it and
+# registers a fresh one when it does not sign in (run 52804299257 died here on a 401 from the stored
+# account, after the emulator and the stub had both come up).
+# shellcheck source=ci-account.sh
+. "$HERE/ci-account.sh"
+ci_account || { echo "FAIL no account could sign in over HTTP"; exit 1; }
 "$ADB" install -r "$APK" >/dev/null 2>&1 || { echo "FAIL the APK did not install"; exit 1; }
 echo "installed"
 export SETUP_SCRIPT="$HERE/setup-fresh-install.sh"
