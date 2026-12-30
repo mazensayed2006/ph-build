@@ -99,7 +99,24 @@ step "2. install and sign in"
 # shellcheck source=ci-account.sh
 . "$HERE/ci-account.sh"
 ci_account || { echo "FAIL no account could sign in over HTTP"; exit 1; }
-"$ADB" install -r "$APK" >/dev/null 2>&1 || { echo "FAIL the APK did not install"; exit 1; }
+# THE INSTALL SPEAKS AND RETRIES. RUN 52818465186: the CA landed in the APEX for the first time, the
+# framework restarted, and the very next line said "FAIL the APK did not install" with the installer's
+# own answer thrown away by >/dev/null - so the one run that got furthest could not say why. The
+# framework restart leaves the package manager busy for a few seconds; the installer is retried and
+# its words are printed.
+install_apk(){
+  local out
+  for i in 1 2 3; do
+    out=$("$ADB" install -r "$APK" 2>&1)
+    printf '%s\n' "$out" | sed 's/^/  install: /'
+    case "$out" in *Success*) return 0 ;; esac
+    echo "  install attempt $i did not succeed; waiting for the package manager"
+    "$ADB" shell pm path android >/dev/null 2>&1
+    sleep 15
+  done
+  return 1
+}
+install_apk || { echo "FAIL the APK did not install (the installer's answer is above)"; exit 1; }
 echo "installed"
 export SETUP_SCRIPT="$HERE/setup-fresh-install.sh"
 PH_CI_USER="${PH_CI_USER:-}" PH_CI_PASS="${PH_CI_PASS:-}" bash "$HERE/setup-fresh-install.sh" > "$W/setup.txt" 2>&1
