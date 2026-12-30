@@ -119,6 +119,10 @@ object ChatSync {
            questions first - is the network usable, and has the flush had its turn - and neither is
            the one a send uses (see StaleSends). */
         StaleSends.sweep(context)
+        /* AND THE BADGES THAT OUTLIVED THEIR SEND. A picture whose transfer never reached DONE or
+           FAILED keeps its "Processing..." for good; this pass settles it, on the conversation's own
+           open, with one trace line per row it moves. */
+        MediaOutbox.sweepStaleTransfers(context)
 
         /* THE FILES OF THE ROWS A HIDDEN DELETE TOOK OUT. Their own sweep is what removes a deleted
            picture's bytes, and nothing in this app scheduled it for the deletions the sync makes. */
@@ -261,6 +265,39 @@ object ChatSync {
      * Until cancelled. A failed pass is logged and the next one tries again: the chat is not closed
      * because the network blinked, and the cursor is wherever the store left it.
      */
+    /**
+     * SAY THE SCREEN IS OPEN, AND SAY IT AGAIN WHEN IT CLOSES.
+     *
+     * The chat's own long poll used to be the only thing that made this phone "online", and it is a
+     * seventy-second window: he opens the chat to send a message, puts the phone down, and the other
+     * phone reads `online: true` for up to seventy seconds after. These two calls replace the window
+     * with a state the worker is told about - [chatPresence] true when the conversation screen starts,
+     * false when it stops or the app goes to the background.
+     *
+     * Neither can throw: a presence line is not worth the conversation, and the worker may not know
+     * the route yet.
+     */
+    suspend fun presenceOn(context: Context) = presence(context, true)
+
+    /**
+     * The off signal runs in [kotlinx.coroutines.NonCancellable]: the caller sends it from a `finally`
+     * of a block that the lifecycle has just cancelled, and a plain suspend call there would be
+     * cancelled before it left the phone.
+     */
+    suspend fun presenceOff(context: Context) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { presence(context, false) }
+    }
+
+    private suspend fun presence(context: Context, open: Boolean) {
+        try {
+            HttpWorkerApi.forApp(context.applicationContext).chatPresence(open)
+        } catch (c: CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            Trace.mark("presence.call.failed " + t.javaClass.simpleName)
+        }
+    }
+
     suspend fun loop(context: Context, threadId: Long) {
         Trace.mark("sync.start")
 

@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver;
 import android.content.ContentProvider;
 import android.content.Intent;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -45,6 +46,8 @@ import java.util.List;
  */
 @RunWith(RobolectricTestRunner.class)
 public class EveryDeclaredComponentStartsTest {
+
+  @Rule public final HarnessTearDown tearDown = new HarnessTearDown();
 
     @Test
     public void everyDeclaredComponentResolves() {

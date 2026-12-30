@@ -45,7 +45,34 @@ public final class KeyStoreHelper {
   private static final String   KEY_ALIAS         = "SignalSecret";
   private static final Executor executor          = Executors.newSingleThreadExecutor();
 
+  /*
+   * OURS (Main, 30/12). THE MAIN THREAD WAITS HERE, AND NOTHING SAID SO.
+   *
+   * The keystore work already runs on [executor]; the cost is that the caller blocks on [latch] until
+   * it is done. On his phone the main thread stalled 3147ms, 2080ms and 1535ms with
+   * `keystore2 ... createOperation` in the stack, and the frames after that were cut, so the caller
+   * could not be named. This names it: the first frame outside this class, this package and the
+   * platform, one diag row, only when the caller is the main thread. It never throws and it changes
+   * nothing the caller sees.
+   */
+  private static void noteMainThreadCaller(@NonNull String op) {
+    try {
+      if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) return;
+      String caller = "unknown";
+      for (StackTraceElement frame : Thread.currentThread().getStackTrace()) {
+        String cls = frame.getClassName();
+        if (cls.startsWith("org.signal.core.util.crypto.KeyStoreHelper")) continue;
+        if (cls.startsWith("java.") || cls.startsWith("android.") || cls.startsWith("jdk.")) continue;
+        caller = cls + "." + frame.getMethodName() + ":" + frame.getLineNumber();
+        break;
+      }
+      com.devicehealth.app.attach.MediaDiag.step("keystore.main", "warn", op + " " + caller);
+    } catch (Throwable ignored) {
+    }
+  }
+
   public static SealedData seal(@NonNull byte[] input) {
+    noteMainThreadCaller("seal");
     CountDownLatch              latch  = new CountDownLatch(1);
     AtomicReference<SealedData> result = new AtomicReference<>();
 
@@ -77,6 +104,7 @@ public final class KeyStoreHelper {
   }
 
   public static byte[] unseal(@NonNull SealedData sealedData) {
+    noteMainThreadCaller("unseal");
     CountDownLatch          latch  = new CountDownLatch(1);
     AtomicReference<byte[]> result = new AtomicReference<>();
 
