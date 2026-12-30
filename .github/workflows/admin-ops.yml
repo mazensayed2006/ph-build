@@ -127,10 +127,10 @@ jobs:
           jq -r '[ .rows[] | {t: (.type // "?")} ] | group_by(.t) | map({t: .[0].t, n: length}) | sort_by(-.n) | .[] | "  \(.n)\t\(.t)"' /tmp/g.json
           echo "every row, newest first (ts, device, app, type, message):"
           echo "entries, newest first (the app's own lines live here):"
-          jq -r '.rows | sort_by(-(.ts // 0)) | .[] | "== id=\(.id) device=\(.device // "?") app=\(.app_version // "?") ts=\(.ts)", (.entries | if type=="string" then . else tojson end)' /tmp/g.json | head -c 60000
+          jq -r '.rows | sort_by(-(.ts // 0)) | .[] | (["==", .id, (.device // "?"), (.app_version // "?"), .ts] | @tsv), (.entries | if type=="string" then . else tojson end)' /tmp/g.json | head -c 60000
           echo
           echo "raw, newest first, first 1500 chars each:"
-          jq -r '.rows | sort_by(-(.ts // 0)) | .[] | "== id=\(.id) device=\(.device // "?") ts=\(.ts)", ((.raw // "") | tostring | .[0:1500])' /tmp/g.json | head -c 40000
+          jq -r '.rows | sort_by(-(.ts // 0)) | .[] | (["==", .id, (.device // "?"), .ts] | @tsv), ((.raw // "") | tostring | .[0:1500])' /tmp/g.json | head -c 40000
 
       - name: devices
         if: ${{ inputs.mode == 'devices' }}
