@@ -571,7 +571,10 @@ jobs:
         env:
           TOKEN: ${{ secrets.PH_APP_TOKEN }}
         run: |
-          set -uo pipefail
+          # -e, BECAUSE THE LAST LINE IS AN echo. QA (30/12): without it a failed `git push` of the
+          # tag left the step green, and this tag is the base the NEXT build's number is computed
+          # from - a missing tag is a number that silently repeats.
+          set -euo pipefail
           CODE=$(sed -n 's/^VERSION_CODE=//p' android/version.properties | head -1)
           NAME=$(sed -n 's/^VERSION_NAME=//p' android/version.properties | head -1)
           SHA=$(printf '%s' "${SOURCE_SHA:-$GITHUB_SHA}")
@@ -582,5 +585,6 @@ jobs:
             exit 0
           fi
           git tag "$TAG"
-          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG"
+          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" || {
+            echo "tag: the push of $TAG FAILED - the next build would compute the same number again"; exit 1; }
           echo "tag: $TAG (the next build's base)"

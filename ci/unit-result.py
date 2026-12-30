@@ -28,14 +28,23 @@ CLASS_ROOTS = (
 )
 
 
-def compiled_classes():
-    expected = set()
+def all_compiled():
+    """Every class file the test source set produced, inner classes collapsed onto their outer one.
+
+    QA (30/12): `FooTest$Inner` used to be a name that does not end in Test, so an inner class was
+    outside `expected` - and its missing result file was therefore never counted as missing, which is
+    the exact hole this file exists to close. The outer class is the unit that gets a result file.
+    """
+    names = set()
     for root in CLASS_ROOTS:
         for path in glob.glob(root + '/**/*.class', recursive=True):
             name = os.path.relpath(path, root)[:-len('.class')].replace(os.sep, '.')
-            if name.endswith('Test') or name.endswith('Tests'):
-                expected.add(name)
-    return expected
+            names.add(name.split('$')[0])
+    return names
+
+
+def compiled_classes():
+    return {n for n in all_compiled() if n.endswith('Test') or n.endswith('Tests')}
 
 
 def results():
@@ -111,7 +120,10 @@ def main(attempt):
         print('EXECUTOR_CRASHES=UNPARSED (a class failed and the crash phrase did not parse)')
     else:
         print('EXECUTOR_CRASHES=%d (printed, never fails)' % crash_count)
-    print('EXCLUDED: none')
+    # WHAT WAS COMPILED AND IS NOT A TEST CLASS, COUNTED. It used to be the literal "EXCLUDED: none",
+    # which is a sentence that cannot be wrong and therefore says nothing (QA, 30/12).
+    excluded = sorted(n for n in all_compiled() if not (n.endswith('Test') or n.endswith('Tests')))
+    print('EXCLUDED: %d%s' % (len(excluded), (': ' + ', '.join(excluded[:10])) if excluded else ' (none)'))
 
     # ZERO CLASSES IS NOT A GREEN. Gate 52614104744 compiled nothing - the build failed before the
     # test source set - and the job reported "GREEN (0 of 0 classes, 0 ran)". An empty run is an
@@ -120,6 +132,20 @@ def main(attempt):
         print('TRUNCATED: no test classes were compiled, so there is nothing to report')
         print('UNIT_ATTEMPT=%d UNIT_VERDICT=TRUNCATED (0 of 0 classes)' % attempt)
         return 3
+
+    # A CRASH THAT BELONGS TO THE CHANGE FAILS, AND IS NAMED (the rule at the top of this file).
+    # A dead executor names no class, so the attribution is the test class the change itself touched:
+    # when one exists, that class is the suspect and the run is red rather than merely truncated.
+    if crash_count > 0:
+        touched = changed_sources()
+        suspects = sorted(c for c in expected
+                          if any(c.split('.')[-1] == os.path.basename(t).split('.')[0] for t in touched))
+        if suspects:
+            print('CRASH_IN_CHANGE: %s (an executor died and the change touches this class)'
+                  % ', '.join(suspects))
+            print('UNIT_ATTEMPT=%d UNIT_VERDICT=FAILED (%d crashes, attributed to %s)'
+                  % (attempt, crash_count, ', '.join(suspects)))
+            return 1
 
     if missing:
         print('TRUNCATED: %d of %d classes reported, no result file for: %s'
