@@ -58,12 +58,14 @@ jobs:
           ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
         run: |
           set -uo pipefail
+          # OURS, 30/12: THE ANSWER IS COUNTED, NOT PRINTED. This repository is public and every run
+          # log is readable by anyone, so the body of /api/admin/users - account ids, usernames and
+          # peer ids - must never reach a log. What is printed is the status and how many rows came
+          # back; if a call needs to look at a row, it looks at it where the key is, not here.
           CODE=$(curl -sS -o /tmp/users.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "$BASE/api/admin/users")
           echo "GET /api/admin/users -> HTTP $CODE"
-          head -c 400 /tmp/users.json; echo
           [ "$CODE" = "200" ] || exit 1
-          echo "owner: $(jq -r '.owner // "—"' /tmp/users.json)"
-          jq -r '.users[] | "  id \(.id)  \(.username)  peer \(.peer_id // "-")  ci \(.ci // 0)"' /tmp/users.json
+          echo "users: $(jq -r '.users | length' /tmp/users.json)  paired: $(jq -r '[.users[] | select(.peer_id != null)] | length' /tmp/users.json)  named: $(jq -r '[.users[] | select(.username != null)] | length' /tmp/users.json)"
 
       - name: cleanup
         if: ${{ inputs.mode == 'cleanup' }}
@@ -73,10 +75,8 @@ jobs:
           set -uo pipefail
           CODE=$(curl -sS -o /tmp/cleanup.json -w '%{http_code}' -X POST -H "x-key: $ADMIN_KEY" -H 'content-type: application/json' -d '{}' "$BASE/api/admin/cleanup-accounts")
           echo "POST /api/admin/cleanup-accounts -> HTTP $CODE"
-          head -c 1200 /tmp/cleanup.json; echo
           [ "$CODE" = "200" ] || exit 1
-          echo "deleted: $(jq -c '.deleted' /tmp/cleanup.json)"
-          echo "named: $(jq -c '[.accounts[].id]' /tmp/cleanup.json)"
+          echo "deleted: $(jq -r '(.deleted // []) | length' /tmp/cleanup.json)  named: $(jq -r '(.accounts // []) | length' /tmp/cleanup.json)"
 
       - name: pair
         if: ${{ inputs.mode == 'pair' }}
@@ -89,8 +89,7 @@ jobs:
           if [ -z "${A:-}" ] || [ -z "${B:-}" ]; then echo "pair needs a and b"; exit 1; fi
           CODE=$(curl -sS -o /tmp/pair.json -w '%{http_code}' -X POST -H "x-key: $ADMIN_KEY" -H 'content-type: application/json' \
             -d "{\"a\":\"$A\",\"b\":\"$B\"}" "$BASE/api/admin/ci-pair")
-          echo "POST /api/admin/ci-pair $A $B -> HTTP $CODE"
-          head -c 600 /tmp/pair.json; echo
+          echo "POST /api/admin/ci-pair -> HTTP $CODE"
           [ "$CODE" = "200" ] || exit 1
 
       - name: seal
@@ -101,8 +100,9 @@ jobs:
           set -uo pipefail
           CODE=$(curl -sS -o /tmp/seal.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "$BASE/api/admin/name-seal")
           echo "GET /api/admin/name-seal -> HTTP $CODE"
-          head -c 1200 /tmp/seal.json; echo
           [ "$CODE" = "200" ] || exit 1
+          # the shape and the counts, never the values: a string is printed as its type
+          jq -c 'to_entries | map(if (.value | type) == "number" then {(.key): .value} elif (.value | type) == "array" then {(.key): ((.value | length))} else {(.key): ("<" + (.value | type) + ">")} end) | add' /tmp/seal.json
 
       - name: reseal-dry
         if: ${{ inputs.mode == 'reseal-dry' }}
@@ -112,5 +112,6 @@ jobs:
           set -uo pipefail
           CODE=$(curl -sS -o /tmp/reseal.json -w '%{http_code}' -X POST -H "x-key: $ADMIN_KEY" -H 'content-type: application/json' -d '{}' "$BASE/api/admin/name-reseal?dry=1")
           echo "POST /api/admin/name-reseal?dry=1 -> HTTP $CODE"
-          head -c 1200 /tmp/reseal.json; echo
           [ "$CODE" = "200" ] || exit 1
+          # the one field the question turns on: which key the reseal would write under. No body.
+          echo "write_key: $(jq -r '.write_key // "missing"' /tmp/reseal.json)"
