@@ -19,11 +19,6 @@
 set -uo pipefail
 
 APK=$(ls -1 android/app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)
-# THE SAME PATH THE BUILD RECORDED. /tmp/BUILD-OK holds the absolute path the build wrote, and this
-# script used to hold the relative one, so the guard below - which compares the two as strings and is
-# right to - refused the artifact it had just signed (30/12, run 52770164208). The guard is not
-# touched: the caller hands it the path in the form the record uses.
-APK=$(realpath "$APK" 2>/dev/null || printf '%s' "$APK")
 URL="${PH_UPDATE_URL:-https://phone-health-bridge.studentmailmail28.workers.dev}"
 KEY="${ADMIN_KEY:-}"
 
@@ -47,9 +42,18 @@ if [ -f /tmp/BUILD-OK ]; then
     echo "publish: $APK does not match the sha256 the build recorded in /tmp/BUILD-OK - refusing to publish"
     exit 1
   fi
-  if [ -n "$RECORDED_APK" ] && [ "$RECORDED_APK" != "$APK" ]; then
-    echo "publish: the build recorded $RECORDED_APK but this job is publishing $APK - refusing"
-    exit 1
+  # THE SAME FILE, WRITTEN TWO WAYS, IS THE SAME FILE. On 30/12 (run 52770164208) this refused a
+  # build it had just made: the record carried the absolute path and the job passed the relative one,
+  # and a string comparison called them different. Both are resolved before they are compared, so the
+  # guard still refuses a different artifact - which is the only thing it is for - and stops refusing
+  # the artifact it signed.
+  if [ -n "$RECORDED_APK" ]; then
+    RECORDED_REAL=$(realpath "$RECORDED_APK" 2>/dev/null || printf '%s' "$RECORDED_APK")
+    APK_REAL=$(realpath "$APK" 2>/dev/null || printf '%s' "$APK")
+    if [ "$RECORDED_REAL" != "$APK_REAL" ]; then
+      echo "publish: the build recorded $RECORDED_REAL but this job is publishing $APK_REAL - refusing"
+      exit 1
+    fi
   fi
   echo "publish: the bytes match the build's own record"
 else
