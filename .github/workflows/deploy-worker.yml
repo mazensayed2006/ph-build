@@ -1,0 +1,110 @@
+name: deploy worker
+
+# DEPLOY FROM WHERE THE TOKEN IS. The Cloudflare token is a repo secret; it is read into the
+# environment, used, and never printed. The module that goes up is the one in the repo at the ref
+# given, and the binding list is read from the LIVE worker first - so a deploy carries every binding
+# that exists, keeps every secret by name, and cannot silently drop one.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'branch or sha in mazensayed2006/phone-health to deploy'
+        required: true
+        default: 'deploy-live-meta'
+      bind_ci_token:
+        description: 'also bind CI_TOKEN from this repo secret (true/false)'
+        required: true
+        default: 'false'
+
+permissions:
+  contents: read
+
+env:
+  ACCOUNT: c95b42cb34739f7cf4a5f676045e5dc1
+  WORKER: phone-health-preview
+  BASE: https://phone-health-preview.studentmailmail28.workers.dev
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: the token is present
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "${CF:-}" ] || { echo "CLOUDFLARE_API_TOKEN is not set"; exit 1; }
+          echo "the token is present in the environment (not printed)"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: mazensayed2006/phone-health
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.PH_APP_TOKEN }}
+          path: ph
+
+      - name: build the metadata from the live worker
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          CODE=$(curl -sS -o /tmp/settings.json -w '%{http_code}' -H "Authorization: Bearer $CF" \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/settings")
+          echo "GET settings -> HTTP $CODE"
+          [ "$CODE" = "200" ] || { head -c 400 /tmp/settings.json; echo; exit 1; }
+          jq '{main_module: "api.js", compatibility_date: "2026-09-01", keep_bindings: ["secret_text"],
+               bindings: [.result.bindings[] | if .type == "secret_text" then {name, type}
+                          elif .type == "plain_text" then {name, type, text}
+                          elif .type == "d1" then {name, type, id}
+                          elif .type == "kv_namespace" then {name, type, namespace_id}
+                          elif .type == "analytics_engine" then {name, type, dataset}
+                          else {name, type} end]}' /tmp/settings.json > /tmp/meta.json
+          echo "bindings carried: $(jq '.bindings | length' /tmp/meta.json)"
+          jq -r '.bindings[] | "  \(.type) \(.name)"' /tmp/meta.json
+
+      - name: upload the module
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          CODE=$(curl -sS -o /tmp/upload.json -w '%{http_code}' -X PUT \
+            -H "Authorization: Bearer $CF" \
+            -F 'metadata=@/tmp/meta.json;type=application/json' \
+            -F 'api.js=@ph/deployed/api.js;type=application/javascript+module' \
+            -F 'webauthn.mjs=@ph/deployed/webauthn.mjs;type=application/javascript+module' \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER")
+          echo "PUT script -> HTTP $CODE"
+          head -c 400 /tmp/upload.json; echo
+          [ "$CODE" = "200" ] || exit 1
+
+      - name: bind CI_TOKEN
+        if: ${{ inputs.bind_ci_token == 'true' }}
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CI_TOKEN: ${{ secrets.CI_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "${CI_TOKEN:-}" ] || { echo "CI_TOKEN is not set on this repo"; exit 1; }
+          jq -n --arg v "$CI_TOKEN" '{name: "CI_TOKEN", type: "secret_text", text: $v}' > /tmp/ci.json
+          CODE=$(curl -sS -o /tmp/cibind.json -w '%{http_code}' -X PUT \
+            -H "Authorization: Bearer $CF" -H 'content-type: application/json' \
+            --data @/tmp/ci.json \
+            "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/secrets")
+          echo "PUT secret CI_TOKEN -> HTTP $CODE"
+          head -c 200 /tmp/cibind.json; echo
+          [ "$CODE" = "200" ] || exit 1
+
+      - name: what the edge serves now
+        run: |
+          set -euo pipefail
+          sleep 15
+          for i in 1 2 3; do curl -sS "$BASE/api/ping" | jq -c '{b, dep, contract, vapid}'; sleep 10; done
+          echo "local b: $(python3 - <<'PY'
+import hashlib, re
+src = open('ph/deployed/api.js','rb').read()
+# the hash the worker computes: the module with its PH_HASH line blanked
+text = re.sub(rb"(const PH_HASH = ')[0-9a-f]{64}(';)", rb"\g<1>\g<2>", src)
+print(hashlib.sha256(text).hexdigest())
+PY
+)"
