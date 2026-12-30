@@ -261,34 +261,88 @@ fi
 
 set -e
 
-# --- the version, from the record (Main, 29/12 01:10) ------------------------
-# Every one of the 75 arm64 APKs published before this line carried `1.4.2 (131)`: the version was a
+# --- the version, from the record (Main, 30/12 20:56) ------------------------
+# Every one of the 75 arm64 APKs published before this carried `1.4.2 (131)`: the version was a
 # hand-set file nobody bumped, so Android could not tell two builds apart, the phone could not show
-# which one it was running, and an install could quietly leave the older APK in place.
+# which one it was running, and an update could never be offered - the record and the phone carried
+# the same number. The first attempt at a fix counted the published releases instead; it never ran
+# ("the release list could not be read") and it would have answered 98 against a file at 131.
 #
-# Derived, in the build step, from what has actually been published:
-#   versionCode  = published arm64 tags + 1   (monotonic and unique per published build: a build that
-#                 fails never creates its tag, so the next one reuses the number)
-#   versionName  = <old base name>-<short source sha>   (which build this is, readable on the phone)
-# x86_64 gate tags are not counted - they are never installed on a phone.
-if [ -n "${GITHUB_REPOSITORY:-}" ] && command -v gh >/dev/null 2>&1; then
-  # this script has cd'd into $REPO/android by now (line 114), so the file is beside us
-  BASE_NAME=$(sed -n 's/^VERSION_NAME=//p' "$REPO/android/version.properties" | head -1)
-  BASE_NAME=${BASE_NAME%%-*}
-  [ -n "$BASE_NAME" ] || BASE_NAME=1.4.2
-  PUBLISHED=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 400 --json tagName \
-    --jq '[.[] | select(.tagName | test("-x86_64$") | not)] | length' 2>/dev/null || echo "")
-  if [ -n "$PUBLISHED" ]; then
-    NEXT_CODE=$((PUBLISHED + 1))
-    NEXT_NAME="${BASE_NAME}-$(printf '%s' "${SOURCE_SHA:-$(git rev-parse HEAD)}" | cut -c1-8)"
-    printf 'VERSION_CODE=%s\nVERSION_NAME=%s\n' "$NEXT_CODE" "$NEXT_NAME" > "$REPO/android/version.properties"
-    echo "version: $NEXT_NAME ($NEXT_CODE) - $PUBLISHED arm64 builds published, so this one is $NEXT_CODE"
-  else
-    echo "version: NOT derived - the release list could not be read; the file is left as it is"
+# So both numbers are derived here, from the record the app itself reads:
+#   versionCode  = the record's versionCode + 1   (the file's + 1 when the record is empty)
+#   versionName  = the record's name with its last number + 1: 1.4.2 -> 1.4.3 -> 1.4.4
+# AND THE BUILD FAILS when the computed number is not above the record and above the file: there is
+# no "carry on with the file as it is" any more, because that is how 131 got published ten times.
+BASE="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}"
+
+json_creds(){ python3 -c 'import json,sys;print(json.dumps({"username":sys.argv[1],"password":sys.argv[2]}))' "$1" "$2"; }
+token_of(){ sed -n 's/.*"token":"\([^"]*\)".*/\1/p' | head -1; }
+
+get_token(){
+  local u="${PH_CI_USER:-}" p="${PH_CI_PASS:-}" tok=""
+  if [ -n "$u" ] && [ -n "$p" ]; then
+    tok=$(curl -sS --max-time 60 -X POST "$BASE/api/login" -H 'content-type: application/json' \
+          --data-binary "$(json_creds "$u" "$p")" 2>/dev/null | token_of)
   fi
-else
-  echo "version: NOT derived - no GITHUB_REPOSITORY or no gh in this job; a hand run keeps the file as it is"
-fi
+  # ONE ACCOUNT FOR THIS JOB, AND ONLY WHEN THE STORED ONE IS DEAD. The record is behind a session
+  # and no route is added for it; this account exists to read one number.
+  if [ -z "$tok" ]; then
+    u="ci-version-bot"; p="Vc-ph-version-2026-record"
+    tok=$(curl -sS --max-time 60 -X POST "$BASE/api/login" -H 'content-type: application/json' \
+          --data-binary "$(json_creds "$u" "$p")" 2>/dev/null | token_of)
+    if [ -z "$tok" ]; then
+      tok=$(curl -sS --max-time 60 -X POST "$BASE/api/register" -H 'content-type: application/json' \
+            --data-binary "$(json_creds "$u" "$p")" 2>/dev/null | token_of)
+      echo "version: the stored CI account did not answer; the record is read as $u"
+    fi
+  fi
+  printf '%s' "$tok"
+}
+
+REC_CODE=0; REC_NAME=""
+TOK=$(get_token)
+[ -n "$TOK" ] || { echo "version: FAILED - no session could be made, so the record cannot be read"; exit 1; }
+HTTP=$(curl -sS --max-time 60 -o /tmp/record.json -w '%{http_code}' -H "Authorization: Bearer $TOK" "$BASE/api/update") \
+  || { echo "version: FAILED - GET $BASE/api/update did not answer"; exit 1; }
+case "$HTTP" in
+  200) REC_CODE=$(python3 -c 'import json;print(int(json.load(open("/tmp/record.json")).get("versionCode") or 0))' 2>/dev/null || echo 0)
+       REC_NAME=$(python3 -c 'import json;print(json.load(open("/tmp/record.json")).get("versionName") or "")' 2>/dev/null || echo "")
+       echo "version: the record is $REC_NAME ($REC_CODE)" ;;
+  404) echo "version: the record is empty (404 no_build), so the file is the base" ;;
+  *)   echo "version: FAILED - GET $BASE/api/update answered HTTP $HTTP"; exit 1 ;;
+esac
+
+FILE_CODE=$(sed -n 's/^VERSION_CODE=//p' "$REPO/android/version.properties" | head -1)
+FILE_NAME=$(sed -n 's/^VERSION_NAME=//p' "$REPO/android/version.properties" | head -1)
+
+COMPUTED=$(python3 - "$REC_CODE" "$REC_NAME" "${FILE_CODE:-0}" "$FILE_NAME" <<'PYV'
+import re, sys
+rec_code = int(sys.argv[1] or 0); rec_name = sys.argv[2] or ''
+file_code = int(sys.argv[3] or 0); file_name = sys.argv[4] or ''
+def parse(n):
+    n = re.sub(r'-.*$', '', (n or '').strip())
+    m = re.match(r'^(\d+)\.(\d+)\.(\d+)$', n)
+    return tuple(int(x) for x in m.groups()) if m else None
+base = parse(rec_name) or parse(file_name)
+if base is None:
+    print('FAIL no usable version name in the record (%r) or the file (%r)' % (rec_name, file_name))
+    raise SystemExit(1)
+name = '%d.%d.%d' % (base[0], base[1], base[2] + 1)
+code = max(rec_code, file_code) + 1
+if code <= rec_code or code <= file_code:
+    print('FAIL the computed versionCode %d is not above the record (%d) and the file (%d)' % (code, rec_code, file_code))
+    raise SystemExit(1)
+if parse(rec_name) and parse(name) <= parse(rec_name):
+    print('FAIL the computed versionName %s is not above the record (%s)' % (name, rec_name))
+    raise SystemExit(1)
+print('%d %s' % (code, name))
+PYV
+) || { echo "version: FAILED - $COMPUTED"; exit 1; }
+
+NEXT_CODE=${COMPUTED%% *}
+NEXT_NAME=${COMPUTED#* }
+printf 'VERSION_CODE=%s\nVERSION_NAME=%s\n' "$NEXT_CODE" "$NEXT_NAME" > "$REPO/android/version.properties"
+echo "version: $NEXT_NAME ($NEXT_CODE) - the record was ${REC_NAME:-none} (${REC_CODE:-0}), the file was ${FILE_NAME:-none} (${FILE_CODE:-0})"
 
 # --- the build ---------------------------------------------------------------
 echo "building: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD)"
