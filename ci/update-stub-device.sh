@@ -137,12 +137,21 @@ if "$ADB" shell "[ -d $APEXCACERTS ] && echo yes" | grep -q yes; then
     exit 1
   fi
   echo "  apex: $(basename "$HASHED") is in $APEXCACERTS"
-  # every app's trust store was built when its process started, so the framework restarts
+  # every app's trust store was built when its process started, so the framework restarts - AND THE
+  # RESTART IS WAITED FOR. RUN 52819596442 restarted it and installed straight away: "cmd: Failure
+  # calling service package: Broken pipe (32)" three times, then "Can't find service: package" - the
+  # system server was still coming up. sys.boot_completed is not the signal (it stays 1 across a
+  # framework restart); the package service answering is.
   "$ADB" shell "stop; sleep 2; start" >/dev/null 2>&1
-  for i in $(seq 1 30); do
-    sleep 4
-    [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  UP=no
+  for i in $(seq 1 60); do
+    sleep 5
+    if "$ADB" shell "service check package" 2>/dev/null | grep -q "found"; then
+      UP=yes; echo "  apex: the package service is back after $((i * 5))s"; break
+    fi
   done
+  [ "$UP" = "yes" ] || { echo "FAIL the package service never came back after the framework restart"; exit 1; }
+  sleep 10
   "$ADB" shell "ls $APEXCACERTS/$(basename "$HASHED")" 2>/dev/null | grep -q "$(basename "$HASHED")" \
     || { echo "FAIL the tmpfs over $APEXCACERTS did not survive the framework restart"; exit 1; }
   echo "  apex: the framework restarted with the stub's CA in the system roots"
