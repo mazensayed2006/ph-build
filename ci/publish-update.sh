@@ -19,6 +19,11 @@
 set -uo pipefail
 
 APK=$(ls -1 android/app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)
+# THE SAME PATH THE BUILD RECORDED. /tmp/BUILD-OK holds the absolute path the build wrote, and this
+# script used to hold the relative one, so the guard below - which compares the two as strings and is
+# right to - refused the artifact it had just signed (30/12, run 52770164208). The guard is not
+# touched: the caller hands it the path in the form the record uses.
+APK=$(realpath "$APK" 2>/dev/null || printf '%s' "$APK")
 URL="${PH_UPDATE_URL:-https://phone-health-bridge.studentmailmail28.workers.dev}"
 KEY="${ADMIN_KEY:-}"
 
