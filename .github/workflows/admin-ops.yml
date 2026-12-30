@@ -1,0 +1,116 @@
+name: admin ops
+
+# THE ADMIN CALLS, RUN WHERE THE KEY IS. The key lives in this repo's secrets and is read into the
+# environment inside the run; it is never printed, never echoed into a log, and never leaves this job.
+# Every output is ids, counts and shapes.
+#
+# This targets phone-health-preview, which is the live backend. The older admin-accounts.yml targets
+# phone-health-bridge, which is dormant and answers 404 on every /api route - it was written against
+# the wrong worker and is left alone here rather than edited under the build line.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'list | cleanup | pair | seal | reseal-dry'
+        required: true
+        default: 'list'
+        type: choice
+        options:
+          - list
+          - cleanup
+          - pair
+          - seal
+          - reseal-dry
+      a:
+        description: 'pair: account a (id or name)'
+        required: false
+        default: ''
+      b:
+        description: 'pair: account b (id or name)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  BASE: https://phone-health-preview.studentmailmail28.workers.dev
+
+jobs:
+  ops:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: the key is present
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ADMIN_KEY:-}" ]; then
+            echo "ADMIN_KEY is not set on this repo; nothing was called."
+            exit 1
+          fi
+          echo "the key is present in the environment (not printed)"
+
+      - name: list
+        if: ${{ inputs.mode == 'list' }}
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+        run: |
+          set -uo pipefail
+          CODE=$(curl -sS -o /tmp/users.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "$BASE/api/admin/users")
+          echo "GET /api/admin/users -> HTTP $CODE"
+          head -c 400 /tmp/users.json; echo
+          [ "$CODE" = "200" ] || exit 1
+          echo "owner: $(jq -r '.owner // "—"' /tmp/users.json)"
+          jq -r '.users[] | "  id \(.id)  \(.username)  peer \(.peer_id // "-")  ci \(.ci // 0)"' /tmp/users.json
+
+      - name: cleanup
+        if: ${{ inputs.mode == 'cleanup' }}
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+        run: |
+          set -uo pipefail
+          CODE=$(curl -sS -o /tmp/cleanup.json -w '%{http_code}' -X POST -H "x-key: $ADMIN_KEY" -H 'content-type: application/json' -d '{}' "$BASE/api/admin/cleanup-accounts")
+          echo "POST /api/admin/cleanup-accounts -> HTTP $CODE"
+          head -c 1200 /tmp/cleanup.json; echo
+          [ "$CODE" = "200" ] || exit 1
+          echo "deleted: $(jq -c '.deleted' /tmp/cleanup.json)"
+          echo "named: $(jq -c '[.accounts[].id]' /tmp/cleanup.json)"
+
+      - name: pair
+        if: ${{ inputs.mode == 'pair' }}
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          A: ${{ inputs.a }}
+          B: ${{ inputs.b }}
+        run: |
+          set -uo pipefail
+          if [ -z "${A:-}" ] || [ -z "${B:-}" ]; then echo "pair needs a and b"; exit 1; fi
+          CODE=$(curl -sS -o /tmp/pair.json -w '%{http_code}' -X POST -H "x-key: $ADMIN_KEY" -H 'content-type: application/json' \
+            -d "{\"a\":\"$A\",\"b\":\"$B\"}" "$BASE/api/admin/ci-pair")
+          echo "POST /api/admin/ci-pair $A $B -> HTTP $CODE"
+          head -c 600 /tmp/pair.json; echo
+          [ "$CODE" = "200" ] || exit 1
+
+      - name: seal
+        if: ${{ inputs.mode == 'seal' }}
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+        run: |
+          set -uo pipefail
+          CODE=$(curl -sS -o /tmp/seal.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "$BASE/api/admin/name-seal")
+          echo "GET /api/admin/name-seal -> HTTP $CODE"
+          head -c 1200 /tmp/seal.json; echo
+          [ "$CODE" = "200" ] || exit 1
+
+      - name: reseal-dry
+        if: ${{ inputs.mode == 'reseal-dry' }}
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+        run: |
+          set -uo pipefail
+          CODE=$(curl -sS -o /tmp/reseal.json -w '%{http_code}' -X POST -H "x-key: $ADMIN_KEY" -H 'content-type: application/json' -d '{}' "$BASE/api/admin/name-reseal?dry=1")
+          echo "POST /api/admin/name-reseal?dry=1 -> HTTP $CODE"
+          head -c 1200 /tmp/reseal.json; echo
+          [ "$CODE" = "200" ] || exit 1
