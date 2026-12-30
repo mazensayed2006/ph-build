@@ -70,7 +70,11 @@ start_stub(){ # $1 = extra env assignments, e.g. "STUB_TRUNCATE=1000000"
   # RUN 52815466258: "listen EADDRINUSE: address already in use 0.0.0.0:443" on a job that had not
   # started a stub yet - something else on the runner held the port. Free it and try once more
   # instead of failing a twelve-minute proof on a port that is not ours.
-  if ! grep -q "update stub on" /tmp/update-stub.out && grep -q "EADDRINUSE" /tmp/update-stub.out; then
+  # RUN 52820696754: the stub did not come up and its own output was EMPTY - not even EADDRINUSE to
+  # match on - so the retry below never ran. A stub that is not up is retried once whatever its
+  # output says, the port is freed first, and if it still fails the run prints the file and who is
+  # holding 443 instead of "FAIL the stub did not start:" with nothing after the colon.
+  if ! grep -q "update stub on" /tmp/update-stub.out; then
     echo "  port 443 was taken by something else; freeing it and starting the stub again"
     (sudo fuser -k 443/tcp 2>/dev/null || sudo lsof -ti :443 2>/dev/null | xargs -r sudo kill) || true
     sleep 3
@@ -81,7 +85,12 @@ start_stub(){ # $1 = extra env assignments, e.g. "STUB_TRUNCATE=1000000"
     echo $! > /tmp/stub.pid
     sleep 2
   fi
-  grep -q "update stub on" /tmp/update-stub.out || { echo "FAIL the stub did not start:"; sed 's/^/  /' /tmp/update-stub.out; return 1; }
+  if ! grep -q "update stub on" /tmp/update-stub.out; then
+    echo "FAIL the stub did not start. Its output:"
+    sed 's/^/  /' /tmp/update-stub.out 2>/dev/null || echo "  (empty)"
+    echo "  what is holding 443:"; (ss -ltnp 2>/dev/null | grep ':443' || echo "  (nothing)") | sed 's/^/    /'
+    return 1
+  fi
   echo "stub up: $(head -1 /tmp/update-stub.out)"
 }
 stop_stub(){ [ -f /tmp/stub.pid ] && sudo -n kill "$(cat /tmp/stub.pid)" 2>/dev/null || kill "$(cat /tmp/stub.pid)" 2>/dev/null; sleep 1; rm -f /tmp/stub.pid; }
