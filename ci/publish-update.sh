@@ -19,7 +19,11 @@
 set -uo pipefail
 
 APK=$(ls -1 android/app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)
-URL="${PH_UPDATE_URL:-https://phone-health-bridge.studentmailmail28.workers.dev}"
+# OURS, 30/12: THE LIVE WORKER, NOT THE DORMANT ONE. This defaulted to phone-health-bridge, which
+# answers 404 on every /api route, so the publish step failed with "publish said 404" on a route that
+# exists and answers 403 without a key on the live backend (run 52794860372). The two workers have
+# different jobs: bridge is dormant, preview is the backend the app talks to.
+URL="${PH_UPDATE_URL:-https://phone-health-preview.studentmailmail28.workers.dev}"
 KEY="${ADMIN_KEY:-}"
 
 if [ -z "$KEY" ]; then
@@ -101,7 +105,7 @@ echo "publish: versionCode $VC versionName $VN $SIZE bytes sha256 $SHA"
 # 1. ask where to put it
 CODE=$(curl -sS --max-time 120 -o /tmp/pub.json -w '%{http_code}' \
   -X POST "$URL/api/update/publish" \
-  -H "x-admin-key: $KEY" -H "content-type: application/json" \
+  -H "x-admin-key: $KEY" -H "x-key: $KEY" -H "content-type: application/json" \
   --data-binary "$BODY")
 echo "publish: publish said $CODE"
 if [ "$CODE" != "200" ]; then cat /tmp/pub.json; echo; exit 1; fi
@@ -117,7 +121,7 @@ if [ "$CODE" != "200" ] && [ "$CODE" != "201" ]; then cat /tmp/put.out; echo; ex
 # 3. say it is there; the worker checks the size the store reports before it writes the manifest
 CODE=$(curl -sS --max-time 120 -o /tmp/commit.json -w '%{http_code}' \
   -X POST "$URL/api/update/commit" \
-  -H "x-admin-key: $KEY" -H "content-type: application/json" \
+  -H "x-admin-key: $KEY" -H "x-key: $KEY" -H "content-type: application/json" \
   --data-binary "$BODY")
 echo "publish: commit said $CODE"
 cat /tmp/commit.json 2>/dev/null; echo
