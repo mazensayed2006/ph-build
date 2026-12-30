@@ -68,9 +68,12 @@ def results():
 
 
 def crashes(log='/tmp/unit.log'):
+    """One dead worker is printed twice - the failure and its 'Caused by:' - so count the executors
+    that died, not the phrase. Counting the phrase reported two crashes for every one worker, which
+    is the same decoration in a new place: a number that does not mean what it says."""
     try:
-        return len(re.findall(r'finished with non-zero exit value',
-                              open(log, errors='ignore').read()))
+        text = open(log, errors='ignore').read()
+        return len(set(re.findall(r"Process '(Gradle Test Executor \d+)' finished with non-zero exit value", text)))
     except Exception:
         return 0
 
