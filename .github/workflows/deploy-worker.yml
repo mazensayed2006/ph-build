@@ -129,7 +129,9 @@ jobs:
             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/secrets")
           echo "PUT secret CI_TOKEN -> HTTP $CODE"
           head -c 200 /tmp/cibind.json; echo
-          [ "$CODE" = "200" ] || exit 1
+          # Cloudflare answers 201 Created for a new secret, 200 for one that already exists.
+          # Accepting only 200 marked a successful bind as a failure and skipped every check after it.
+          case "$CODE" in 200|201) ;; *) exit 1;; esac
           sleep 5
           CODE=$(curl -sS -o /tmp/settings-ci.json -w '%{http_code}' -H "Authorization: Bearer $CF" \
             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/settings")
