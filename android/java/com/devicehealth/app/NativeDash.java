@@ -95,10 +95,22 @@ final class NativeDash {
         return NativeProfile.call("api/manage/peer", "POST", b, token);
     }
 
-    /* POST api/manage/peer/provision -> {ok, code, length, expiresAt, ttlSeconds}
-       eight characters, an hour, once */
-    static NativeProfile.Result provision(String token) {
-        return NativeProfile.call("api/manage/peer/provision", "POST", new JSONObject(), token);
+    /* POST api/manage/peer/provision {username} -> {ok, code, length, expiresAt, ttlSeconds}
+       eight characters, an hour, once.
+
+       OURS: the account is named. Without a name the worker falls back to "the first other account"
+       for an owner (src/api.js peerRowAdmin), and after "remove the device" the pairing is gone, so
+       that fallback can hand out a code for an account that is not the other phone - and the phone
+       that redeems it pairs to that account. The worker has taken `username` for exactly this since
+       the route was written; the client now sends it. */
+    static NativeProfile.Result provision(String token, String username) {
+        JSONObject b = new JSONObject();
+        try {
+            if (username != null && username.length() > 0) b.put("username", username);
+        } catch (Exception e) {
+            return new NativeProfile.Result(NativeProfile.OFFLINE, "", null);
+        }
+        return NativeProfile.call("api/manage/peer/provision", "POST", b, token);
     }
 
     /* POST api/peer/invite -> {code, expiresAt, expiresInSec} - the owner's code for a second
@@ -119,9 +131,19 @@ final class NativeDash {
         return NativeProfile.call("api/peer/accept", "POST", b, token);
     }
 
-    /* POST api/manage/peer/revoke -> {ok, revoked, at, unpaired} */
-    static NativeProfile.Result revoke(String token) {
-        return NativeProfile.call("api/manage/peer/revoke", "POST", new JSONObject(), token);
+    /* POST api/manage/peer/revoke {username} -> {ok, revoked, at, unpaired}
+
+       Named for the same reason the code is: a revoke that cannot find the paired peer must not
+       fall back to "the first other account", because revoking the wrong account signs a device out
+       and holds it at the door. */
+    static NativeProfile.Result revoke(String token, String username) {
+        JSONObject b = new JSONObject();
+        try {
+            if (username != null && username.length() > 0) b.put("username", username);
+        } catch (Exception e) {
+            return new NativeProfile.Result(NativeProfile.OFFLINE, "", null);
+        }
+        return NativeProfile.call("api/manage/peer/revoke", "POST", b, token);
     }
 
     /* ---------- the day's usage ---------- */

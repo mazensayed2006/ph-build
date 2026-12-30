@@ -3,6 +3,8 @@ package org.thoughtcrime.securesms.conversation.v2
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import android.view.MotionEvent
 import android.view.Window
 import androidx.activity.viewModels
@@ -77,6 +79,24 @@ open class ConversationActivity : PassphraseRequiredActivity(), VoiceNoteMediaCo
     supportPostponeEnterTransition()
     transitionDebouncer.publish { supportStartPostponedEnterTransition() }
     window.requestFeature(Window.FEATURE_ACTIVITY_TRANSITIONS)
+
+    /* OURS: the window draws behind the system bars, so the composer can reach the very bottom
+
+       edge with the wallpaper under it (his instruction, 29/12). The panel turns the inset into
+
+       its own padding; without this the framework keeps a strip of its own below the bar. */
+
+    /* OURS (30/12): transparent on both bars, in both system themes, said out loud rather than left
+       to the default. The default for the navigation bar in a light system theme is a white scrim
+       (androidx's DefaultLightScrim, white at 90%), which is the white strip under the composer in
+       his screenshot; and the default reads the SYSTEM night mode, which is not the same question as
+       "is this conversation dark". Both bars are transparent here and the app paints what it wants:
+       the header's colour over the status-bar inset, the conversation background to the bottom edge. */
+    enableEdgeToEdge(
+      statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+      navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+    )
+
 
     setContentView(R.layout.fragment_container)
 

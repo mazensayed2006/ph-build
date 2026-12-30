@@ -344,7 +344,7 @@ public final class FeatureFlags {
         HttpURLConnection connection = null;
         InputStream in = null;
         try {
-            URL url = new URL(Endpoints.BASE + "api/flags");
+            URL url = new URL(Endpoints.base() + "api/flags");
             connection = (HttpURLConnection) url.openConnection();
             connection.setConnectTimeout(TIMEOUT_MS);
             connection.setReadTimeout(TIMEOUT_MS);
