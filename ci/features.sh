@@ -2068,13 +2068,18 @@ if [ "$B_OPEN" = "1" ]; then publish_side $B b "B"; else block "0a key publish (
 identity_side() { # serial, prefix, label
   local s=$1 p=$2 label=$3 ring published adopted rows
   ring="$W/$p-trace.txt"
-  if [ ! -f "$ring" ]; then
-    block "0c identity decision ($label): no trace file was pulled from the phone"
+  # THE RING FILE IS NOT ALWAYS READABLE, THE LOGCAT ALWAYS IS. On the release build `adb cat` of
+  # files/trace.txt comes back empty while every mark is in logcat as `I PhTrace : ...` - which is why
+  # 0a passed on the logcat fallback and this check, reading only the file, said BLOCKED on both
+  # phones on 30/12. Same source as 0a, so the two checks cannot disagree about what the phone said.
+  cat "$W/$p-trace.txt" "$W/$p-logcat.txt" 2>/dev/null > "$W/$p-identity.txt" || true
+  if [ ! -s "$W/$p-identity.txt" ]; then
+    block "0c identity decision ($label): neither the ring file nor the logcat was pulled from the phone"
     return 1
   fi
-  published=$(grep -cE 'key\.published|key\.republished' "$ring" || true)
-  rows=$(grep -E 'identity\.' "$ring" | tr '\n' '|')
-  adopted=$(grep -E 'identity\.adopted' "$ring" | tail -1)
+  published=$(grep -cE 'key\.published|key\.republished' "$W/$p-identity.txt" || true)
+  rows=$(grep -E 'identity\.' "$W/$p-identity.txt" | tr '\n' '|')
+  adopted=$(grep -E 'identity\.adopted' "$W/$p-identity.txt" | tail -1)
   echo "identity rows on $label: ${rows:-<none>}"
   if [ "${published:-0}" = "0" ]; then
     block "0c identity decision ($label): the ring holds no key.published row, so there was no publish to decide after"
