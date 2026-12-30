@@ -137,17 +137,30 @@ if "$ADB" shell "[ -d $APEXCACERTS ] && echo yes" | grep -q yes; then
     exit 1
   fi
   echo "  apex: $(basename "$HASHED") is in $APEXCACERTS"
-  # NO FRAMEWORK RESTART, AND THAT IS THE FIX FOR THE INSTALL.
+  # THE FRAMEWORK HAS TO RESTART, AND THE REASON IS NAMESPACES.
   #
-  # The restart was there for apps whose process already held the old trust store. Nothing is
-  # installed yet at this point - the app is installed on the next line of the journey - so its
-  # process will read the store for the first time after the overlay, which is exactly what we want.
-  # Restarting the framework anyway cost two runs: RUN 52819596442 and RUN 52821743995 both got
-  # "cmd: Failure calling service package: Broken pipe (32)" and then "Can't find service: package"
-  # even after `service check package` said found, because that check answers before the package
-  # manager can actually be called. The device is left alone; the next step installs.
-  sleep 3
-  echo "  apex: the CA is in the system roots and the framework was NOT restarted (nothing is installed yet)"
+  # RUN 52823838135 removed the restart and the install then worked ("install: Success") - and the
+  # app still answered "Could not connect", because a tmpfs mounted from the adb shell is mounted in
+  # the shell's mount namespace. Every app process is forked from zygote, which started BEFORE the
+  # overlay, so the app sees the original read-only directory and never our CA. New processes only
+  # inherit the overlay if zygote is restarted after it.
+  #
+  # And the restart has to be WAITED FOR PROPERLY. Two runs died on "Can't find service: package"
+  # because `service check package` answers "found" before the package manager can be called. The
+  # readiness gate is `pm path android` answering, which is the package manager doing work.
+  "$ADB" shell "stop; sleep 2; start" >/dev/null 2>&1
+  READY=no
+  for i in $(seq 1 60); do
+    sleep 5
+    if "$ADB" shell "pm path android" 2>/dev/null | grep -q "package:"; then
+      READY=yes; echo "  apex: the package manager answers again after $((i * 5))s"; break
+    fi
+  done
+  [ "$READY" = "yes" ] || { echo "FAIL the package manager never answered after the framework restart"; exit 1; }
+  sleep 10
+  "$ADB" shell "ls $APEXCACERTS/$(basename "$HASHED")" 2>/dev/null | grep -q "$(basename "$HASHED")" \
+    || { echo "FAIL the overlay did not survive the framework restart"; exit 1; }
+  echo "  apex: the framework restarted with the overlay in place, and the package manager answers"
 else
   echo "the system roots are in /system/etc/security/cacerts (before android 14); nothing else to do"
 fi
