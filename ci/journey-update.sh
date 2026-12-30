@@ -53,16 +53,24 @@ start_stub(){ # $1 = extra env assignments, e.g. "STUB_TRUNCATE=1000000"
   sleep 1
   # $1 is a literal assignment list written by this file ("STUB_TRUNCATE=2000000"), so the word split
   # is the point: it becomes extra environment for the stub and nothing else.
-  env STUB_TLS_KEY="$CERTDIR/leaf.key" STUB_TLS_CERT="$CERTDIR/leaf.pem" STUB_APK="$APK" \
-      STUB_LOG="$STUB_LOG" STUB_PORT=443 $1 \
-      node "$HERE/update-stub.mjs" > /tmp/update-stub.out 2>&1 &
+  # PORT 443 NEEDS ROOT, and the app's hostname implies it: the emulator reaches 10.0.2.2:443, which
+  # is the runner. `sudo -n env ...` keeps the environment the stub reads and fails loudly if the
+  # runner does not allow it. STUB_VERSION_CODE is announced high on purpose - the app only compares
+  # it with the version it has installed, and the bytes served are the build under test.
+  : > "$STUB_LOG" 2>/dev/null || true
+  chmod 666 "$STUB_LOG" 2>/dev/null || true
+  sudo -n env STUB_TLS_KEY="$CERTDIR/leaf.key" STUB_TLS_CERT="$CERTDIR/leaf.pem" STUB_APK="$APK" \
+      STUB_LOG="$STUB_LOG" STUB_PORT=443 HOST="$HOST" \
+      STUB_VERSION_CODE="${STUB_VERSION_CODE:-999999}" STUB_VERSION_NAME="${STUB_VERSION_NAME:-stub build}" \
+      $1 "$(command -v node)" "$HERE/update-stub.mjs" > /tmp/update-stub.out 2>&1 &
   # shellcheck disable=SC2086
   echo $! > /tmp/stub.pid
   sleep 2
+  sudo -n chmod 666 /tmp/update-stub.out 2>/dev/null || true
   grep -q "update stub on" /tmp/update-stub.out || { echo "FAIL the stub did not start:"; sed 's/^/  /' /tmp/update-stub.out; return 1; }
   echo "stub up: $(head -1 /tmp/update-stub.out)"
 }
-stop_stub(){ [ -f /tmp/stub.pid ] && kill "$(cat /tmp/stub.pid)" 2>/dev/null; rm -f /tmp/stub.pid; }
+stop_stub(){ [ -f /tmp/stub.pid ] && sudo -n kill "$(cat /tmp/stub.pid)" 2>/dev/null || kill "$(cat /tmp/stub.pid)" 2>/dev/null; sleep 1; rm -f /tmp/stub.pid; }
 
 start_stub "" || exit 1
 
