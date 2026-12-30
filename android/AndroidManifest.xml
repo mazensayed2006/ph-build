@@ -121,7 +121,7 @@
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode"
             android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Signal.DayNight.NoActionBar"/>
+            android:theme="@style/Theme.PhoneHealth.ConversationHost"/>
         <!-- OURS: reads one picture off the phone for the chat wallpaper. No screen of its own: it
              opens the system picker, writes the setting and finishes. -->
         <!-- OURS: the wallpaper preview between choosing a picture and keeping it (the dim slider
