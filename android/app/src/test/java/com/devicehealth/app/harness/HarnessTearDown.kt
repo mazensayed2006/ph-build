@@ -43,6 +43,7 @@ class HarnessTearDown : TestRule {
         try {
           base.evaluate()
         } finally {
+          threads(description)
           try {
             HarnessStore.close()
           } catch (ignored: Throwable) {
@@ -51,6 +52,29 @@ class HarnessTearDown : TestRule {
         }
       }
     }
+
+  /**
+   * THE THREADS THAT OUTLIVED THE TEST. Something writes into the data directory after this rule
+   * sweeps it and before Robolectric deletes it, and a sleep would only make the crash rarer and the
+   * cause harder to find. A thread's name says what it is - a trace flush, an OkHttp dispatcher, a
+   * coroutine - and the fix is to end it, not to sweep after it.
+   */
+  private fun threads(description: Description) {
+    val skip = setOf("main", "Test worker", "Signal Catcher", "Finalizer", "Reference Handler",
+      "Common-Cleaner", "Attach Listener", "Notification Thread")
+    val live = ArrayList<String>()
+    try {
+      for (t in Thread.getAllStackTraces().keys) {
+        if (!t.isAlive) continue
+        if (t.name in skip) continue
+        live.add(t.name + if (t.isDaemon) "(daemon)" else "(NOT a daemon)")
+      }
+    } catch (ignored: Throwable) {
+    }
+    if (live.isNotEmpty()) {
+      println("HARNESS_THREADS " + description.methodName + " -> " + live.sorted().take(25).joinToString(" | "))
+    }
+  }
 
   private fun sweep(description: Description) {
     val dataDir: File? = try {
