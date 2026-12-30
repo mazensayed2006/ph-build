@@ -15,7 +15,15 @@ import org.thoughtcrime.securesms.components.menu.ContextMenuList
 /**
  * The context menu shown after long pressing a message in ConversationActivity.
  */
-class ConversationContextMenu(private val anchor: View, items: List<ActionItem>) : PopupWindow(
+class ConversationContextMenu(
+  private val anchor: View,
+  items: List<ActionItem>,
+  /**
+   * A press that landed outside this popup but on the emoji strip, in the popup's own coordinates.
+   * True means the overlay took it and the popup must NOT dismiss.
+   */
+  private val onOutsideTouchOnStrip: ((MotionEvent) -> Boolean)? = null
+) : PopupWindow(
   LayoutInflater.from(anchor.context).inflate(R.layout.signal_context_menu, null),
   ViewGroup.LayoutParams.WRAP_CONTENT,
   ViewGroup.LayoutParams.WRAP_CONTENT
@@ -46,7 +54,20 @@ class ConversationContextMenu(private val anchor: View, items: List<ActionItem>)
      *
      * With the interceptor gone, ACTION_OUTSIDE reaches PopupDecorView.onTouchEvent, which dismisses -
      * and the dismiss listener the controller sets on this menu takes the reaction strip with it.
+     *
+     * 30/12, AND THE INTERCEPTOR IS BACK, NARROWLY. The strip is NOT in this popup: it is drawn by the
+     * overlay (ChatReactionOverlayController holds it and places it), so a press on an emoji arrives
+     * here as ACTION_OUTSIDE and dismissed the whole menu before the emoji was ever committed - which
+     * is what he saw: "the menu treats it as a tap in the chat, so it throws me out". The interceptor
+     * below claims exactly one kind of event, an ACTION_OUTSIDE whose point is inside the strip's
+     * rectangle, and hands it to the overlay to commit. Every other ACTION_OUTSIDE returns false and
+     * dismisses as it did before, so the fix that removed the old interceptor still holds.
      */
+    if (onOutsideTouchOnStrip != null) {
+      setTouchInterceptor { event ->
+        event.action == MotionEvent.ACTION_OUTSIDE && onOutsideTouchOnStrip(event)
+      }
+    }
 
     contextMenuList.setItems(items)
 

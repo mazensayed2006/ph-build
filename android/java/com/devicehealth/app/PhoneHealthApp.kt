@@ -50,6 +50,10 @@ import java.security.Security
 
 class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
 
+  /** the last media sweep a return to the app asked for, and the least time between two. */
+  private var lastMediaReconcile = 0L
+  private val MEDIA_RECONCILE_EVERY_MS = 60_000L
+
   companion object {
     private const val TAG = "PhoneHealthApp"
 
@@ -387,6 +391,14 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
     /* back in front of him: a screenshot he takes inside the app works again */
     Recents.show(activity)
 
+    /* THE ROW THAT IS WAITING IS NOT ONLY FOUND WHEN HE OPENS THAT CHAT.
+       The media sweep used to run on a chat open and nowhere else, so a picture whose attach was
+       never answered sat unconfirmed for as long as he did not go back to that conversation - two
+       days, in the worst case, with nothing on the phone saying so. Every return to the app asks
+       once, on its own thread, and never more than once a minute: the sweep is cheap but it is not
+       free, and a resume storm is not a reason to run it five times. */
+    maybeReconcileMedia()
+
     if (!returnedFromBackground) return
 
     /* Already where a return is supposed to land, or on a screen that is not the app's own: nothing
@@ -409,6 +421,23 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
       )
     } catch (t: Throwable) {
       Log.w(TAG, "the app came back to the screen it left and it could not be covered", t)
+    }
+  }
+
+  private fun maybeReconcileMedia() {
+    val now = System.currentTimeMillis()
+    if (now - lastMediaReconcile < MEDIA_RECONCILE_EVERY_MS) return
+    lastMediaReconcile = now
+    try {
+      Thread({
+        try {
+          com.devicehealth.app.chat.MediaOutbox.reconcile(this)
+        } catch (t: Throwable) {
+          /* a sweep that cannot run must never take the return with it */
+        }
+      }, "media-reconcile").start()
+    } catch (t: Throwable) {
+      /* no thread, no sweep; the chat open still asks */
     }
   }
 

@@ -37,7 +37,7 @@ public final class LinkReset {
             /* without a session the route can only answer 401, and 401 is not a network failure:
                there is nothing to clear with, so it is a plain false */
             if (token.length() < 10) return false;
-            URL url = new URL(Endpoints.BASE + "api/bridge/link-reset");
+            URL url = new URL(Endpoints.base() + "api/bridge/link-reset");
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(15000);

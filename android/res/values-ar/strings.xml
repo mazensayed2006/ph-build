@@ -19,12 +19,8 @@
   <string name="native_login_err_credentials">بيانات الدخول غير صحيحة</string>
   <string name="native_login_err_session">انتهت الجلسة</string>
   <string name="native_login_err_network">تعذّر الاتصال</string>
-  <string name="native_mint_title">المفتاح هيبقى جديد</string>
-  <string name="native_mint_body">الموبايل ده هيعمل مفتاح جديد دلوقتي، والرسائل القديمة اللي عليه مش هتفتح بعده. الموبايل التاني هيسألك تقبل المفتاح الجديد.</string>
-  <string name="native_mint_cancel">مش دلوقتي</string>
-  <string name="native_mint_go">اعمل مفتاح جديد</string>
-  <string name="native_login_needs_link">الموبايل ده مفيهوش مفتاح. اربطه من الموبايل التاني: الحساب، ربط جهاز جديد، وبعدها سجّل الدخول هنا بالكود.</string>
-  <string name="native_login_key_elsewhere">الحساب ده عنده مفتاح بالفعل. عشان تجيبه على الموبايل ده، افتح الحساب، وبعدين كود الاسترداد بتاعي، واكتب الـ٢٤ كلمة.</string>
+  <string name="native_login_key_elsewhere">الحساب ده عنده مفتاح بالفعل، وهو مش على الموبايل ده. عشان تجيبه هنا: افتح الشات، دوس على ⋮، وبعدين «الحساب» ← «استرداد على جهاز جديد»، واكتب الـ٢٤ كلمة.</string>
+  <string name="native_login_could_not_check">معرفتش أكمّل تجهيز مفتاح التليفون ده، فمعملتش مفتاح جديد. جرّب تاني بعد شوية. ولو التليفون جديد، المفتاح بييجي من «الحساب» ← «استرداد على جهاز جديد».</string>
   <string name="native_login_err_store">تعذّر الحفظ</string>
   <!-- الكود اللي بيتقري من الفون التاني: شاشة الدخول هي المكان اللي الفون المشال بيوصل له -->
   <string name="native_login_code">كود من التليفون التاني</string>
@@ -245,6 +241,7 @@
   <string name="native_dash_online">متصل الآن</string>
   <string name="native_dash_last_seen">آخر ظهور %1$s</string>
   <string name="native_dash_peer_username">اسم المستخدم</string>
+  <string name="native_dash_peer_missing">مفيش حساب تاني مربوط لسة، فمفيش كود يتعمل. اعمله دعوة الأول.</string>
   <string name="native_dash_peer_password">كلمة المرور</string>
   <string name="native_dash_peer_password_value">تغيير</string>
   <string name="native_dash_peer_username_title">اسم مستخدم الطرف التاني</string>
@@ -389,8 +386,6 @@
   <string name="native_dash_peer_key_unverified">التليفون ده ما اتأكدش من مفتاح التليفون التاني الجديد. دوس عشان تقارن الرقم وتقبله.</string>
   <string name="native_dash_peer_key_title">مفتاح التليفون التاني</string>
   <string name="native_dash_peer_key_password">مش محتاج باسورد</string>
-  <string name="native_dash_peer_key_empty">اكتب كلمة السر</string>
-  <string name="native_dash_peer_key_failed">المفتاح ده مافتحش، أو التليفون التاني ماسابش مفتاح</string>
   <string name="native_dash_peer_key_done">التليفون ده بقى بيستخدم نفس المفتاح</string>
   <string name="native_dash_peer_key_mismatch_title">التليفونين شايلين مفاتيح مختلفة</string>
   <string name="native_dash_peer_key_mismatch">كل حاجة التليفون التاني ختمها — الصور وصورة البروفايل والكلام — متقفلة بمفتاحه، والتليفون ده معاه مفتاح تاني. دوسة واحدة ومفتاح التليفون التاني بييجي مقفول بمفتاح التليفون ده؛ مفيش حاجة بتتكتب ومفيش باسورد بيعدّي بين التليفونين.</string>
@@ -401,6 +396,7 @@
   <string name="native_dash_peer_key_network">الطلب ما وصلش للسيرفر. جرّب تاني.</string>
   <string name="native_dash_peer_key_body">مفتاح التليفون التاني بييجي مقفول بمفتاح التليفون ده. دوسة واحدة، وكل اللي اتختم من الناحية التانية بيفتح هنا.</string>
   <string name="native_dash_key_no_identity">التليفون ده لسه مفيش معاه مفتاح بتاعه، فمفيش حاجة تترفع ولا تتقارن</string>
+  <string name="native_dash_key_no_identity_tap">الموبايل ده لسة مفيهوش مفتاح. دوس هنا وهاته بالـ٢٤ كلمة.</string>
   <string name="native_dash_key_no_code">كود الـ٢٤ كلمة لسه مش على التليفون ده</string>
   <string name="native_dash_key_no_account">الحساب لسه مش متظبط على التليفون ده</string>
   <string name="native_dash_key_verify_failed">النسخة على السيرفر موجودة وما اتفتحتش بالكود ده. مفيش حاجة اتغيرت.</string>
@@ -411,8 +407,6 @@
   <!-- النص التاني لـ«مفتاح التليفون التاني»: المفتاح لازم يترفع الأول، والصف ده مكان الرفع -->
   <string name="native_dash_own_key_row">مفتاح التليفون ده</string>
   <string name="native_dash_own_key_info">المفتاح اللي التليفون ده بيختم بيه الرسايل والصور والفويسات. شايله كود الاسترجاع ٢٤ كلمة، فتليفون جديد بيرجّعه بالكود.</string>
-  <string name="native_dash_own_key_present">مرفوع</string>
-  <string name="native_dash_own_key_none">مش مرفوع لسه</string>
   <string name="native_dash_own_key_title">مفتاحك للتليفون التاني</string>
   <string name="native_dash_own_key_body">مفتاحك متقفول بكود الاسترجاع ٢٤ كلمة ومتروك على السيرفر. دوسة واحدة: بيتقفل، بيترفع، وبيتقرا تاني للتأكيد إنه بيفتح.</string>
   <string name="native_dash_own_key_use">ارفع مفتاحي</string>
@@ -441,23 +435,28 @@
   <string name="native_forgot_done_continue">متابعة</string>
   <string name="presence_online">متصل الآن</string>
   <string name="presence_last_seen">آخر ظهور %1$s</string>
-  <string name="native_dash_key_no_answer">السيرفر مردش، فالحالة لسه مش معروفة. دوس عشان تحاول تاني.</string>
-  <string name="native_dash_key_unknown_state">التليفون مش قادر يحدد حالة المفتاح. دوس عشان يجرب تاني.</string>
   <string name="pair_new_title">ربط تليفون جديد — ده التليفون الجديد</string>
   <string name="pair_old_title">ربط تليفون جديد — ده التليفون القديم</string>
-  <string name="pair_shared_key_sentence">هتربط التليفونين بنفس المفتاح - يعني التليفون الجديد هيبقى نفس الحساب، مش نسخة تانية. الرسايل القديمة هتفضل مقروءة.</string>
-  <string name="pair_new_body">اكتب الستة أرقام دول على التليفون التاني. صالحين عشر دقايق، وتلات محاولات غلط بيقفلوا الموضوع.</string>
+  <string name="pair_shared_key_sentence">التليفونين هيبقوا حساب واحد، مش اتنين: الجديد بياخد المفتاح والتاريخ والبروفايل، والرسايل اللي كانت عليه هتفضل مقروءة.</string>
+  <string name="pair_new_body">اكتب الستة أرقام دول على التليفون التاني. صالحين عشر دقايق، وتلات محاولات غلط بيقفلوا الموضوع. بعدها قارن الـ١٢ حرف على الشاشتين.</string>
   <string name="pair_old_body">اكتب الستة أرقام اللي على التليفون الجديد.</string>
-  <string name="pair_old_send">انقل المفتاح</string>
-  <string name="pair_old_sent">المفتاح في السكة. سيب التليفونين مفتوحين لحظة.</string>
-  <string name="pair_done">تم. التليفون ده بقى معاه المفتاح، والرسايل اللي كانت عليه لسه بتتفتح.</string>
+  <string name="pair_old_send">زي بعض - انقل الحساب</string>
+  <string name="pair_old_sent">الحساب في السكة. سيب التليفونين مفتوحين لحظة.</string>
+  <string name="pair_done">تم. التليفون ده بقى فيه الحساب، والرسايل اللي كانت عليه لسه بتتفتح.</string>
   <string name="pair_wrong_code">الكود مش فاتح. راجع الستة أرقام وجرب تاني.</string>
   <string name="pair_attempts_exhausted">تلات أكواد غلط. ابدأ من جديد على التليفون الجديد بكود جديد.</string>
   <string name="pair_expired">عدت عشر دقايق. ابدأ من جديد على التليفون الجديد بكود جديد.</string>
   <string name="pair_refused">ما اشتغلتش، ومفيش حاجة اتغيرت.</string>
   <string name="pair_no_target">التليفون الجديد لسه ما حطش نصيبه. استنى شاشته وبعدين جرب تاني.</string>
   <string name="pair_row">ربط تليفون جديد</string>
-  <string name="pair_row_info">انقل مفتاح التليفون ده لتليفون تاني بستة أرقام - من غير ٢٤ كلمة</string>
+  <string name="pair_row_info">انقل حساب التليفون ده لتليفون تاني بستة أرقام - من غير ٢٤ كلمة</string>
+  <string name="pair_fingerprint_label">التليفون التاني لازم يعرض نفس الـ١٢ حرف دول</string>
+  <string name="pair_old_look">اعرض الـ١٢ حرف</string>
+  <string name="pair_old_compare">قارن الـ١٢ حرف باللي على شاشة التليفون الجديد. لو زي بعض، دوس على الزرار تاني.</string>
+  <string name="pair_old_not_matching">مش زي بعض</string>
+  <string name="pair_fingerprint_mismatch">مفيش حاجة اتبعتت. ابدأ من جديد على التليفون الجديد بكود جديد.</string>
+  <string name="pair_time_left">فاضل %1$d دقايق على الكود ده</string>
+  <string name="pair_box_spent">الكود ده خلص أو عدت عشر دقايق. اطلب كود جديد من التليفون الجديد.</string>
   <string name="errors_nothing_to_clear">مفيش حاجة تتمسح.</string>
   <string name="media_unavailable">الملف ده مش متاح.</string>
 </resources>
