@@ -39,13 +39,6 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/**
- * OURS: how long an attempt may have taken and still be worth a second one. A failure faster than
- * this was a blip; a failure that took longer was the answer, and waiting again only adds the wait.
- * File-level because the class already has one companion object and Kotlin allows only one.
- */
-private const val FAST_FAILURE_MS = 2_000L
-
 class HttpWorkerApi(
   rawBaseUrl: String,
   private val tokens: TokenStore,
@@ -200,7 +193,14 @@ class HttpWorkerApi(
   override suspend fun wait(since: Long, changesSince: Long, timeoutSeconds: Int): ThreadPage = io {
     /* the worker clamps the timeout to 3..25 seconds (`src/api.js` line 1077) */
     val seconds = timeoutSeconds.coerceIn(3, 25)
-    val query = "/api/wait?since=$since&t=$changesSince&timeout=$seconds"
+    /* `k=chat` says WHICH poll this is. The worker keys presence on the kind of wait: `k=svc` is the
+       watch service's heartbeat and the plain wait was the chat screen's. Naming this one `chat`
+       lets the worker keep the two apart without guessing from the route alone.
+       IT MUST NOT SHIP BEFORE THE WORKER KNOWS THE KIND: a wait whose k the worker does not
+       recognise writes no presence at all (deployed `api.js`: `clientKind` is `none` for anything
+       but svc, alarm and the plain wait), so shipping this first would take his online away
+       entirely instead of shortening it. */
+    val query = "/api/wait?since=$since&t=$changesSince&timeout=$seconds&k=chat"
     ThreadPage.from(callJson("GET", query))
   }
 
@@ -251,6 +251,18 @@ class HttpWorkerApi(
     o.optBoolean("ok", false)
   }
 
+  override suspend fun chatPresence(open: Boolean) = io {
+    /* NEVER THE CHAT'S PROBLEM. This is one line under a name; a worker without the route, a dead
+       network or a refusal must not take the conversation with it, so the failure is written to the
+       trace and the screen carries on. */
+    try {
+      callJson("POST", "/api/presence", json = JSONObject().put("open", open))
+      com.devicehealth.app.Trace.mark("presence.said " + (if (open) "open" else "closed"))
+    } catch (t: Throwable) {
+      com.devicehealth.app.Trace.mark("presence.failed " + (if (open) "open" else "closed") + " " + t.javaClass.simpleName)
+    }
+  }
+
   override suspend fun typing(): Unit = io {
     callJson("POST", "/api/typing", json = JSONObject())
     Unit
@@ -289,20 +301,28 @@ class HttpWorkerApi(
     Unit
   }
 
-  override suspend fun pairPut(id: String, blobB64: String): Unit = io {
-    callJson("POST", "/api/pair/put", json = JSONObject().put("id", id).put("blob", blobB64))
-    Unit
+  override suspend fun pairPut(id: String, blobB64: String): PairBox = io {
+    val o = callJson("POST", "/api/pair/put", json = JSONObject().put("id", id).put("blob", blobB64))
+    /* the answer is the deadline, not a confirmation: the ten minutes belong to the first put, and a
+       re-put on the same id does not extend them */
+    PairBox(expiresAt = o.optLong("expiresAt", 0L), ttlSeconds = o.optLong("ttlSeconds", 0L))
   }
 
-  override suspend fun pairTake(id: String): String? = io {
-    /* a take that answers nothing is not an error the screen has to shout about: it is the normal
-       answer for a box that was already read, expired, or was never written. The exception is
-       caught here so the poll loop can simply ask again. */
+  override suspend fun pairTake(id: String): PairTake = io {
     try {
       val o = callJson("POST", "/api/pair/take", json = JSONObject().put("id", id))
-      o.stringOrNull("blob")
-    } catch (t: com.devicehealth.app.net.WorkerException.Http) {
-      null
+      val blob = o.stringOrNull("blob")
+      if (blob.isNullOrEmpty()) PairTake.Empty else PairTake.Blob(blob)
+    } catch (t: WorkerException.Http) {
+      /* 404 `gone` is the worker's answer for every state that is not a live blob: not put yet,
+         already taken, spent, expired. It is not an error to shout about and it is not proof the box
+         is dead either - the caller's own deadline is what tells those two apart. 429 is the
+         per-address counter and has to slow the caller down. Anything else is a real failure. */
+      when {
+        t.status == 429 -> PairTake.Throttled
+        t.status == 404 || t.status == 410 || t.code == "gone" -> PairTake.Empty
+        else -> throw t
+      }
     }
   }
 
@@ -365,6 +385,19 @@ class HttpWorkerApi(
          the receiving phone, which is a file nobody can serve. A null stays the key we sent. */
       mediaKey = o.stringOrNull("mediaKey") ?: mediaKey
     )
+  }
+
+  override suspend fun rowMediaKey(messageId: Long): String? = io {
+    if (messageId <= 0L) return@io null
+    val since = if (messageId > 1L) messageId - 1L else 0L
+    /* one row, no updates: the same page the sync reads, asked for the one id this send cares about */
+    val page = callJson("GET", "/api/thread?since=" + since + "&t=-1&limit=1")
+    val rows = page.optJSONArray("messages") ?: return@io null
+    for (i in 0 until rows.length()) {
+      val row = rows.optJSONObject(i) ?: continue
+      if (row.optLong("id", -1L) == messageId) return@io row.stringOrNull("mediaKey")
+    }
+    null
   }
 
   override suspend fun upload(bytes: ByteArray, mimeType: String): UploadRef = io {
@@ -512,7 +545,9 @@ class HttpWorkerApi(
     val code: Int,
     val bytes: ByteArray,
     val contentType: String?,
-    val contentRange: String?
+    val contentRange: String?,
+    /** `retry-after` in seconds, when the answer carried one: the worker's own "not now, in N". */
+    val retryAfterSeconds: Long? = null
   ) {
     val text: String get() = String(bytes, Charsets.UTF_8)
   }
@@ -567,22 +602,42 @@ class HttpWorkerApi(
             code = response.code,
             bytes = response.body.bytes(),
             contentType = response.header("content-type"),
-            contentRange = response.header("content-range")
+            contentRange = response.header("content-range"),
+            /* OURS: THE NUMBER IS READ HERE, NOT INVENTED LATER. A wait the worker asks for is a
+               header on its answer; a constant on the phone would be a guess that disagrees with it. */
+            retryAfterSeconds = response.header("retry-after")?.trim()?.toLongOrNull()
           )
         }
       } catch (e: IOException) {
-        /* OURS: A FAILURE THAT ALREADY SPENT ITS TIMEOUT DOES NOT GET ANOTHER WAIT.
+        /* OURS: A SECOND ATTEMPT ONLY WHEN THE REQUEST PROVABLY NEVER LEFT THE PHONE.
          *
-         * This retried every IOException once. A connect that burned the client's 15 s and then failed
-         * was therefore paid for twice, and the composer's send sat there for thirty seconds on a link
-         * that had already said it was not there - his "unreachable" message that arrived a minute
-         * late. A retry is worth it when the first attempt failed FAST: a reset mid-flight, a socket
-         * closed by a proxy, a DNS answer that came back wrong. When the attempt itself took longer
-         * than FAST_FAILURE_MS, the answer is already in and the second wait is the whole cost. */
+         * This retried every IOException once, then retried only the fast ones: a stopwatch standing
+         * in for a fact it cannot see. How long an attempt took says nothing about whether the
+         * worker received it. A POST that reached the server and then lost its answer was sent
+         * again, and the worker dedupes only what carries the same clientId, so a retry is safe
+         * exactly when no byte of the request can have left the process. Two cases meet that:
+         *
+         *   - no connection at all: the failure was DNS, TCP or TLS, before the first byte;
+         *   - a pooled connection that failed before the first write: the socket the server closed
+         *     while it sat idle. Common on a phone that changes networks, and nothing was sent.
+         *
+         * A KNOWN COST, WRITTEN DOWN: when the write has begun, the client cannot say whether a
+         * byte reached the socket or none did - a broken pipe and a partial flush look the same from
+         * here - so that case is not retried and the send fails where a retry might have worked.
+         * One visible failure is the price of never sending the same message twice. */
         val spent = android.os.SystemClock.elapsedRealtime() - attemptStartedAt
+        val connected = HttpTiming.hadConnection()
+        val reused = HttpTiming.wasReused()
+        val wrote = HttpTiming.requestWriteStarted()
+        /* safe only when nothing can have left the process: no connection at all (DNS/TCP/TLS), or a
+           pooled socket that failed before the first write - the stale keep-alive case, which is
+           common on a phone that changed networks and costs a visible failed send if it is not
+           retried. Anything after the write began is "cannot tell", and cannot-tell does not retry. */
+        val safeToResend = !connected || (reused && !wrote)
         Trace.mark("http.retry " + absoluteUrl.substringAfter("://").substringBefore('?')
-          + " attempt=" + (attempt + 1) + " after=" + spent + "ms")
-        if (!retry || attempt >= 1 || spent > FAST_FAILURE_MS) throw WorkerException.Network(e)
+          + " attempt=" + (attempt + 1) + " after=" + spent + "ms conn=" + connected
+          + " reused=" + reused + " wrote=" + wrote)
+        if (!retry || attempt >= 1 || !safeToResend) throw WorkerException.Network(e)
         attempt++
       }
     }
@@ -689,7 +744,8 @@ class HttpWorkerApi(
     return WorkerException.Http(
       status = answer.code,
       serverMessage = message ?: if (fallback.isEmpty()) null else fallback,
-      code = code
+      code = code,
+      retryAfterSeconds = answer.retryAfterSeconds
     )
   }
 

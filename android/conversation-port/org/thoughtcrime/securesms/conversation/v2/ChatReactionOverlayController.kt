@@ -88,6 +88,12 @@ class ChatReactionOverlayController(
   private var messageRecord: MessageRecord? = null
   private var focusedView: View? = null
   private var strip: Strip = Strip.EMPTY
+
+  /* WHERE THE MENU POPUP'S OWN ORIGIN SITS IN WINDOW COORDINATES. An ACTION_OUTSIDE event arrives in
+     the popup's coordinates, and the strip's rectangle is in the overlay's, so the two are only
+     comparable once this is subtracted. Set in onPlaced, which is the one place that knows both. */
+  private var menuOriginX: Float = 0f
+  private var menuOriginY: Float = 0f
   private var menuPlaced = false
   private var pendingAction: ReactionAction? = null
 
@@ -136,7 +142,7 @@ class ChatReactionOverlayController(
     /* OURS: an outside tap dismisses the menu, and the strip goes with it.
        The menu is a popup of its own and the strip is this overlay; without this, closing the menu
        left the snapshot, the strip and the shade on screen with nothing to close them. */
-    this.menu = ConversationContextMenu(menuAnchor(), builtMenu.items).also { shown ->
+    this.menu = ConversationContextMenu(menuAnchor(), builtMenu.items, ::onOutsideTouchOnStrip).also { shown ->
       shown.setOnDismissListener {
         if (isShowing && isRevealed) hide()
       }
@@ -226,10 +232,9 @@ class ChatReactionOverlayController(
     /* WINDOW COORDINATES, NOT ANCHOR-RELATIVE ONES. The placement is measured from the overlay's own
        top-left, which is a window position, so the menu is shown at that same position - see
        ConversationContextMenu.show. The anchor is only the popup's parent window token now. */
-    menu.show(
-      (originInWindow.x + placement.menuOffsetX).roundToInt(),
-      (originInWindow.y + placement.menuOffsetY).roundToInt()
-    )
+    menuOriginX = originInWindow.x + placement.menuOffsetX
+    menuOriginY = originInWindow.y + placement.menuOffsetY
+    menu.show(menuOriginX.roundToInt(), menuOriginY.roundToInt())
     menuPlaced = true
   }
 
@@ -270,6 +275,33 @@ class ChatReactionOverlayController(
     }
 
     commit(index)
+  }
+
+  /**
+   * A PRESS ON THE EMOJI STRIP, WHICH THE MENU POPUP SEES AS AN OUTSIDE TOUCH.
+   *
+   * The strip is this overlay and the menu is a popup of its own, so an emoji tap reaches the popup as
+   * ACTION_OUTSIDE - and outside-touchable means dismiss, which took the strip with it before the
+   * emoji was committed. This claims that one event when its point is inside the strip and answers
+   * true, so the popup stays; every other outside touch answers false and dismisses as before.
+   *
+   * The slot is worked out from the strip's own rectangle rather than from the scrubber's gesture
+   * state, because an ACTION_OUTSIDE is a single event with no DOWN/MOVE/UP to scrub with. The commit
+   * then takes the same path as an accessibility click: apply the reaction, and the caller's
+   * onReactionSelected hides the overlay and the menu together, leaving the chip on the message.
+   */
+  private fun onOutsideTouchOnStrip(event: MotionEvent): Boolean {
+    if (!isShowing || !isRevealed) return false
+    val x = event.x + menuOriginX
+    val y = event.y + menuOriginY
+    /* THE SLOT COMES FROM THE SCRUBBER, NOT FROM A SECOND COPY OF THE ARITHMETIC. The strip's ends are
+       in layout order, so on an Arabic screen stripEnd is the smaller number; a local calculation here
+       would have taken every tap for no slot at all, which is this same defect wearing a fix's
+       clothes. */
+    val index = scrubber.slotAt(x, y)
+    if (index == ReactionScrubber.NO_SELECTION) return false
+    onEmojiClicked(index)
+    return true
   }
 
   private fun commit(index: Int) {

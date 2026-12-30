@@ -12,6 +12,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -30,6 +31,10 @@ import org.robolectric.RuntimeEnvironment
  */
 @RunWith(RobolectricTestRunner::class)
 class SealedBodyTest {
+
+  /** closes the store and sweeps the data dir: see HarnessTearDown for why */
+  @get:Rule
+  val tearDown = HarnessTearDown()
 
     private val context: Context get() = RuntimeEnvironment.getApplication()
 

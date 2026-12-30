@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -33,6 +34,10 @@ import org.thoughtcrime.securesms.database.MessageTypes
  */
 @RunWith(RobolectricTestRunner::class)
 class OutboxFlushTest {
+
+  /** closes the store and sweeps the data dir: see HarnessTearDown for why */
+  @get:Rule
+  val tearDown = HarnessTearDown()
 
   private var db: SQLiteDatabase? = null
   private var nextStamp = 0L

@@ -229,16 +229,13 @@ object TextSendBridge {
          for word ("unreachable"). The row is still in the outbox with its words; it stays there, the
          screen says there is no connection, and the flush sends it when there is one. Only a real
          answer from the worker is a failure he has to act on. */
-      val offline = t is java.net.UnknownHostException ||
-        t is java.net.ConnectException ||
-        t is java.net.SocketTimeoutException ||
-        t is java.net.NoRouteToHostException ||
-        (t.cause is java.net.ConnectException) ||
-        !com.devicehealth.app.net.NetWatch.isOnline(app)
-      if (offline) {
-        Trace.mark("text.send.offline")
-        Log.w(TAG, "No connection: the message stays in the outbox for the network to send")
-        return "offline"
+      when (SendFailure.classify(t, com.devicehealth.app.net.NetWatch.isOnline(app))) {
+        SendFailure.Outcome.Offline -> {
+          Trace.mark("text.send.offline")
+          Log.w(TAG, "No connection: the message stays in the outbox for the network to send")
+          return "offline"
+        }
+        SendFailure.Outcome.Refused -> Unit
       }
       Trace.mark("text.send.failed")
       Log.w(TAG, "The worker did not take the message", t)

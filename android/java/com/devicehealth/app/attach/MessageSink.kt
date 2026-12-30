@@ -42,5 +42,24 @@ interface MessageSink {
         mediaType: String?,
         mediaSize: Long?,
         durationMs: Long?
-    ): Boolean
+    ): AttachOutcome
+}
+
+/**
+ * OURS. WHAT THE WORKER'S ANSWER TO /api/attach MEANS - three answers, not two.
+ *
+ * A boolean could only say "no", and "no" covered a 400 the worker really refused and a connection
+ * that dropped after the UPDATE had already run. The second one is a message the other phone already
+ * has, painted "Send failed" and re-sent on every tap.
+ */
+enum class AttachOutcome {
+  /** the worker answered, and the row carries the key. */
+  ATTACHED,
+
+  /** the worker answered no and wrote nothing: a real refusal (a 4xx with a body). */
+  REFUSED,
+
+  /** no usable answer (a timeout, a dropped connection, a 5xx). The write may have landed, so this is
+   *  not a failure: the row goes to UNCONFIRMED, nothing re-uploads, and the next check asks the row. */
+  UNCONFIRMED
 }
