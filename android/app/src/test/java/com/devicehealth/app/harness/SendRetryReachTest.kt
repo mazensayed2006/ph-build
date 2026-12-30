@@ -114,7 +114,7 @@ class SendRetryReachTest {
         }
         assertTrue(
             "a refused connection was not retried: " + marks.joinToString(" | "),
-            marks.any { it.contains("attempt=2") && it.contains("reached=false") }
+            marks.any { it.contains("attempt=2") && it.contains("conn=false") }
         )
     }
 }

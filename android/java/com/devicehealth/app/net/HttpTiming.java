@@ -51,19 +51,52 @@ public class HttpTiming extends EventListener {
   };
 
   /**
-   * OURS: DID THIS ATTEMPT EVER GET A CONNECTION?
+   * OURS: WHAT THIS ATTEMPT DID BEFORE IT FAILED, WHICH IS WHAT THE RETRY RULE READS.
    *
-   * The retry rule in {@code HttpWorkerApi.raw} turns on one fact - whether any byte of the request
-   * could have been written - and a request cannot be written without a connection. The listener
-   * already sees the moment a connection is acquired, so it records that here instead of letting
-   * the caller guess from a stopwatch. Thread-local because every event of a synchronous call fires
-   * on the calling thread, and one client is shared by all of them.
+   * {@code HttpWorkerApi.raw} may send again only when the request provably did not reach the
+   * worker, and the listener is the only thing in the process that sees those moments. Three facts,
+   * in the order they happen:
+   *
+   *   connected - a connection was acquired. A request cannot be written without one, so no
+   *               connection means the failure was DNS, TCP or TLS, before the first byte;
+   *   reused    - that connection came from the pool. A socket the server closed while it sat idle
+   *               fails here, and it is the common case on a phone that changed networks;
+   *   writeStarted - OkHttp began writing the request headers. Before this, nothing has been
+   *               handed to the socket; after it, bytes may have gone and the client cannot tell.
+   *
+   * Thread-local because every event of a synchronous call fires on the calling thread, and one
+   * client is shared by all of them.
    */
-  private static final ThreadLocal<Boolean> CONNECTED = new ThreadLocal<>();
+  private static final class Attempt {
+    boolean connected;
+    boolean reused;
+    boolean writeStarted;
+  }
+
+  private static final ThreadLocal<Attempt> ATTEMPT = new ThreadLocal<>();
+
+  private static Attempt attempt() {
+    Attempt a = ATTEMPT.get();
+    if (a == null) {
+      a = new Attempt();
+      ATTEMPT.set(a);
+    }
+    return a;
+  }
 
   /** True when the attempt this thread just ran acquired a connection. Cleared at each callStart. */
   public static boolean hadConnection() {
-    return Boolean.TRUE.equals(CONNECTED.get());
+    return attempt().connected;
+  }
+
+  /** True when that connection came from the pool rather than being built for this attempt. */
+  public static boolean wasReused() {
+    return attempt().reused;
+  }
+
+  /** True once OkHttp began writing the request. From here on, bytes may have left the process. */
+  public static boolean requestWriteStarted() {
+    return attempt().writeStarted;
   }
 
   private long t0;
@@ -81,7 +114,7 @@ public class HttpTiming extends EventListener {
   private String path = "?";
 
   @Override public void callStart(Call call) {
-    CONNECTED.remove();
+    ATTEMPT.set(new Attempt());
     t0 = SystemClock.elapsedRealtime();
     try { path = call.request().url().encodedPath(); } catch (Throwable t) { path = "?"; }
   }
@@ -111,10 +144,17 @@ public class HttpTiming extends EventListener {
   }
 
   @Override public void connectionAcquired(Call call, Connection connection) {
-    /* THE FACT THE RETRY RULE READS: from here on, bytes of the request can be written. */
-    CONNECTED.set(Boolean.TRUE);
+    /* THE FACTS THE RETRY RULE READS: from here on, bytes of the request can be written. */
+    Attempt a = attempt();
+    a.connected = true;
+    a.reused = connect < 0;
     /* a connection this call did not have to build: connect never started, so it stays -1 */
     reused = connect < 0;
+  }
+
+  @Override public void requestHeadersStart(Call call) {
+    /* before this line nothing has been handed to the socket */
+    attempt().writeStarted = true;
   }
 
   @Override public void requestHeadersEnd(Call call, Request request) {

@@ -615,16 +615,29 @@ class HttpWorkerApi(
          * in for a fact it cannot see. How long an attempt took says nothing about whether the
          * worker received it. A POST that reached the server and then lost its answer was sent
          * again, and the worker dedupes only what carries the same clientId, so a retry is safe
-         * exactly when no byte of the request could have been written. A request cannot be written
-         * without a connection, so that is the fact, and the listener that already watches every
-         * call supplies it: no connection acquired means the failure was DNS, TCP or TLS, before the
-         * first byte. A connection that was acquired and then failed is answered with the failure.
-         * The price is one wait; the alternative is the same message twice. */
+         * exactly when no byte of the request can have left the process. Two cases meet that:
+         *
+         *   - no connection at all: the failure was DNS, TCP or TLS, before the first byte;
+         *   - a pooled connection that failed before the first write: the socket the server closed
+         *     while it sat idle. Common on a phone that changes networks, and nothing was sent.
+         *
+         * A KNOWN COST, WRITTEN DOWN: when the write has begun, the client cannot say whether a
+         * byte reached the socket or none did - a broken pipe and a partial flush look the same from
+         * here - so that case is not retried and the send fails where a retry might have worked.
+         * One visible failure is the price of never sending the same message twice. */
         val spent = android.os.SystemClock.elapsedRealtime() - attemptStartedAt
-        val reached = HttpTiming.hadConnection()
+        val connected = HttpTiming.hadConnection()
+        val reused = HttpTiming.wasReused()
+        val wrote = HttpTiming.requestWriteStarted()
+        /* safe only when nothing can have left the process: no connection at all (DNS/TCP/TLS), or a
+           pooled socket that failed before the first write - the stale keep-alive case, which is
+           common on a phone that changed networks and costs a visible failed send if it is not
+           retried. Anything after the write began is "cannot tell", and cannot-tell does not retry. */
+        val safeToResend = !connected || (reused && !wrote)
         Trace.mark("http.retry " + absoluteUrl.substringAfter("://").substringBefore('?')
-          + " attempt=" + (attempt + 1) + " after=" + spent + "ms reached=" + reached)
-        if (!retry || attempt >= 1 || reached) throw WorkerException.Network(e)
+          + " attempt=" + (attempt + 1) + " after=" + spent + "ms conn=" + connected
+          + " reused=" + reused + " wrote=" + wrote)
+        if (!retry || attempt >= 1 || !safeToResend) throw WorkerException.Network(e)
         attempt++
       }
     }
