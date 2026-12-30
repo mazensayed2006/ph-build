@@ -123,8 +123,13 @@ def main(attempt):
         return 3
 
     if missing:
+        # THE TWO RULES READ THE SAME COUNT. A worker can die after writing one test into a class's
+        # result file, which leaves the class looking present and three of its tests missing - the
+        # shape of 52249013161, 52251169629 and 30/12. So the crash count is printed beside the
+        # missing classes and not only in the verdict below.
         print('TRUNCATED: %d of %d classes reported, no result file for: %s'
               % (len(reported), total, ', '.join(missing[:15])))
+        print('TRUNCATED_WITH_CRASHES=%d' % crash_count)
         touched = changed_sources()
         inside = [m for m in missing
                   if any(m.split('.')[-1] in t for t in touched)]
