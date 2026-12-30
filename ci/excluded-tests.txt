@@ -1,0 +1,7 @@
+# OURS (Main, 30/12 22:47): AN EXCLUSION IS A NAME AND A REASON, COUNTED OUT LOUD.
+#
+# The gate used to print `EXCLUDED: none` as a sentence, and deleting a test that cannot run hid the
+# question instead of recording it. Every line here is `fully.qualified.Class | reason`, and
+# ci/unit-result.py prints the reason beside the class and counts it in EXCLUDED. A line whose class
+# is not compiled any more is reported as EXCLUDED-STALE, so this file cannot quietly rot either.
+com.devicehealth.app.harness.MediaOverviewEmptyDiagTest | the JVM harness has no sqlcipher native (SQLiteConnection.nativeOpen), so no test in it can open the store; the media counts come from the phone (MediaOverviewStoreDiag)

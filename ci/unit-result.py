@@ -91,6 +91,27 @@ def crashes(log='/tmp/unit.log'):
         return 0
 
 
+def registered_exclusions():
+    """`ci/excluded-tests.txt`: `fully.qualified.Class | reason`, one per line.
+
+    An exclusion that is not written down is indistinguishable from a test that was deleted, and the
+    two are not the same thing: one is a known limit, the other is a forgotten question."""
+    path = 'ci/excluded-tests.txt'
+    out = {}
+    try:
+        with open(path, encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith('#'):
+                    continue
+                name, _, reason = line.partition('|')
+                if name.strip():
+                    out[name.strip()] = reason.strip() or '(no reason written)'
+    except FileNotFoundError:
+        pass
+    return out
+
+
 def changed_sources():
     """Files touched by the commit(s) under test, best effort - used only to attribute a crash."""
     try:
@@ -122,8 +143,18 @@ def main(attempt):
         print('EXECUTOR_CRASHES=%d (printed, never fails)' % crash_count)
     # WHAT WAS COMPILED AND IS NOT A TEST CLASS, COUNTED. It used to be the literal "EXCLUDED: none",
     # which is a sentence that cannot be wrong and therefore says nothing (QA, 30/12).
-    excluded = sorted(n for n in all_compiled() if not (n.endswith('Test') or n.endswith('Tests')))
+    registered = registered_exclusions()
+    excluded = sorted(set(n for n in all_compiled() if not (n.endswith('Test') or n.endswith('Tests'))) | set(registered))
     print('EXCLUDED: %d%s' % (len(excluded), (': ' + ', '.join(excluded[:10])) if excluded else ' (none)'))
+    # EVERY EXCLUSION WITH ITS REASON, ON ITS OWN LINE. A count without a reason is a number a reader
+    # cannot act on: the class is not run, and nothing says why or until when.
+    for name in excluded:
+        print('EXCLUDED  %-64s %s' % (name, registered.get(name, 'not a test class')))
+    # AND A LINE THAT NO LONGER MATCHES ANYTHING IS SAID OUT LOUD, so the file cannot rot.
+    compiled = all_compiled()
+    for name in sorted(registered):
+        if name not in compiled:
+            print('EXCLUDED-STALE  %-60s (registered, but not compiled)' % name)
 
     # ZERO CLASSES IS NOT A GREEN. Gate 52614104744 compiled nothing - the build failed before the
     # test source set - and the job reported "GREEN (0 of 0 classes, 0 ran)". An empty run is an
