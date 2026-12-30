@@ -17,6 +17,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -47,6 +48,13 @@ import kotlin.concurrent.thread
  *   3. the wait is held, nothing is posted while it is in force, and once it ends the same call goes
  *      out again.
  *
+ * THE RULE THIS FILE EXISTS TO KEEP, learned twice in one afternoon: A TEST MUST DRIVE THE LINE THE
+ * APP DRIVES, NOT A COPY OF IT. The first version of this case stubbed the answer and proved nothing
+ * about the header; the second drove the real answer and then skipped the caller that holds the wait,
+ * so it asserted a hold that the path it exercised never performs. Both looked like tests. Neither
+ * was. `SendFailure.note` is one call that classifies and holds, the app's catch makes that call, and
+ * this file makes the same one.
+ *
  * WHAT THIS DOES NOT PROVE, said here rather than found later: the end of the chain - the flush
  * picking the row up on a phone with no screen in front of it and the bubble turning sent - is the
  * device pass, because the store cannot be opened in this harness (see OutboxFlushTest's header and
@@ -54,6 +62,10 @@ import kotlin.concurrent.thread
  */
 @RunWith(RobolectricTestRunner::class)
 class Send503WaitTest {
+
+  /** closes the store and sweeps the data dir: see HarnessTearDown for why */
+  @get:Rule
+  val tearDown = HarnessTearDown()
 
   private class Tokens(private val base: String) : TokenStore {
     override fun token(): String = "harness-token"
@@ -186,7 +198,8 @@ class Send503WaitTest {
     try {
       val api = HttpWorkerApi(worker.base, Tokens(worker.base))
       val first = catchSend(api)
-      assertEquals(SendFailure.Outcome.Waiting, SendFailure.classify(first, online = true))
+      /* THE SAME CALL THE APP'S CATCH MAKES, with the answer the wire really gave */
+      assertEquals(SendFailure.Outcome.Waiting, SendFailure.note(first, online = true))
 
       assertTrue("the wait the worker asked for was not held", SendWait.held())
       assertEquals("the hold is not the worker's own number", 1L, SendWait.lastAskedSeconds())
