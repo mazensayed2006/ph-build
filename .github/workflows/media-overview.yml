@@ -77,19 +77,33 @@ jobs:
           "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" >/dev/null
           echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n phm -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
           echo "SDK=$SDK" >> "$GITHUB_ENV"
-          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          echo "PATH=$SDK/platform-tools:$SDK/emulator:$PATH" >> "$GITHUB_ENV"
 
       - name: Boot the emulator
         run: |
           set -euo pipefail
-          nohup "$SDK/emulator/emulator" -avd phm -no-window -no-audio -no-boot-anim \
-            -no-snapshot -gpu swiftshader_indirect > /tmp/emulator.log 2>&1 &
-          adb wait-for-device
+          # TWO THINGS LEARNED THE HARD WAY ON 30/12, both from a proof that hung for 38 minutes with
+          # nothing in the log to read:
+          #   1. the AVD has to exist where the emulator looks for it. The create step ran and the
+          #      emulator still answered "Unknown AVD name [phm]", so it is made here, in the step
+          #      that boots it, and what the emulator can see is printed first;
+          #   2. `adb wait-for-device` has no timeout. With a dead emulator it waits forever, so the
+          #      job burns its own timeout and the emulator's log only arrives after it ends.
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n phm -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force || true
+          echo "avds: $("$SDK/emulator/emulator" -list-avds | tr '\n' ' ')"
+          ls -la "$HOME/.android/avd" 2>/dev/null | head -5
+          nohup "$SDK/emulator/emulator" -avd phm -port 5554 -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -wipe-data > /tmp/emulator.log 2>&1 &
+          if ! timeout 180 adb -s emulator-5554 wait-for-device; then
+            echo "::error::no device came up in 180s"; adb devices; tail -60 /tmp/emulator.log; exit 1
+          fi
           for i in $(seq 1 90); do
-            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
-            sleep 5
+            [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && { echo "booted after $((i*4))s"; break; }
+            sleep 4
           done
-          [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] || { echo "::error::the emulator did not boot"; tail -40 /tmp/emulator.log; exit 1; }
+          if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
+            echo "::error::the emulator did not finish booting"; adb devices; tail -60 /tmp/emulator.log; exit 1
+          fi
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
