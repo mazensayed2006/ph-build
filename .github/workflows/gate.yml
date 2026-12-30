@@ -270,7 +270,8 @@ jobs:
           # on the same sha, and if the retry is valid the retry's colour stands with the invalid
           # attempt printed as one line. If both are invalid the job is red and TRUNCATED - an
           # incomplete suite is not evidence, whatever the reason the JVM died. The crash count is
-          # printed every time and never fails anything; there is no baseline.
+          # printed every time AND fails the run: a thread that died during the suite is not a
+          # result, and a count that never fails anything is decoration. There is no baseline.
           echo "===== results, from app/build/test-results ====="
           python3 "$GITHUB_WORKSPACE/ci/unit-result.py" 1
           unit_verdict=$?
