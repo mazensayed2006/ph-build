@@ -278,29 +278,28 @@ BASE="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}"
 json_creds(){ python3 -c 'import json,sys;print(json.dumps({"username":sys.argv[1],"password":sys.argv[2]}))' "$1" "$2"; }
 token_of(){ sed -n 's/.*"token":"\([^"]*\)".*/\1/p' | head -1; }
 
+# THE SESSION COMES FROM THE REPO'S SECRETS AND NOWHERE ELSE. A password written in this file would
+# be a password in a public repository, and a number that can be read without one would not need a
+# session at all - GET /api/update answers 401 unauthorized without one, so it does. When the two
+# variables are not there, or the account they name does not sign in, the build fails: it does not
+# fall back to the file, and it does not invent an account.
 get_token(){
   local u="${PH_CI_USER:-}" p="${PH_CI_PASS:-}" tok=""
-  if [ -n "$u" ] && [ -n "$p" ]; then
-    tok=$(curl -sS --max-time 60 -X POST "$BASE/api/login" -H 'content-type: application/json' \
-          --data-binary "$(json_creds "$u" "$p")" 2>/dev/null | token_of)
+  if [ -z "$u" ] || [ -z "$p" ]; then
+    echo "version: FAILED - PH_CI_USER/PH_CI_PASS are not set, so the record cannot be read and the number cannot be derived"
+    return 1
   fi
-  # ONE ACCOUNT FOR THIS JOB, AND ONLY WHEN THE STORED ONE IS DEAD. The record is behind a session
-  # and no route is added for it; this account exists to read one number.
+  tok=$(curl -sS --max-time 60 -X POST "$BASE/api/login" -H 'content-type: application/json' \
+        --data-binary "$(json_creds "$u" "$p")" 2>/dev/null | token_of)
   if [ -z "$tok" ]; then
-    u="ci-version-bot"; p="Vc-ph-version-2026-record"
-    tok=$(curl -sS --max-time 60 -X POST "$BASE/api/login" -H 'content-type: application/json' \
-          --data-binary "$(json_creds "$u" "$p")" 2>/dev/null | token_of)
-    if [ -z "$tok" ]; then
-      tok=$(curl -sS --max-time 60 -X POST "$BASE/api/register" -H 'content-type: application/json' \
-            --data-binary "$(json_creds "$u" "$p")" 2>/dev/null | token_of)
-      echo "version: the stored CI account did not answer; the record is read as $u"
-    fi
+    echo "version: FAILED - the account in PH_CI_USER does not sign in to $BASE, so the record cannot be read"
+    return 1
   fi
   printf '%s' "$tok"
 }
 
 REC_CODE=0; REC_NAME=""
-TOK=$(get_token)
+TOK=$(get_token) || exit 1
 [ -n "$TOK" ] || { echo "version: FAILED - no session could be made, so the record cannot be read"; exit 1; }
 HTTP=$(curl -sS --max-time 60 -o /tmp/record.json -w '%{http_code}' -H "Authorization: Bearer $TOK" "$BASE/api/update") \
   || { echo "version: FAILED - GET $BASE/api/update did not answer"; exit 1; }
