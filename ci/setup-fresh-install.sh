@@ -147,6 +147,7 @@ if [ "$MODE" = "FORM" ]; then
   # A sign-in on a cold emulator is not instant, and the old script force-stopped the app eight
   # seconds after typing, which throws away a request that is still in flight.
   verdict=""
+  SUBMITS=0
   for i in $(seq 1 15); do
     sleep 6; dump setup-2
     # THE FORM COMES FIRST, ALWAYS. RUN 52807702250 read "code from the other phone" off the sign-in
@@ -157,6 +158,19 @@ if [ "$MODE" = "FORM" ]; then
     # matched on its own sentence (native_login_code_needed).
     if has setup-2 "Username" || has setup-2 "Sign in"; then
       verdict="FORM"
+      # THE FIRST TAP CAN BE EATEN BY THE SOFT KEYBOARD. RUN 52810370413 tapped "Sign in" once and
+      # then only watched the screen for ninety seconds, so a tap that the IME swallowed looked
+      # exactly like a sign-in that the worker refused - and the stub's log held not one request.
+      # Close the keyboard (only when it is actually up) and press the button again, three times.
+      if [ $((i % 3)) -eq 0 ] && [ "$SUBMITS" -lt 3 ]; then
+        if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then
+          adb shell input keyevent 4 >/dev/null 2>&1; sleep 1
+          echo "the keyboard was up; closed it (round $i)"
+        fi
+        tapf setup-2 "Sign in" || true
+        SUBMITS=$((SUBMITS+1))
+        echo "submit again: round $i, attempt $SUBMITS"
+      fi
       continue
     fi
     if has setup-2 "PIN"; then
@@ -185,6 +199,9 @@ if [ "$MODE" = "FORM" ]; then
   echo "sign-in: last verdict $verdict after the wait"
   if [ "$verdict" = "FORM" ] || [ "$verdict" = "CODE" ] || [ "$verdict" = "PIN" ]; then
     echo "SETUP=FAILED (the app never left the sign-in path: $verdict; the dump is $W/setup-2-texts.txt)"
+    # EVERY LINE, NOT THE FIRST TEN. The form's own error message sits BELOW the button, so the
+    # ten-line print cut off exactly the sentence that says why the sign-in did not take.
+    sed -n '1,40p' "$W/setup-2-texts.txt" | sed 's/^/  /'
     exit 1
   fi
 elif [ "$MODE" = "SESSION" ]; then
