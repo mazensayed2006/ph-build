@@ -596,8 +596,18 @@ public class QuoteView extends ConstraintLayout implements RecipientForeverObser
     }
   }
 
+  /* OURS (30/12): applying the theme is five to seven set*Color calls on the main thread, and
+     setQuote calls it on every bind. The theme is one of four constants resolved from three booleans,
+     so re-applying an unchanged one is pure cost - it was one of the stacks the main-thread watchdog
+     caught at 1.5-2.0s, inside ConversationItem.setQuote. */
+  private @Nullable QuoteViewColorTheme appliedColorTheme;
+
   private void applyColorTheme() {
     QuoteViewColorTheme quoteViewColorTheme = getColorTheme();
+    if (quoteViewColorTheme == appliedColorTheme) {
+      return;
+    }
+    appliedColorTheme = quoteViewColorTheme;
 
     quoteBarView.setBackgroundColor(quoteViewColorTheme.getBarColor(getContext()));
     setBackgroundColor(quoteViewColorTheme.getBackgroundColor(getContext()));

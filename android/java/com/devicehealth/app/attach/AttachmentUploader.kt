@@ -31,6 +31,12 @@ class AttachmentUploader(
     private class Job(val item: OutgoingAttachment, val listener: (UploadState) -> Unit) {
         @Volatile var cancelled = false
         @Volatile var messageId = 0L
+        /** THE MEDIA KEY THIS JOB ALREADY HAS. Set the moment the worker stores the bytes, so no
+         *  retry reads, seals or uploads them a second time: the worker already holds them, and a
+         *  second upload is a duplicate the other phone has to carry. */
+        @Volatile var key: String? = null
+        /** the attach was answered: there is nothing left to do for this row. */
+        @Volatile var attached = false
     }
 
     fun send(item: OutgoingAttachment, listener: (UploadState) -> Unit) {
@@ -130,20 +136,37 @@ class AttachmentUploader(
                     }
                     MediaDiag.step("send.row", "ok", "pending", item.size, item.mime, job.messageId)
                 }
-                val key = upload(job, sealed, item)
+                val key = job.key ?: upload(job, sealed, item).also { job.key = it }
                 check(job)
-                val attached = sink.attach(job.messageId, key, item.mime, item.size.toLong(), item.durationMs)
-                MediaDiag.step("send.attach", if (attached) "ok" else "failed",
-                    if (attached) "" else "refused", item.size, item.mime, job.messageId)
-                if (!attached) {
-                    throw AttachmentException(AttachmentException.Reason.SERVER, "attach")
+                when (sink.attach(job.messageId, key, item.mime, item.size.toLong(), item.durationMs)) {
+                    AttachOutcome.REFUSED -> {
+                        MediaDiag.step("send.attach", "failed", "refused", item.size, item.mime, job.messageId)
+                        throw AttachmentException(AttachmentException.Reason.SERVER, "attach")
+                    }
+                    /* THE ONE THAT USED TO START THE LOOP. The row is not failed and nothing is
+                       re-uploaded: the attempt stops here, the row says "not confirmed", and the next
+                       check asks the row rather than sending the file again. */
+                    AttachOutcome.UNCONFIRMED -> {
+                        /* the row is on the worker - only its media key is unproven, and the word
+                           says so, because "unconfirmed" alone reads as "the whole message" */
+                        MediaDiag.step("send.attach", "unknown", "media-key-unconfirmed",
+                            item.size, item.mime, job.messageId)
+                        synchronized(live) { live.remove(item.clientId) }
+                        emit(job, UploadState.State.UNCONFIRMED, reason = AttachmentException.Reason.UNCONFIRMED)
+                        Trace.mark("media.send.unconfirmed")
+                        return
+                    }
+                    AttachOutcome.ATTACHED -> {
+                        job.attached = true
+                        MediaDiag.step("send.attach", "ok", "", item.size, item.mime, job.messageId)
+                        index?.put(job.messageId,
+                            MediaMeta(key, item.mime, item.size, sealed.algorithm, sealed.nonceB64(), sealed.plainSize))
+                    }
                 }
-                index?.put(job.messageId,
-                    MediaMeta(key, item.mime, item.size, sealed.algorithm, sealed.nonceB64(), sealed.plainSize))
                 MediaDiag.step("send.index", if (index == null) "skipped" else "ok",
                     "", item.size, item.mime, job.messageId)
             } else {
-                val key = upload(job, sealed, item)
+                val key = job.key ?: upload(job, sealed, item).also { job.key = it }
                 check(job)
                 emit(job, UploadState.State.SENDING)
                 job.messageId = try {

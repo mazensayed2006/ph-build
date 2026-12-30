@@ -190,12 +190,56 @@ class MediaOverviewPageFragment : Fragment() {
 
     Thread({
       try {
+        /* OURS (Main, 30/12): what the store holds for this thread, and which condition keeps what.
+           Read-only, one SELECT, on this page's own thread - the number the page draws cannot say
+           whether the store is empty or the query dropped the rows, and this can. */
+        MediaOverviewStoreDiag.report(thread)
         read(MediaLoader.cursor(thread, type, order, 0, 0))
       } catch (t: Throwable) {
         Log.w(TAG, "the media page could not be read", t)
         Trace.mark("media.overview.error")
+        /* OURS: A FAILED QUERY IS NOT AN EMPTY STORE.
+
+           This page showed "Nothing here yet" whether the store held no media or the query threw -
+           the empty view is only ever set on the success path, so the one screen that could have
+           said "this failed" said "there is nothing here" instead, and the reason died in a ring
+           line the upload cuts. Two things now: the reason goes to the report in words, and the
+           page says it failed and offers the retry, because a person looking at an empty grid
+           cannot tell a bug from a fact. */
+        com.devicehealth.app.attach.MediaDiag.step(
+          "overview.load", "failed",
+          "tab=" + type.name + " thread=" + thread +
+            " " + t.javaClass.simpleName + ":" + (t.message ?: "").take(120)
+        )
+        showFailure(t)
       }
     }, "media-overview").start()
+  }
+
+  /**
+   * OURS: what the page says when the query failed rather than found nothing.
+   *
+   * Same shape as the empty line (the file already carries both languages inline), and tapping it
+   * asks again - a screen that cannot tell "failed" from "empty" teaches the person to stop
+   * believing it either way.
+   */
+  private fun showFailure(t: Throwable) {
+    if (!isAdded) return
+    requireActivity().runOnUiThread {
+      if (!isAdded) return@runOnUiThread
+      empty.text = if (java.util.Locale.getDefault().language.startsWith("ar"))
+        "مش قادر يقرا الميديا — دوس عشان يجرب تاني"
+      else
+        "Couldn't read the media — tap to try again"
+      empty.visibility = View.VISIBLE
+      empty.setOnClickListener { reload() }
+    }
+  }
+
+  /** Puts the plain empty line back before the page draws a successful answer. */
+  private fun resetEmptyLine() {
+    empty.text = if (java.util.Locale.getDefault().language.startsWith("ar")) "مفيش حاجة هنا" else "Nothing here yet"
+    empty.setOnClickListener(null)
   }
 
   private fun read(cursor: Cursor): List<MediaRecord> {
@@ -216,6 +260,11 @@ class MediaOverviewPageFragment : Fragment() {
 
     com.devicehealth.app.Perf.note("media.rows+" + records.size, android.os.SystemClock.elapsedRealtime() - queryStartedAt, true)
     Trace.mark("media.overview.load+" + records.size + ":" + mediaType.name)
+    /* OURS (Main, 30/12): the ring line above is cut to its tail by the upload; this row is not. */
+    com.devicehealth.app.attach.MediaDiag.step(
+      "overview.load", "ok",
+      "tab=" + mediaType.name + " rows=" + records.size + " thread=" + threadId
+    )
 
     if (isAdded) {
       requireActivity().runOnUiThread {
@@ -225,6 +274,7 @@ class MediaOverviewPageFragment : Fragment() {
              had measured and re-lays the whole grid on the main thread - the `media.overview SLOW
              +9573ms` in his trace. applyLayout() still runs when the grid/detail switch flips, which
              is the only time it is needed. */
+          resetEmptyLine()
           adapter.set(records)
           empty.visibility = if (records.isEmpty()) View.VISIBLE else View.GONE
         }

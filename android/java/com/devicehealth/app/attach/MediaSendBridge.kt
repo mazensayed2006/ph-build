@@ -140,6 +140,21 @@ object MediaSendBridge {
 
                     uploader.send(attachment) { state ->
                         Trace.mark("media.send." + state.state.name.lowercase(Locale.US))
+                        /* THE CONTROLS OVER THE PICTURE FOLLOW THE UPLOAD, NOT THE FAILURE. Until this
+                           line, the row stayed DONE for the whole send, so Signal's transfer bar had
+                           nothing to draw and only appeared once the row had failed. */
+                        if (localId != null) MediaOutbox.markTransfer(localId, state.state)
+                        /* AND THE NUMBER, NOT ONLY THE SPINNER. Signal's transfer control reads its
+                           percentage from `PartProgressEvent` on the app's bus, keyed by the attachment
+                           object it is already drawing. Our uploader knows sent/total at every chunk,
+                           so the same event is published here and the bar shows real bytes instead of
+                           an indeterminate "Processing...". */
+                        if (localId != null &&
+                            (state.state == UploadState.State.UPLOADING ||
+                             state.state == UploadState.State.WAITING ||
+                             state.state == UploadState.State.SENDING)) {
+                            MediaOutbox.publishProgress(localId, state.sent, state.total)
+                        }
                         /* one row per state change, not per progress tick: the bytes of a 20 MB clip
                            arrive in a hundred updates and a hundred identical rows help nobody */
                         if (state.state != UploadState.State.UPLOADING) {
@@ -151,6 +166,11 @@ object MediaSendBridge {
                         }
                         if (state.state == UploadState.State.DONE && localId != null) {
                             MediaOutbox.markSent(localId)
+                        }
+                        if (state.state == UploadState.State.UNCONFIRMED) {
+                            /* delivered-but-unconfirmed: the worker may hold the row and the file. Not
+                               a failure, and not a normal sent either - see MediaOutbox.markUnconfirmed. */
+                            if (localId != null) MediaOutbox.markUnconfirmed(localId)
                         }
                         if (state.state == UploadState.State.FAILED) {
                             if (localId != null) MediaOutbox.markFailed(localId)
