@@ -24,9 +24,19 @@ sealed class WorkerException(message: String, cause: Throwable? = null) : Except
   class Unauthorized(val serverMessage: String?, val sessionEnded: Boolean) :
     WorkerException(serverMessage ?: "unauthorized")
 
-  /** Any other non-2xx. [status] is the HTTP code, [code] the worker's own machine-readable tag. */
-  class Http(val status: Int, val serverMessage: String?, val code: String?) :
-    WorkerException(serverMessage ?: "HTTP $status")
+  /**
+   * Any other non-2xx. [status] is the HTTP code, [code] the worker's own machine-readable tag.
+   *
+   * [retryAfterSeconds] is the `retry-after` header the answer carried, in seconds, or null when it
+   * carried none. It is the worker saying "not now, in N" - a wait, not a refusal - and it used to
+   * be dropped here, which is why the send path had no choice but to call a 503 a failure.
+   */
+  class Http(
+    val status: Int,
+    val serverMessage: String?,
+    val code: String?,
+    val retryAfterSeconds: Long? = null
+  ) : WorkerException(serverMessage ?: "HTTP $status")
 
   /** The call did not reach the worker, and the one retry did not help either. */
   class Network(val error: IOException) : WorkerException(error.message ?: "network failed", error)
