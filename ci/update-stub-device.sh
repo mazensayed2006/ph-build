@@ -92,13 +92,26 @@ echo "device back up with $(basename "$HASHED") in the system store and $HOST ->
 APEXCACERTS=/apex/com.android.conscrypt/cacerts
 if "$ADB" shell "[ -d $APEXCACERTS ] && echo yes" | grep -q yes; then
   echo "the system roots are in the APEX at $APEXCACERTS (android 14 and later); overlaying it"
-  "$ADB" shell "rm -rf /data/local/tmp/cacerts && mkdir -p /data/local/tmp/cacerts \
-    && cp $APEXCACERTS/* /data/local/tmp/cacerts/ 2>/dev/null; \
-    cp /system/etc/security/cacerts/$(basename "$HASHED") /data/local/tmp/cacerts/ && \
-    chmod 644 /data/local/tmp/cacerts/* && \
-    mount -t tmpfs tmpfs $APEXCACERTS && \
-    cp /data/local/tmp/cacerts/* $APEXCACERTS/ && \
-    ls $APEXCACERTS/ | wc -l" 2>&1 | sed 's/^/  apex: /'
+  "$ADB" shell "rm -rf /data/local/tmp/cacerts && mkdir -p /data/local/tmp/cacerts \\
+    && cp $APEXCACERTS/* /data/local/tmp/cacerts/ 2>/dev/null; \\
+    cp /system/etc/security/cacerts/$(basename "$HASHED") /data/local/tmp/cacerts/ && \\
+    chmod 644 /data/local/tmp/cacerts/*" 2>&1 | sed 's/^/  apex: /'
+  # THREE FORMS OF THE MOUNT, BECAUSE THIS TOYBOX REFUSED THE FIRST ONE. RUN 52814625611:
+  # "mount: bad /etc/fstab: No such file or directory" - toybox mount wants a device it recognises
+  # or a bind, and a tmpfs by name alone is neither on this image. Whichever form takes is proved by
+  # reading the file back out of the directory.
+  MOUNTED=no
+  for form in "-t tmpfs -o mode=755 tmpfs" "-t tmpfs none" "--bind /data/local/tmp/cacerts"; do
+    case "$form" in
+      --bind*) OUT=$("$ADB" shell "mount $form $APEXCACERTS" 2>&1) ;;
+      *)       OUT=$("$ADB" shell "mount $form $APEXCACERTS && cp /data/local/tmp/cacerts/* $APEXCACERTS/" 2>&1) ;;
+    esac
+    echo "  apex: mount $form -> ${OUT:-ok}"
+    if "$ADB" shell "ls $APEXCACERTS/$(basename "$HASHED")" 2>/dev/null | grep -q "$(basename "$HASHED")"; then
+      MOUNTED=yes; echo "  apex: took with mount $form"; break
+    fi
+  done
+  [ "$MOUNTED" = "yes" ] || { echo "FAIL none of the three mount forms put the CA in $APEXCACERTS"; exit 1; }
   if ! "$ADB" shell "ls $APEXCACERTS/$(basename "$HASHED")" 2>/dev/null | grep -q "$(basename "$HASHED")"; then
     echo "FAIL the CA is not in the APEX store; an app on this image will not trust the stub"
     exit 1
