@@ -63,6 +63,21 @@ object ReadMarks {
       " none=" + noneCount.get() +
       " no-self=" + noSelfCount.get()
 
+  /**
+   * OURS (30/12): THE RULE, AS A NAMED THING, because a counter read without it became a false alarm.
+   *
+   * The worker's read mark is cumulative - "every message of theirs up to the id sent, that has no
+   * read_at yet" - so a mark that is already at or beyond the newest incoming id has nothing new to
+   * say and is not sent again. `force` is the freeze flush, which sends anyway on purpose: the whole
+   * point there is that the high-water mark has already moved and the receipts were swallowed.
+   *
+   * A skip is therefore not a lost receipt. The one case where it could hide a loss - a frozen worker
+   * answering 200 and writing nothing - is closed in HttpWorkerApi.markRead, which returns
+   * `ok && !frozen`, so that answer is a failure and the mark does not move.
+   */
+  @JvmStatic
+  fun shouldSkip(force: Boolean, mark: Long, newest: Long): Boolean = !force && mark >= newest
+
   /** Tell the other phone what has been seen in [threadId]. Safe to call from the main thread. */
   fun seen(context: Context, threadId: Long) {
     /* OURS: the read mark is the one thing on this phone that leaves no row anywhere else - the worker
@@ -129,7 +144,7 @@ object ReadMarks {
 
     val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     val key = "read_mark_$threadId"
-    if (!force && prefs.getLong(key, 0L) >= newest) {
+    if (shouldSkip(force, prefs.getLong(key, 0L), newest)) {
       skippedCount.incrementAndGet()
       Trace.mark("read.skip mark=" + prefs.getLong(key, 0L) + " newest=" + newest)
       return

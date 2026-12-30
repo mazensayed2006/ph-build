@@ -74,9 +74,27 @@ public class PagingMappingAdapter<Key> extends MappingAdapter {
     return true;
   }
 
+  /**
+   * OURS (30/12): THE VIEW TYPE DOES NOT ASK FOR DATA.
+   *
+   * `getItem` issues `onDataNeededAroundIndex` so that binding a row near the edge of the loaded
+   * window pages the next one in. `getItemViewType` called `getItem`, so the list asked for a page
+   * every time it resolved a type - which happens for far more positions than are ever bound, on the
+   * main thread, inside layout. It is one of the stacks MainThreadWatch caught at 1.5-2.0s.
+   *
+   * The type only needs to know whether an item is there and what class it is, so this reads it
+   * without the request. The request still happens where it was meant to: on bind, through `getItem`.
+   */
+  private @Nullable MappingModel<?> peekItem(int position) {
+    if (position >= 0 && position < super.getCurrentList().size()) {
+      return super.getItem(position);
+    }
+    return null;
+  }
+
   @Override
   public int getItemViewType(int position) {
-    MappingModel<?> item = getItem(position);
+    MappingModel<?> item = peekItem(position);
     if (item == null) {
       //noinspection ConstantConditions
       return itemTypes.get(Placeholder.class);
