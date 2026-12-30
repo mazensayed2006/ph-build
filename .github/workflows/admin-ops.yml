@@ -24,6 +24,7 @@ on:
           - feed
           - commit
           - devices
+          - diag
       a:
         description: 'pair: account a (id or name)'
         required: false
@@ -105,6 +106,35 @@ jobs:
       # WHO IS WRITING THE ERROR FEED. Counts per device, never a body and never a row id: the
       # question is whether a test suite is still writing into production, and the device name
       # answers it ("robolectric" is the JVM harness, sdk_gphone64_x86_64 is the emulator).
+      # WHAT THE APP ITSELF SAID IT DID WITH MEDIA, FROM HIS PHONE. MediaDiag.step writes one row per
+      # step of the receive path (the file, the row, the mime, the size) into the same error feed, so
+      # the media question can be answered from the device that has the media - without asking him
+      # for anything and without a JVM store. Only rows whose type starts with receive./media./update.
+      - name: diag
+        if: ${{ inputs.mode == 'diag' }}
+        env:
+          DIAG_KEY: ${{ secrets.DIAG_KEY }}
+        run: |
+          set -uo pipefail
+          [ -n "${DIAG_KEY:-}" ] || { echo "DIAG_KEY is not set on this repo; nothing was called."; exit 1; }
+          CODE=$(curl -sS -o /tmp/g.json -w '%{http_code}' -H "x-key: $DIAG_KEY" "$BASE/api/errors?limit=500")
+          echo "GET /api/errors?limit=500 -> HTTP $CODE"
+          [ "$CODE" = "200" ] || { head -c 200 /tmp/g.json; echo; exit 1; }
+          echo "rows: $(jq '.rows|length' /tmp/g.json)"
+          echo "the fields a row carries:"
+          jq -r '.rows[0] | keys_unsorted | join(", ")' /tmp/g.json
+          echo "counts by type (every type, not a filter):"
+          jq -r '[ .rows[] | {t: (.type // "?")} ] | group_by(.t) | map({t: .[0].t, n: length}) | sort_by(-.n) | .[] | "  \(.n)\t\(.t)"' /tmp/g.json
+          echo "every row, newest first (ts, device, app, type, message):"
+          echo "entries, newest first (the app's own lines live here):"
+          jq -r '.rows | sort_by(-(.ts // 0)) | .[] | (["==", .id, (.device // "?"), (.app_version // "?"), .ts] | @tsv), (.entries | if type=="string" then . else tojson end)' /tmp/g.json | head -c 60000
+          echo
+          echo "the whole raw of every row, into one file with a header per row:"
+          jq -r '.rows | sort_by(-(.ts // 0)) | .[] | (["===== id=", .id, (.device // "?"), (.app_version // "?"), .ts] | @tsv), ((.raw // "") | tostring)' /tmp/g.json > /tmp/raw.txt
+          wc -l /tmp/raw.txt
+          echo "lines that mention media, gallery, thumb, attach, or the media diag (file line numbers, with the nearest header):"
+          awk '/^===== /{h=$0} /[Mm]edia|[Gg]allery|[Tt]humb|[Aa]ttach/{print h" :: "$0}' /tmp/raw.txt | head -c 30000
+
       - name: devices
         if: ${{ inputs.mode == 'devices' }}
         env:
