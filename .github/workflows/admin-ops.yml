@@ -129,8 +129,11 @@ jobs:
           echo "entries, newest first (the app's own lines live here):"
           jq -r '.rows | sort_by(-(.ts // 0)) | .[] | (["==", .id, (.device // "?"), (.app_version // "?"), .ts] | @tsv), (.entries | if type=="string" then . else tojson end)' /tmp/g.json | head -c 60000
           echo
-          echo "raw, newest first, first 1500 chars each:"
-          jq -r '.rows | sort_by(-(.ts // 0)) | .[] | (["==", .id, (.device // "?"), .ts] | @tsv), ((.raw // "") | tostring | .[0:1500])' /tmp/g.json | head -c 40000
+          echo "the whole raw of every row, into one file with a header per row:"
+          jq -r '.rows | sort_by(-(.ts // 0)) | .[] | (["===== id=", .id, (.device // "?"), (.app_version // "?"), .ts] | @tsv), ((.raw // "") | tostring)' /tmp/g.json > /tmp/raw.txt
+          wc -l /tmp/raw.txt
+          echo "lines that mention media, gallery, thumb, attach, or the media diag (file line numbers, with the nearest header):"
+          awk '/^===== /{h=$0} /[Mm]edia|[Gg]allery|[Tt]humb|[Aa]ttach/{print h" :: "$0}' /tmp/raw.txt | head -c 30000
 
       - name: devices
         if: ${{ inputs.mode == 'devices' }}
