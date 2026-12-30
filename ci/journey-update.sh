@@ -78,8 +78,11 @@ start_stub(){ # $1 = extra env assignments, e.g. "STUB_TRUNCATE=1000000"
     echo "  port 443 was taken by something else; freeing it and starting the stub again"
     (sudo fuser -k 443/tcp 2>/dev/null || sudo lsof -ti :443 2>/dev/null | xargs -r sudo kill) || true
     sleep 3
+    # HOST IS PART OF THE ENVIRONMENT, and the first start passes it while this one did not: RUN
+    # 52825323517's retry answered "HOST is not set" and the run died at step 0 on a port that was
+    # free. The retry is now the same command line as the first start, HOST included.
     env STUB_TLS_KEY="$CERTDIR/leaf.key" STUB_TLS_CERT="$CERTDIR/leaf.pem" STUB_APK="$APK" \
-        STUB_LOG="$STUB_LOG" STUB_PORT=443 $1 \
+        STUB_LOG="$STUB_LOG" STUB_PORT=443 HOST="$HOST" $1 \
         node "$HERE/update-stub.mjs" > /tmp/update-stub.out 2>&1 &
     # shellcheck disable=SC2086
     echo $! > /tmp/stub.pid
