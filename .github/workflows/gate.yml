@@ -237,6 +237,22 @@ jobs:
       # THE JVM UNIT TESTS. compile-any deliberately does not run these - it has to stay fast - but a
       # build that breaks a unit test must not reach the end-to-end pass. The recovery-code test that
       # checks 200 generated codes is exactly the kind of thing nothing was executing.
+      # OURS (Main, 30/12 23:27): THE DEPENDENCIES ARE FETCHED ONCE, NOT EVERY RUN.
+      #
+      # Two gates died TRUNCATED tonight on a Maven Central 429 while resolving the test runtime
+      # (52839118367, 52841353282: DEPENDENCY_429=2 each). A cache removes most of those downloads,
+      # so the 429 stops being the thing that decides the suite.
+      - name: the gradle caches, kept between runs
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/caches/jars-9
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle/libs.versions.toml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: JVM unit tests
         env:
           GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dorg.gradle.caching=true
@@ -253,7 +269,7 @@ jobs:
           # --stacktrace, because a test executor that dies is reported as "Test process encountered an
           # unexpected problem" with no chain at all; with it, the throwable that killed the process is in
           # the log. It costs nothing on a green run.
-          gradle --no-daemon --console=plain --build-cache --stacktrace :app:testDebugUnitTest > /tmp/unit.log 2>&1
+          gradle --no-daemon --console=plain --build-cache --stacktrace --init-script "$GITHUB_WORKSPACE/ci/gradle-repos.init.gradle" :app:testDebugUnitTest > /tmp/unit.log 2>&1
           status=$?
           echo "UNIT_EXIT=$status"
           # `|| true` IS LOAD-BEARING. A grep that matches nothing exits 1 and would abort the step,
@@ -284,14 +300,22 @@ jobs:
             # Requests'. The first version of this line matched the phrase without 'status code', so it
             # counted zero on a run that was a 429, skipped the pause, and the retry hit the same wall.
             dep429=$(grep -cE 'status code 429|429 Too Many Requests' /tmp/unit.log || true)
+            # FIRST, NOT LAST (Main, 30/12 23:27): a run that is going to die on a rate limit says so
+            # at the top, instead of being found at the bottom after ten minutes of compiling.
+            if [ "$dep429" -gt 0 ]; then
+              echo "FIRST: DEPENDENCY_429=$dep429 - a dependency host refused the resolution; this run is TRUNCATED and says nothing about the tree"
+            fi
             echo "DEPENDENCY_429=$dep429 (a dependency host rate-limit, not a test result)"
             if [ "$dep429" -gt 0 ]; then
-              echo "===== waiting 240s for the dependency host's rate-limit window before the one retry ====="
-              sleep 240
+              # THE SECOND WAIT IS LONGER THAN THE FIRST (Main, 30/12 23:27). 240s was inside the same
+              # rate-limit window twice tonight; the wait grows, the retry count does not.
+              WAIT=600
+              echo "===== waiting ${WAIT}s for the dependency host's rate-limit window before the one retry ====="
+              sleep "$WAIT"
             fi
             echo "===== the suite was incomplete: retrying once on the same sha, no rebuild ====="
             set +e
-            gradle --no-daemon --console=plain --build-cache --stacktrace :app:testDebugUnitTest >> /tmp/unit.log 2>&1
+            gradle --no-daemon --console=plain --build-cache --stacktrace --init-script "$GITHUB_WORKSPACE/ci/gradle-repos.init.gradle" :app:testDebugUnitTest >> /tmp/unit.log 2>&1
             retry_status=$?
             set -e
             echo "RETRY_GRADLE_EXIT=$retry_status"
