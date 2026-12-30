@@ -51,3 +51,16 @@ for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
 sleep 12
 dump setup-ready 4
 echo "--- the screen the journey starts from:"; sed -n '1,8p' "$W/setup-ready-texts.txt"
+
+# OURS (30/12): SAY SO WHEN THE SIGN-IN DID NOT TAKE.
+#
+# Every journey run tonight printed "setup ran" and then photographed the SIGN IN screen - the app was
+# never signed in, so there was no conversation to open and the composer could not be found. A setup
+# step that reports success while the app is still on the sign-in screen is the same disease as a gate
+# that is green over zero classes: the run is not evidence, whatever it printed afterwards.
+if has setup-ready "Sign in" || has setup-ready "Username" || has setup-ready "Create new account"; then
+  echo "SETUP=FAILED (still on the sign-in screen after signing in as ${PH_CI_USER:-?})"
+  echo "  the dump that says so: $W/setup-ready-texts.txt"
+  exit 1
+fi
+echo "SETUP=OK (signed in, and the screen the journey starts from is not the sign-in screen)"
