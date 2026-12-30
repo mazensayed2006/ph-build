@@ -10,3 +10,12 @@ android/.gradle/
 android/local.properties
 src/_shot.html
 android/app/build/
+
+# OURS (30/12): THE PUBLISH ANSWER IS NOT A FILE IN THIS REPOSITORY.
+# ci/publish-update.sh writes the worker's answers to /tmp, and one of them carries a presigned
+# upload URL - a credential for fifteen minutes. They are written outside the tree on purpose; this
+# keeps anyone from writing them inside it by accident.
+pub.json
+commit.json
+put.out
+login.json
