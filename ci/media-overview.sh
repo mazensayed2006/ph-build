@@ -22,16 +22,28 @@ PKG=com.devicehealth.app
 MEDIA_ACT="$PKG/org.thoughtcrime.securesms.mediaoverview.MediaOverviewActivity"
 step(){ echo; echo "== $*"; }
 dump(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$W/$1.xml" >/dev/null 2>&1; python3 "$HERE/ui.py" texts "$W/$1.xml" > "$W/$1-texts.txt" 2>/dev/null; echo "--- $1"; head -25 "$W/$1-texts.txt"; }
-tap(){ local p; p=$(python3 "$HERE/ui.py" find "$W/$1.xml" "$2" 2>/dev/null); if [ -z "$p" ]; then echo "MISS [$2] on $1"; return 1; fi; adb shell input tap $p; echo "TAP [$2] at $p"; sleep 3; }
+# A MISS IS A FAILURE, NOT A COORDINATE. The first version of this took whatever the finder printed -
+# including its "MISS [pattern]" line - and handed it to `adb shell input tap`, which ran the pattern as
+# a shell command: run 52802008571 is full of "/system/bin/sh: إرفاق: inaccessible or not found" and
+# then reported SEED=ok. Now a miss returns 1 and nothing is tapped.
+tap(){ local p; if ! p=$(python3 "$HERE/ui.py" find "$W/$1.xml" "$2" 2>/dev/null); then echo "MISS [$2] on $1 - nothing tapped"; return 1; fi; case "$p" in MISS*) echo "MISS [$2] on $1 - nothing tapped"; return 1;; esac; adb shell input tap $p; echo "TAP [$2] at $p"; sleep 3; }
 
 step "1. install"
 adb install -r "$APK" || { echo "FAIL the APK did not install"; echo "SCREEN=no-install"; exit 0; }
 adb shell pm list packages | grep -q "$PKG" && echo "installed: $PKG"
 
 step "2. sign in"
-PH_CI_USER="${PH_CI_USER:-}" PH_CI_PASS="${PH_CI_PASS:-}" W="$W/setup" bash "$HERE/setup-fresh-install.sh" > "$W/setup.txt" 2>&1
+# THE ACCOUNT FIRST, OVER HTTP. The stored one is a throwaway that a cleanup can delete, and on 30/12
+# it answered 401 while the run carried on to photograph a screen nobody was signed in to. ci_account
+# tries it and registers a fresh one when it does not sign in; without an account there is nothing
+# below worth running, so this stops here.
+# shellcheck source=ci-account.sh
+. "$HERE/ci-account.sh"
+if ! ci_account; then echo "FAIL no account signed in, so nothing below can run"; echo "SEED=no-account"; echo "SCREEN=no-account"; exit 0; fi
+PH_CI_USER="$PH_CI_USER" PH_CI_PASS="$PH_CI_PASS" W="$W/setup" bash "$HERE/setup-fresh-install.sh" > "$W/setup.txt" 2>&1
 SETUP=$?
 echo "setup exit $SETUP"; tail -12 "$W/setup.txt"
+[ "$SETUP" -eq 0 ] || { echo "FAIL the phone did not reach a signed-in screen"; echo "SEED=no-signin"; echo "SCREEN=no-signin"; exit 0; }
 
 step "3. a picture in the gallery"
 python3 - "$W/seed.png" <<'PY'
@@ -65,10 +77,17 @@ if tap chat 'attach|إرفاق|مرفق|plus|إضافة'; then
     sleep 4; dump gallery
     if tap gallery 'seed|image|صورة'; then
       sleep 4; dump composer
-      tap composer 'send|إرسال' || true
-      sleep 6; dump after-send
-      SEED=ok
+      if tap composer 'send|إرسال'; then
+        sleep 6; dump after-send
+        SEED=ok
+      else
+        SEED=failed:no-send-control
+      fi
+    else
+      SEED=failed:no-picture-in-the-picker
     fi
+  else
+    SEED=failed:no-gallery-row
   fi
 fi
 echo "SEED=$SEED"
