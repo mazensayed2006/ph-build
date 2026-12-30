@@ -229,11 +229,26 @@ object TextSendBridge {
          for word ("unreachable"). The row is still in the outbox with its words; it stays there, the
          screen says there is no connection, and the flush sends it when there is one. Only a real
          answer from the worker is a failure he has to act on. */
+      /* OURS: AND A WAIT THE WORKER ASKED FOR IS NOT A REFUSAL EITHER.
+       *
+       * A 503 or a 429 that carries `retry-after` is the worker saying "not now, in N". It used to
+       * be classified as a refusal - not a socket exception, and the phone was online - so the row
+       * was marked failed (base 24) and the flush, which asks for bases 21 and 22, could never
+       * select it again: he was shown a message that did not go, for one the worker had already
+       * agreed to take. The number comes off the header; nothing here invents one. The row is not
+       * marked anything: it stays in the outbox, and the flush sends it once the wait has passed. */
       when (SendFailure.classify(t, com.devicehealth.app.net.NetWatch.isOnline(app))) {
         SendFailure.Outcome.Offline -> {
           Trace.mark("text.send.offline")
           Log.w(TAG, "No connection: the message stays in the outbox for the network to send")
           return "offline"
+        }
+        SendFailure.Outcome.Waiting -> {
+          val seconds = SendFailure.waitSeconds(t) ?: 0L
+          SendWait.hold(seconds)
+          Trace.mark("text.send.waiting " + seconds + "s")
+          Log.w(TAG, "The worker asked for " + seconds + "s: the row stays in the outbox")
+          return "waiting"
         }
         SendFailure.Outcome.Refused -> Unit
       }
@@ -298,6 +313,16 @@ object TextSendBridge {
     if (isSending(localId)) {
       Trace.mark("text.resend.in-flight")
       return "in-flight"
+    }
+
+    /* OURS: DO NOT KNOCK WHILE THE WORKER HAS SAID "IN N".
+       The hold is the worker's own retry-after, set when a send was answered with one. It is checked
+       here rather than on a timer of ours, and the row is left alone: it is still an outbox row, and
+       the flush that runs after the window is the one that sends it. Returning "waiting" is not a
+       failure - the flush keeps a row whose reason is not "empty" and tries again on the next pass. */
+    if (SendWait.held()) {
+      Trace.mark("text.resend.waiting " + SendWait.msLeft() + "ms")
+      return "waiting"
     }
 
     /* OURS: ONLY THE WORDS. This used to send whatever row it was handed, and a row is not

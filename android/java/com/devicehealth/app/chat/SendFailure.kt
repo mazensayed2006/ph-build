@@ -37,6 +37,9 @@ object SendFailure {
   }
 
   fun classify(t: Throwable, online: Boolean): Outcome {
+    /* the wait is read first: a 503 that carries a retry-after is an answer, and it must not be
+       mistaken for a lost connection just because the phone also happens to be online */
+    if (waitSeconds(t) != null) return Outcome.Waiting
     val offline = t is java.net.UnknownHostException ||
       t is java.net.ConnectException ||
       t is java.net.SocketTimeoutException ||
