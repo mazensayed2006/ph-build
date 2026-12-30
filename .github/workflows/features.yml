@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       sha:
-        description: 'source sha; the -x86_64 gate release of it is opened (suffix optional)'
+        description: 'source sha, all 40 characters - the release tag carries the full one and a short sha fails at the download with a 404; the -x86_64 gate release of it is opened'
         required: true
         type: string
       sections:
