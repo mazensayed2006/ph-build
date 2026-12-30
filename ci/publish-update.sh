@@ -107,16 +107,34 @@ CODE=$(curl -sS --max-time 120 -o /tmp/pub.json -w '%{http_code}' \
   -X POST "$URL/api/update/publish" \
   -H "x-admin-key: $KEY" -H "x-key: $KEY" -H "content-type: application/json" \
   --data-binary "$BODY")
+# OURS, 30/12: THE ANSWER IS SHAPED, NOT PRINTED. This repository is public and every run log is
+# readable by anyone; the publish answer carries a presigned upload URL, which is a credential for
+# fifteen minutes. So a failure prints the status, the keys and the types - never a value.
+shape() { python3 - "$1" <<'PYSHAPE'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+except Exception:
+    print("  (not json)"); raise SystemExit(0)
+if isinstance(d, dict):
+    print("  " + ", ".join("%s:<%s>" % (k, ("len %d" % len(v)) if isinstance(v, (list, str)) else type(v).__name__) for k, v in d.items()))
+else:
+    print("  <" + type(d).__name__ + ">")
+PYSHAPE
+}
 echo "publish: publish said $CODE"
-if [ "$CODE" != "200" ]; then cat /tmp/pub.json; echo; exit 1; fi
+if [ "$CODE" != "200" ]; then echo "publish: the answer's shape, not its body:"; shape /tmp/pub.json; exit 1; fi
 PUT=$(python3 -c "import json,sys;print(json.load(open('/tmp/pub.json')).get('uploadUrl',''))")
-if [ -z "$PUT" ]; then echo "publish: no uploadUrl in the answer"; cat /tmp/pub.json; echo; exit 1; fi
+if [ -z "$PUT" ]; then echo "publish: no uploadUrl in the answer"; shape /tmp/pub.json; exit 1; fi
 
 # 2. the bytes
 CODE=$(curl -sS --max-time 900 -o /tmp/put.out -w '%{http_code}' \
   -X PUT --upload-file "$APK" -H "content-type: application/vnd.android.package-archive" "$PUT")
 echo "publish: upload said $CODE"
-if [ "$CODE" != "200" ] && [ "$CODE" != "201" ]; then cat /tmp/put.out; echo; exit 1; fi
+# the store's answer is a body too; its size and its type, never its text
+if [ "$CODE" != "200" ] && [ "$CODE" != "201" ]; then
+  echo "publish: the store answered $CODE with $(wc -c < /tmp/put.out) bytes"; exit 1
+fi
 
 # 3. say it is there; the worker checks the size the store reports before it writes the manifest
 CODE=$(curl -sS --max-time 120 -o /tmp/commit.json -w '%{http_code}' \
@@ -124,7 +142,18 @@ CODE=$(curl -sS --max-time 120 -o /tmp/commit.json -w '%{http_code}' \
   -H "x-admin-key: $KEY" -H "x-key: $KEY" -H "content-type: application/json" \
   --data-binary "$BODY")
 echo "publish: commit said $CODE"
-cat /tmp/commit.json 2>/dev/null; echo
+# the commit answer says which build the manifest now offers; the numbers, never the body
+python3 - /tmp/commit.json <<'PYCOMMIT'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+except Exception:
+    print("publish: commit answer is not json"); raise SystemExit(0)
+if isinstance(d, dict):
+    print("publish: commit answer keys " + ",".join(sorted(d.keys())))
+    for k in ("versionCode", "versionName", "size"):
+        if k in d: print("publish: manifest %s=%s" % (k, d[k]))
+PYCOMMIT
 if [ "$CODE" != "200" ]; then
   echo "publish: FAILED - the app will not see this build until the commit lands"
   exit 1

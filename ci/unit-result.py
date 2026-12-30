@@ -67,6 +67,10 @@ def results():
     return ran, failed, errors, per, reported
 
 
+def log_path():
+    return '/tmp/unit.log'
+
+
 def crashes(log='/tmp/unit.log'):
     try:
         return len(re.findall(r'finished with non-zero exit value',
@@ -96,7 +100,14 @@ def main(attempt):
         print('CLASS %-64s %d' % (cls, per[cls]))
     print('TESTS_RAN=%d TESTS_FAILED=%d TESTS_ERRORS=%d' % (ran, failed, errors))
     print('CLASSES=%d REPORTED=%d MISSING=%d' % (total, len(reported), len(missing)))
-    print('EXECUTOR_CRASHES=%d (printed, never fails)' % crash_count)
+    # A FAILING CLASS WITH A ZERO COUNT IS NOT "NO CRASH", IT IS "THE PHRASE WAS NOT FOUND". The
+    # count is a regex over gradle's words (run e7ce1555); if gradle ever rewords it, a zero would
+    # read as "the worker survived" when nothing was parsed at all. Said out loud instead.
+    if crash_count == 0 and (failed + errors) > 0 and re.search(
+            r'non-zero exit value|Gradle Test Executor', open(log_path(), errors='ignore').read()):
+        print('EXECUTOR_CRASHES=UNPARSED (a class failed and the crash phrase did not parse)')
+    else:
+        print('EXECUTOR_CRASHES=%d (printed, never fails)' % crash_count)
     print('EXCLUDED: none')
 
     # ZERO CLASSES IS NOT A GREEN. Gate 52614104744 compiled nothing - the build failed before the
