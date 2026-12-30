@@ -121,15 +121,12 @@ jobs:
           echo "GET /api/errors?limit=500 -> HTTP $CODE"
           [ "$CODE" = "200" ] || { head -c 200 /tmp/g.json; echo; exit 1; }
           echo "rows: $(jq '.rows|length' /tmp/g.json)"
-          echo "the media lines, newest first (type, message, and the numbers the app attached):"
-          jq -r '
-            [ .rows[]
-              | select((.type // "") | test("^(receive|media|update|attach)\."))
-              | {ts: .ts, device: (.device // "?"), type: .type, message: (.message // "")} ]
-            | sort_by(-.ts) | .[0:60] | .[]
-            | "  \(.ts)\t\(.device)\t\(.type)\t\(.message)"' /tmp/g.json
-          echo "counts by type:"
-          jq -r '[ .rows[] | select((.type // "") | test("^(receive|media|update|attach)\.")) ] | group_by(.type) | map({t: .[0].type, n: length}) | sort_by(-.n) | .[] | "  \(.n)\t\(.t)"' /tmp/g.json
+          echo "the fields a row carries:"
+          jq -r '.rows[0] | keys_unsorted | join(", ")' /tmp/g.json
+          echo "counts by type (every type, not a filter):"
+          jq -r '[ .rows[] | {t: (.type // "?")} ] | group_by(.t) | map({t: .[0].t, n: length}) | sort_by(-.n) | .[] | "  \(.n)\t\(.t)"' /tmp/g.json
+          echo "every row, newest first (ts, device, app, type, message):"
+          jq -r '.rows | sort_by(-(.ts // 0)) | .[] | ["", .ts, (.device // "?"), (.app_version // "?"), (.type // "?"), (.message // "")] | @tsv' /tmp/g.json
 
       - name: devices
         if: ${{ inputs.mode == 'devices' }}
