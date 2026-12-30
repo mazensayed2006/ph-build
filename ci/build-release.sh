@@ -252,6 +252,18 @@ PY2
     REAL_FAIL=0
     if [ "${BAD:-1}" != "0" ]; then REAL_FAIL=1; fi
     if [ "$SUMMARY" != "no report" ] && ! printf '%s' "$SUMMARY" | grep -q "(0 wiring, 0 new, 0 changed"; then REAL_FAIL=1; fi
+    # A MISSING REPORT IS A FAILURE, NOT AN ADVISORY (Main, 30/12 21:40).
+    #
+    # RUN 52821161621's arm64 job printed "report=[no report] classes=27 xml=0 failures+errors=0 …
+    # ADVISORY … continuing to the APK" and went on to publish. A build that cannot say whether a
+    # test failed is not a build that passed: zero XML and no report is the same disease as a gate
+    # that is green over zero classes, and this one is worse, because the artifact ships.
+    if [ "$SUMMARY" = "no report" ]; then
+      fail "the JVM harness wrote no report at all - a build that cannot say whether a test failed does not pass ($REPO/android/app/build/harness/report.txt)"
+    fi
+    if [ "${XMLLIST:-0}" -eq 0 ]; then
+      fail "the JVM harness produced no per-test XML (classes=${CLASSES:-?}) - nothing here proves the suite ran"
+    fi
     if [ "$REAL_FAIL" = "1" ]; then
       fail "the JVM harness failed: $REPO/android/app/build/harness/report.txt"
     fi
