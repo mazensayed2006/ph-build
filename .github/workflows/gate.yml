@@ -269,7 +269,7 @@ jobs:
           # --stacktrace, because a test executor that dies is reported as "Test process encountered an
           # unexpected problem" with no chain at all; with it, the throwable that killed the process is in
           # the log. It costs nothing on a green run.
-          gradle --no-daemon --console=plain --build-cache --stacktrace --init-script "$GITHUB_WORKSPACE/ci/gradle-repos.init.gradle" :app:testDebugUnitTest > /tmp/unit.log 2>&1
+          gradle --no-daemon --console=plain --build-cache --stacktrace :app:testDebugUnitTest > /tmp/unit.log 2>&1
           status=$?
           echo "UNIT_EXIT=$status"
           # `|| true` IS LOAD-BEARING. A grep that matches nothing exits 1 and would abort the step,
@@ -315,7 +315,7 @@ jobs:
             fi
             echo "===== the suite was incomplete: retrying once on the same sha, no rebuild ====="
             set +e
-            gradle --no-daemon --console=plain --build-cache --stacktrace --init-script "$GITHUB_WORKSPACE/ci/gradle-repos.init.gradle" :app:testDebugUnitTest >> /tmp/unit.log 2>&1
+            gradle --no-daemon --console=plain --build-cache --stacktrace :app:testDebugUnitTest >> /tmp/unit.log 2>&1
             retry_status=$?
             set -e
             echo "RETRY_GRADLE_EXIT=$retry_status"
