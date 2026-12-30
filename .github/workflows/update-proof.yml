@@ -99,6 +99,12 @@ jobs:
           # minutes with a dead emulator and nothing to read, because that call has no timeout and
           # the log only arrives after the job ends. The wait is bounded now, the port is named, and
           # the emulator's own log is printed the moment boot does not come up.
+          # THE AVD HAS TO EXIST WHERE THE EMULATOR LOOKS FOR IT. On 30/12 the create step ran and the
+          # emulator still answered "Unknown AVD name [phu]", so it is made here, in the step that
+          # boots it, and what the emulator can see is printed before it starts.
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n phu -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force || true
+          echo "avds: $("$SDK/emulator/emulator" -list-avds | tr '\n' ' ')"
+          ls -la "$HOME/.android/avd" 2>/dev/null | head -5
           nohup "$SDK/emulator/emulator" -avd phu -port 5554 -no-window -no-audio -no-boot-anim \
             -no-snapshot -gpu swiftshader_indirect -writable-system -wipe-data > /tmp/emulator.log 2>&1 &
           if ! timeout 180 adb -s emulator-5554 wait-for-device; then
