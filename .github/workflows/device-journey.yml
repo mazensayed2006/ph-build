@@ -28,6 +28,10 @@ on:
         description: 'first-run setup script in the repo, e.g. ci/setup-fresh-install.sh'
         required: false
         type: string
+      abi:
+        description: 'native abi of the release to fetch: empty for apk-<sha>, x86_64 for apk-<sha>-x86_64'
+        required: false
+        type: string
 
 jobs:
   device-journey:
@@ -36,15 +40,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # OURS (30/12): the emulator here is an x86_64 image, so the APK that installs on it is the
+      # x86_64 gate build, whose release is tagged apk-<sha>-x86_64 - not apk-<sha>. The tag is
+      # built from the abi input, and when it is not there the step names the tag it looked for
+      # instead of dying inside gh.
       - name: Fetch the APK from its release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ inputs.sha }}
+          ABI: ${{ inputs.abi }}
         run: |
           set -euo pipefail
+          TAG="apk-${SHA}"
+          if [ -n "${ABI}" ]; then TAG="${TAG}-${ABI}"; fi
+          echo "release: ${TAG}"
+          gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json tagName,assets \
+            -q '.assets[]|"\(.name) \(.size)"' || {
+              echo "::error::no release ${TAG} in ${GITHUB_REPOSITORY}"; exit 1; }
           mkdir -p apk
-          gh release download "apk-${{ inputs.sha }}" --repo "${{ github.repository }}" \
+          gh release download "${TAG}" --repo "${GITHUB_REPOSITORY}" \
             --pattern final.apk --dir apk --clobber
           ls -la apk
+          sha256sum apk/final.apk
 
       - name: Install the android CLI
         run: |
