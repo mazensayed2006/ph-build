@@ -22,12 +22,29 @@ on:
           - seal
           - reseal-dry
           - feed
+          - commit
       a:
         description: 'pair: account a (id or name)'
         required: false
         default: ''
       b:
         description: 'pair: account b (id or name)'
+        required: false
+        default: ''
+      vc:
+        description: 'commit: versionCode of the build that was uploaded'
+        required: false
+        default: ''
+      vn:
+        description: 'commit: versionName of that build'
+        required: false
+        default: ''
+      sha:
+        description: 'commit: sha256 of that build'
+        required: false
+        default: ''
+      size:
+        description: 'commit: its size in bytes'
         required: false
         default: ''
 
@@ -52,6 +69,37 @@ jobs:
             exit 1
           fi
           echo "the key is present in the environment (not printed)"
+
+      # THE COMMIT ALONE, WITH NO UPLOAD. When the store refuses the commit of a build whose bytes
+      # already landed, the only thing left to retry is this call; re-uploading seventy-five
+      # megabytes to prove the same point is what this mode exists to avoid. It carries the four
+      # numbers the build itself printed, and it prints the status, the keys and the code - never a
+      # body, because this repository is public.
+      - name: commit
+        if: ${{ inputs.mode == 'commit' }}
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          VC: ${{ inputs.vc }}
+          VN: ${{ inputs.vn }}
+          SHA: ${{ inputs.sha }}
+          SIZE: ${{ inputs.size }}
+        run: |
+          set -uo pipefail
+          [ -n "$VC" ] && [ -n "$VN" ] && [ -n "$SHA" ] && [ -n "$SIZE" ] || { echo "commit needs vc, vn, sha and size; one of them is empty"; exit 1; }
+          BODY=$(jq -n --argjson vc "$VC" --arg vn "$VN" --arg sha "$SHA" --argjson size "$SIZE" \
+                 '{versionCode:$vc,versionName:$vn,sha256:$sha,size:$size}')
+          CODE=$(curl -sS --max-time 120 -o /tmp/c.json -w '%{http_code}' \
+                 -X POST "$BASE/api/update/commit" \
+                 -H "x-key: $ADMIN_KEY" -H 'content-type: application/json' --data-binary "$BODY")
+          echo "POST /api/update/commit -> HTTP $CODE"
+          echo "answer keys: $(jq -c 'keys' /tmp/c.json 2>/dev/null || echo '<not json>')"
+          echo "code: $(jq -r '.code // empty' /tmp/c.json 2>/dev/null) | retry: $(jq -r '.retry // empty' /tmp/c.json 2>/dev/null)"
+          if [ "$CODE" != "200" ]; then
+            echo "the commit did not land; nothing was published"
+            exit 1
+          fi
+          echo "committed versionCode $(jq -r '.versionCode' /tmp/c.json) versionName $(jq -r '.versionName' /tmp/c.json) size $(jq -r '.size' /tmp/c.json)"
+          echo "sha256 matches the build: $(jq -r '.sha256' /tmp/c.json | grep -qx "$SHA" && echo yes || echo NO)"
 
       - name: feed
         if: ${{ inputs.mode == 'feed' }}
