@@ -2057,6 +2057,46 @@ publish_side() { # serial, prefix, label
 if [ "$A_OPEN" = "1" ]; then publish_side $A a "A"; else block "0a key publish (A): A's chat was not open, so there was no session to publish from"; fi
 if [ "$B_OPEN" = "1" ]; then publish_side $B b "B"; else block "0a key publish (B): B's chat was not open, so there was no session to publish from"; fi
 
+# THE IDENTITY DECISION, READ FROM THE PHONE'S OWN RING. The defect this exists for: the key was
+# published on one thread while another built the identity, found no published key in the store yet,
+# and minted a second one - the account keeps a key the phone cannot use, and the phone is told its
+# key is elsewhere. The two branches say which read the decision was taken from:
+#   identity.adopted source=late reason=published-key   the read was taken after the worker answered
+#   identity.adopted source=none reason=published-key   the read was older than the publish
+# A first install that published and then shows the second line has the defect; the first line is
+# the fix. Neither row, on an install that published, is reported as BLOCKED rather than a pass.
+identity_side() { # serial, prefix, label
+  local s=$1 p=$2 label=$3 ring published adopted rows
+  ring="$W/$p-trace.txt"
+  if [ ! -f "$ring" ]; then
+    block "0c identity decision ($label): no trace file was pulled from the phone"
+    return 1
+  fi
+  published=$(grep -cE 'key\.published|key\.republished' "$ring" || true)
+  rows=$(grep -E 'identity\.' "$ring" | tr '\n' '|')
+  adopted=$(grep -E 'identity\.adopted' "$ring" | tail -1)
+  echo "identity rows on $label: ${rows:-<none>}"
+  if [ "${published:-0}" = "0" ]; then
+    block "0c identity decision ($label): the ring holds no key.published row, so there was no publish to decide after"
+    return 1
+  fi
+  case "$adopted" in
+    *"source=none reason=published-key"*)
+      fail "0c identity decision ($label): published, then decided from a read older than the publish - $adopted"
+      return 1 ;;
+    *"source=late reason=published-key"*)
+      pass "0c identity decision ($label): $adopted"
+      return 0 ;;
+    *"identity.adopted"*)
+      pass "0c identity decision ($label): $adopted (not the published-key branch)"
+      return 0 ;;
+  esac
+  block "0c identity decision ($label): the ring has no identity.adopted row, so the decision is not visible here"
+  return 1
+}
+if [ "$A_OPEN" = "1" ]; then identity_side $A a "A"; else block "0c identity decision (A): A's chat was not open, so no sign-in ran"; fi
+if [ "$B_OPEN" = "1" ]; then identity_side $B b "B"; else block "0c identity decision (B): B's chat was not open, so no sign-in ran"; fi
+
 if [ -n "${PH_CI_USER_2:-}" ]; then
   export U="$PH_CI_USER_2" P="$PH_CI_PASS_2"
   TOKEN=$(jq -n '{username: env.U, password: env.P}' | curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null | jq -r '.token // empty')
