@@ -280,7 +280,10 @@ jobs:
             # classpath, and the retry fired fifteen seconds later, inside the same rate-limit window,
             # and got 429 again. The pause is what makes the one retry QA asked for mean anything. It is
             # still ONE retry: the rule is retry-once, and the count in the verdict stays the rule's.
-            dep429=$(grep -c '429 Too Many Requests' /tmp/unit.log || true)
+            # the wording Gradle actually prints is 'Received status code 429 from server: Too Many
+            # Requests'. The first version of this line matched the phrase without 'status code', so it
+            # counted zero on a run that was a 429, skipped the pause, and the retry hit the same wall.
+            dep429=$(grep -cE 'status code 429|429 Too Many Requests' /tmp/unit.log || true)
             echo "DEPENDENCY_429=$dep429 (a dependency host rate-limit, not a test result)"
             if [ "$dep429" -gt 0 ]; then
               echo "===== waiting 240s for the dependency host's rate-limit window before the one retry ====="
