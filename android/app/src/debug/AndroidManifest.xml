@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS, 30/12: THE INSTRUMENTED TESTS GET THE SAME GUARD AS THE JVM ONES.
+     `LoopbackRunner` is a Robolectric runner, so it covers nothing that runs on an emulator - and
+     those runs are the ones that put the app in front of a real network with the real address. The
+     app is created by the instrumentation before any test code runs, so a guard inside a @Before is
+     too late for the launch flush: the address has to be known at the top of onCreate, which is what
+     this entry is for. It exists in the DEBUG manifest only; the release manifest has no such
+     entry, so a build that ships is byte-for-byte the app it was. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <meta-data
+            android:name="ph.test.base"
+            android:value="http://127.0.0.1:9" />
+    </application>
+</manifest>

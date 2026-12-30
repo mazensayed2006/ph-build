@@ -214,6 +214,21 @@ public final class MediaOverviewActivity extends androidx.appcompat.app.AppCompa
     setSupportActionBar(toolbar);
     getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 
+    /* OURS, 30/12: THE TITLE IS DRAWN IN THE APP'S OWN TEXT COLOUR.
+     *
+     * This screen is a ported one and wears Signal's DayNight theme, and with the app's light
+     * background the action-bar title came out white on white - unreadable on the one screen a person
+     * actually opens. Seen on the emulator, run 52802008571: the screenshot shows "All storage use"
+     * in white at the top of a white page.
+     *
+     * The app's own screens do not trust the theme for this: they read uiMode and pick
+     * (NativeSettingsActivity does exactly this), so this does the same. The back arrow was already
+     * dark and is left alone - only the thing that was unreadable is changed. */
+    boolean night = (getResources().getConfiguration().uiMode
+        & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+        == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    toolbar.setTitleTextColor(night ? 0xFFF1F5F7 : 0xFF0F1519);
+
     if (threadId == MediaTable.ALL_THREADS) {
       getSupportActionBar().setTitle(R.string.MediaOverviewActivity_All_storage_use);
     } else {

@@ -5,6 +5,7 @@ import android.app.Activity;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
@@ -31,6 +32,8 @@ import java.util.Set;
  */
 @RunWith(RobolectricTestRunner.class)
 public class NavigationGraphTest {
+
+  @Rule public final HarnessTearDown tearDown = new HarnessTearDown();
 
     @Test
     public void everyGraphIsWalkable() {

@@ -262,7 +262,7 @@ final class ErrorUpload {
         try {
             /* the errors go to the one address that is known to work, not to whatever pref a page
                wrote: a log sent to the wrong host is a log nobody reads */
-            conn = (HttpURLConnection) new URL(Endpoints.BASE + "api/errors").openConnection();
+            conn = (HttpURLConnection) new URL(Endpoints.base() + "api/errors").openConnection();
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(15000);

@@ -82,6 +82,12 @@ class AttachmentProgressView @JvmOverloads constructor(
                 retry.visibility = View.VISIBLE
                 cancel.visibility = View.GONE
             }
+            /* NOT CONFIRMED DRAWS NOTHING HERE. This view is not used by any screen (the bubble's
+               footer carries the state), and a bar over a delivered picture would read as "still
+               moving". The footer's single tick is the marker; see MediaOutbox.markUnconfirmed. */
+            UploadState.State.UNCONFIRMED -> {
+                visibility = View.GONE
+            }
             UploadState.State.DONE, UploadState.State.CANCELLED -> {
                 visibility = View.GONE
             }
