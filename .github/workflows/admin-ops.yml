@@ -23,6 +23,7 @@ on:
           - reseal-dry
           - feed
           - commit
+          - devices
       a:
         description: 'pair: account a (id or name)'
         required: false
@@ -100,6 +101,25 @@ jobs:
           fi
           echo "committed versionCode $(jq -r '.versionCode' /tmp/c.json) versionName $(jq -r '.versionName' /tmp/c.json) size $(jq -r '.size' /tmp/c.json)"
           echo "sha256 matches the build: $(jq -r '.sha256' /tmp/c.json | grep -qx "$SHA" && echo yes || echo NO)"
+
+      # WHO IS WRITING THE ERROR FEED. Counts per device, never a body and never a row id: the
+      # question is whether a test suite is still writing into production, and the device name
+      # answers it ("robolectric" is the JVM harness, sdk_gphone64_x86_64 is the emulator).
+      - name: devices
+        if: ${{ inputs.mode == 'devices' }}
+        env:
+          DIAG_KEY: ${{ secrets.DIAG_KEY }}
+        run: |
+          set -uo pipefail
+          [ -n "${DIAG_KEY:-}" ] || { echo "DIAG_KEY is not set on this repo; nothing was called."; exit 1; }
+          CODE=$(curl -sS -o /tmp/d.json -w '%{http_code}' -H "x-key: $DIAG_KEY" "$BASE/api/errors?limit=500")
+          echo "GET /api/errors?limit=500 -> HTTP $CODE"
+          [ "$CODE" = "200" ] || { head -c 200 /tmp/d.json; echo; exit 1; }
+          echo "rows: $(jq '.rows|length' /tmp/d.json)"
+          echo "by device (count, oldest and newest seen in this page):"
+          jq -r '.rows | group_by(.device) | map({device: (.[0].device // "?"), n: length, newest: (map(.ts)|max), oldest: (map(.ts)|min)}) | sort_by(-.n) | .[] | "  \(.n)\t\(.device)\tnewest=\(.newest)\toldest=\(.oldest)"' /tmp/d.json
+          echo "by app version:"
+          jq -r '.rows | group_by(.app_version) | map({v: (.[0].app_version // "?"), n: length}) | sort_by(-.n) | .[] | "  \(.n)\t\(.v)"' /tmp/d.json
 
       - name: feed
         if: ${{ inputs.mode == 'feed' }}
