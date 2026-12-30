@@ -36,6 +36,24 @@ object SendFailure {
     return if (seconds > 0) seconds else null
   }
 
+  /**
+   * Classify and act, in one call, so the app and a test run the same line.
+   *
+   * [classify] alone decides; this also holds a wait, because a wait that is classified and not held
+   * is a row that keeps knocking. The hold lives in [SendWait] and is the whole app's, not the row's.
+   */
+  fun note(t: Throwable, online: Boolean): Outcome {
+    val outcome = classify(t, online)
+    if (outcome == Outcome.Waiting) holdWait(t)
+    return outcome
+  }
+
+  /** Holds the wait [t] carries, if it carries one. Separate so a caller can hold without deciding. */
+  fun holdWait(t: Throwable) {
+    val seconds = waitSeconds(t) ?: return
+    SendWait.hold(seconds)
+  }
+
   fun classify(t: Throwable, online: Boolean): Outcome {
     /* the wait is read first: a 503 that carries a retry-after is an answer, and it must not be
        mistaken for a lost connection just because the phone also happens to be online */

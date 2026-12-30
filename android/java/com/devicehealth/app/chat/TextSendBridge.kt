@@ -237,7 +237,7 @@ object TextSendBridge {
        * select it again: he was shown a message that did not go, for one the worker had already
        * agreed to take. The number comes off the header; nothing here invents one. The row is not
        * marked anything: it stays in the outbox, and the flush sends it once the wait has passed. */
-      when (SendFailure.classify(t, com.devicehealth.app.net.NetWatch.isOnline(app))) {
+      when (SendFailure.note(t, com.devicehealth.app.net.NetWatch.isOnline(app))) {
         SendFailure.Outcome.Offline -> {
           Trace.mark("text.send.offline")
           Log.w(TAG, "No connection: the message stays in the outbox for the network to send")
@@ -245,7 +245,6 @@ object TextSendBridge {
         }
         SendFailure.Outcome.Waiting -> {
           val seconds = SendFailure.waitSeconds(t) ?: 0L
-          SendWait.hold(seconds)
           Trace.mark("text.send.waiting " + seconds + "s")
           Log.w(TAG, "The worker asked for " + seconds + "s: the row stays in the outbox")
           return "waiting"
