@@ -84,9 +84,12 @@ class ReactionBarTouchTest {
             handler.contains("onEmojiClicked(index)")
         )
         assertTrue(
-            "the slot comes from the strip's own rectangle, because an ACTION_OUTSIDE has no DOWN/MOVE/UP " +
-                "to scrub with",
-            handler.contains("REACTION_EMOJI_COUNT") && handler.contains("stripStart")
+            "the slot must come from the scrubber's own mapping, not a second copy of the arithmetic: the " +
+                "strip's ends are in layout order, so under RTL a local calculation takes every tap for no " +
+                "slot at all. It reads:\n$handler",
+            handler.contains("scrubber.slotAt(x, y)") &&
+                !handler.contains("REACTION_EMOJI_COUNT") &&
+                !handler.contains("stripStart")
         )
     }
 

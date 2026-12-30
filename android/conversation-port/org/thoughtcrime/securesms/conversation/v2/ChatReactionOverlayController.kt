@@ -292,15 +292,14 @@ class ChatReactionOverlayController(
    */
   private fun onOutsideTouchOnStrip(event: MotionEvent): Boolean {
     if (!isShowing || !isRevealed) return false
-    val g = scrubber.geometry
-    if (!g.isStripVisible) return false
-    val width = g.stripEnd - g.stripStart
-    if (width <= 0f) return false
     val x = event.x + menuOriginX
     val y = event.y + menuOriginY
-    if (y < g.stripTop || y > g.stripBottom || x < g.stripStart || x > g.stripEnd) return false
-    val index = (((x - g.stripStart) / width) * REACTION_EMOJI_COUNT).toInt()
-      .coerceIn(0, REACTION_EMOJI_COUNT - 1)
+    /* THE SLOT COMES FROM THE SCRUBBER, NOT FROM A SECOND COPY OF THE ARITHMETIC. The strip's ends are
+       in layout order, so on an Arabic screen stripEnd is the smaller number; a local calculation here
+       would have taken every tap for no slot at all, which is this same defect wearing a fix's
+       clothes. */
+    val index = scrubber.slotAt(x, y)
+    if (index == ReactionScrubber.NO_SELECTION) return false
     onEmojiClicked(index)
     return true
   }
