@@ -109,11 +109,59 @@ account(){ # serial prefix: the chat's own menu -> Account
   echo "--- $pre reads:"; sed -n '1,10p' $W/$pre-texts.txt
 }
 
+BASE="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}"
+
+# THE PAIR IS A ROUTE, NOT A SIDE EFFECT OF SIGNING IN. Each phone makes its own bridge link at
+# sign-in; the pair between the two accounts is `users.peer_id`, which only the owner's invite writes
+# (src/api.js:2748, "A code pairs; it does not hold"). Without this the chat on A reads "The other
+# phone has not linked yet" and every step after it fails for a reason that has nothing to do with
+# recovery. Same shape as features.sh: A invites, B redeems, both rows read back.
+pair_accounts() { # userA passA userB passB
+  local ta tb code accept id_a id_b peer_a peer_b
+  export U="$1" P="$2"
+  login_http_pair "$1" "$2" || { bad "pair: A could not sign in over HTTP, so no invite was made"; return 1; }
+  ta="$PAIR_TOKEN"
+  code=$(curl -sS -X POST "$BASE/api/peer/invite" -H "Authorization: Bearer $ta" 2>/dev/null | jq -r '.code // empty' 2>/dev/null)
+  if [ -z "$code" ]; then bad "pair: /api/peer/invite answered no code (owner-only, and 409 already_paired when either side is taken)"; return 1; fi
+  echo "pair: A made an invite code (${#code} characters)"
+  login_http_pair "$3" "$4" || { bad "pair: B could not sign in over HTTP"; return 1; }
+  tb="$PAIR_TOKEN"
+  accept=$(curl -sS -X POST "$BASE/api/peer/accept" -H "Authorization: Bearer $tb" -H 'content-type: application/json' -d "{\"code\":\"$code\"}" 2>/dev/null)
+  case "$accept" in
+    *'"ok":true'*) pass "pair: B redeemed the owner's code" ;;
+    *) bad "pair: redeeming the code did not answer ok:true - $(printf '%s' "$accept" | head -c 160)"; return 1 ;;
+  esac
+  id_a=$(curl -sS "$BASE/api/me" -H "Authorization: Bearer $ta" 2>/dev/null | jq -r '.id // 0' 2>/dev/null)
+  id_b=$(curl -sS "$BASE/api/me" -H "Authorization: Bearer $tb" 2>/dev/null | jq -r '.id // 0' 2>/dev/null)
+  peer_a=$(curl -sS "$BASE/api/me" -H "Authorization: Bearer $ta" 2>/dev/null | jq -r '.peerId // 0' 2>/dev/null)
+  peer_b=$(curl -sS "$BASE/api/me" -H "Authorization: Bearer $tb" 2>/dev/null | jq -r '.peerId // 0' 2>/dev/null)
+  if [ "${peer_a:-0}" = "${id_b:-x}" ] && [ "${peer_b:-0}" = "${id_a:-y}" ]; then
+    pass "pair: both rows name each other (A peerId=$peer_a, B peerId=$peer_b)"
+    return 0
+  fi
+  bad "pair: the rows do not name each other (A peerId=${peer_a:-<none>} id=${id_a:-<none>}, B peerId=${peer_b:-<none>} id=${id_b:-<none>})"
+  return 1
+}
+
+login_http_pair() { # username, password -> PAIR_TOKEN
+  local body
+  body=$(jq -n --arg u "$1" --arg p "$2" '{username:$u, password:$p}' 2>/dev/null)
+  PAIR_TOKEN=$(curl -sS -X POST "$BASE/api/login" -H 'content-type: application/json' -d "$body" 2>/dev/null | jq -r '.token // empty' 2>/dev/null)
+  [ -n "${PAIR_TOKEN:-}" ]
+}
+
 echo "##### 0. install on both"
 adb -s $A install -r -d "$APK" >/dev/null 2>&1 || echo "install A failed"
 adb -s $B install -r -d "$APK" >/dev/null 2>&1 || echo "install B failed"
 adb -s $A shell pm clear com.devicehealth.app >/dev/null 2>&1
 adb -s $B shell pm clear com.devicehealth.app >/dev/null 2>&1
+
+echo "##### 0b. the pair, before anything tries to open a chat"
+if [ -n "${U2:-}" ] && [ "${U2}" != "${U}" ]; then
+  pair_accounts "$U" "$P" "$U2" "$P2" || true
+else
+  bad "pair: one account was given for both phones, so the chat on A cannot have a peer"
+fi
 
 echo "##### 1. A: clean install, sign in, the chat must open (the journey)"
 signin $A "$U" "$P" a
