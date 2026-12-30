@@ -76,17 +76,18 @@ class ReactionBarTouchTest {
         )
         val handler = text.substringAfter("private fun onOutsideTouchOnStrip(").substringBefore("private fun commit(")
         assertTrue(
-            "a touch outside the strip's rectangle must answer false so the menu still dismisses; it reads:\n$handler",
-            handler.contains("return false") && handler.contains("g.stripTop") && handler.contains("g.stripEnd")
+            "a touch that is not on the strip must answer false so the menu still dismisses; the handler " +
+                "reads:\n$handler",
+            handler.contains("if (index == ReactionScrubber.NO_SELECTION) return false")
         )
         assertTrue(
-            "and a touch inside it must commit a slot through the same path as an accessibility click",
+            "and a touch that is on it must commit a slot through the same path as an accessibility click",
             handler.contains("onEmojiClicked(index)")
         )
         assertTrue(
             "the slot must come from the scrubber's own mapping, not a second copy of the arithmetic: the " +
                 "strip's ends are in layout order, so under RTL a local calculation takes every tap for no " +
-                "slot at all. It reads:\n$handler",
+                "slot at all",
             handler.contains("scrubber.slotAt(x, y)") &&
                 !handler.contains("REACTION_EMOJI_COUNT") &&
                 !handler.contains("stripStart")
