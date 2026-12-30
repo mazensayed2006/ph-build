@@ -2,6 +2,7 @@ package com.devicehealth.app.harness
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -27,6 +28,10 @@ import org.thoughtcrime.securesms.BuildConfig
  */
 @RunWith(RobolectricTestRunner::class)
 class ZkGroupParamsTest {
+
+  /** closes the store and sweeps the data dir: see HarnessTearDown for why */
+  @get:Rule
+  val tearDown = HarnessTearDown()
 
   /**
    * `ServerPublicParams` - the one `ClientZkOperations` and `ProfileApiV2` build out of

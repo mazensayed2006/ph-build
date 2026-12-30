@@ -178,6 +178,23 @@ class MediaTable internal constructor(context: Context?, databaseHelper: SignalD
         (${AttachmentTable.DATA_FILE} IS NOT NULL OR (${AttachmentTable.CONTENT_TYPE} LIKE 'video/%' AND ${AttachmentTable.REMOTE_INCREMENTAL_DIGEST} IS NOT NULL) OR ${AttachmentTable.THUMBNAIL_FILE} IS NOT NULL OR ${AttachmentTable.TRANSFER_STATE} = ${AttachmentTable.TRANSFER_RESTORE_OFFLOADED})
       """
 
+    /**
+     * OURS (Main, 30/12 21:59): THE ONE DUPLICATE THE ALL TAB WOULD OTHERWISE DRAW.
+     *
+     * The All tab unions every attachment with every link, so a message that carries a link AND the
+     * picture of that link's preview would draw two tiles for one thing: the link's card, and the
+     * picture beside it. Their own condition for this (`NOT_LINK_PREVIEW_THUMBNAIL_CONDITION`) also
+     * dropped the thumbnail when the picture was merely in the same THREAD as a link - a wider net
+     * than the duplicate needs. This one names the case exactly: the picture is dropped only when
+     * the message it belongs to is itself a link.
+     */
+    private const val LINK_THUMBNAIL_OF_A_LINK_MESSAGE_CONDITION = """
+        NOT (
+          ${AttachmentTable.CONTENT_TYPE} LIKE 'image/%' AND
+          ${MessageTable.TABLE_NAME}.${MessageTable.LINK_PREVIEWS} IS NOT NULL
+        )
+      """
+
     /** Image and video attachments, excluding SVGs and link preview thumbnails. */
     private const val GALLERY_TYPE_CONDITIONS = """
         ${AttachmentTable.CONTENT_TYPE} NOT LIKE 'image/svg%' AND
@@ -441,7 +458,21 @@ class MediaTable internal constructor(context: Context?, databaseHelper: SignalD
       """
   }
 
-  /** Every non-link attachment plus every link, unordered. */
+  /**
+   * OURS: EVERYTHING, NOT "EVERYTHING EXCEPT". (His instruction, 30/12 21:49.)
+   *
+   * Their All tab was a filtered view wearing the name: it dropped `text/x-signal-plain` (their
+   * long-text attachment) and it dropped the picture that belongs to a link preview, so a thread
+   * could hold media that the one tab promising "all" refused to draw. The tab now shows every
+   * attachment of every type in the thread, unioned with every link.
+   *
+   * What is still NOT drawn, and why it is not a filter on the TYPE:
+   *   - an attachment with no bytes anywhere (no local file, no thumbnail, no offloaded copy) is a
+   *     tile that cannot be drawn at all;
+   *   - `MEDIA_QUERY_CONDITIONS` is the message's own state - not deleted, not a draft, not a story,
+   *     not a scheduled message, not view-once - and view-once media is the one thing that must not
+   *     be shown in a grid after it was seen.
+   */
   private fun allMediaQuery(threadId: Long, source: String): String {
     val allMediaSubquery = """
       SELECT
@@ -449,8 +480,7 @@ class MediaTable internal constructor(context: Context?, databaseHelper: SignalD
       FROM
         $source AND
         ${availabilityCondition(threadId)} AND
-        ${AttachmentTable.CONTENT_TYPE} NOT LIKE 'text/x-signal-plain' AND
-        $NOT_LINK_PREVIEW_THUMBNAIL_CONDITION AND
+        $LINK_THUMBNAIL_OF_A_LINK_MESSAGE_CONDITION AND
         $MEDIA_QUERY_CONDITIONS
       """
 

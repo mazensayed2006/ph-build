@@ -190,6 +190,10 @@ class MediaOverviewPageFragment : Fragment() {
 
     Thread({
       try {
+        /* OURS (Main, 30/12): what the store holds for this thread, and which condition keeps what.
+           Read-only, one SELECT, on this page's own thread - the number the page draws cannot say
+           whether the store is empty or the query dropped the rows, and this can. */
+        MediaOverviewStoreDiag.report(thread)
         read(MediaLoader.cursor(thread, type, order, 0, 0))
       } catch (t: Throwable) {
         Log.w(TAG, "the media page could not be read", t)
@@ -216,6 +220,11 @@ class MediaOverviewPageFragment : Fragment() {
 
     com.devicehealth.app.Perf.note("media.rows+" + records.size, android.os.SystemClock.elapsedRealtime() - queryStartedAt, true)
     Trace.mark("media.overview.load+" + records.size + ":" + mediaType.name)
+    /* OURS (Main, 30/12): the ring line above is cut to its tail by the upload; this row is not. */
+    com.devicehealth.app.attach.MediaDiag.step(
+      "overview.load", "ok",
+      "tab=" + mediaType.name + " rows=" + records.size + " thread=" + threadId
+    )
 
     if (isAdded) {
       requireActivity().runOnUiThread {
