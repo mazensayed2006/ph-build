@@ -45,7 +45,8 @@ class AttachmentException(val reason: Reason, message: String? = null, cause: Th
         GONE,            // 404: the worker does not hold this file and never will
         PART,            // a piece of a chunked upload never landed
         CANCELLED,       // the person stopped it
-        STORE            // the phone could not write or read the local copy
+        STORE,           // the phone could not write or read the local copy
+        UNCONFIRMED      // the ROW is on the worker; the MEDIA KEY on it is what nobody confirmed
     }
 }
 
