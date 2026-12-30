@@ -90,7 +90,7 @@ echo "installed"
 export SETUP_SCRIPT="$HERE/setup-fresh-install.sh"
 PH_CI_USER="${PH_CI_USER:-}" PH_CI_PASS="${PH_CI_PASS:-}" bash "$HERE/setup-fresh-install.sh" > "$W/setup.txt" 2>&1
 SETUP=$?
-sed 's/^/  /' "$W/setup.txt" | tail -12
+sed 's/^/  /' "$W/setup.txt" | tail -40
 [ "$SETUP" -eq 0 ] || { echo "FAIL setup did not reach a signed-in screen; nothing below can run"; exit 1; }
 
 step "3. Settings, and the Updates row"

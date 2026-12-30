@@ -149,6 +149,16 @@ if [ "$MODE" = "FORM" ]; then
   verdict=""
   for i in $(seq 1 15); do
     sleep 6; dump setup-2
+    # THE FORM COMES FIRST, ALWAYS. RUN 52807702250 read "code from the other phone" off the sign-in
+    # screen itself, because the form carries a button with exactly those words
+    # (native_login_have_code, "I have a code from the other phone") - so the run declared the account
+    # linked to another phone at round 1, while the app had never even submitted. A phrase that is on
+    # the form cannot mean the form is gone; the form is checked first, and the linked-phone screen is
+    # matched on its own sentence (native_login_code_needed).
+    if has setup-2 "Username" || has setup-2 "Sign in"; then
+      verdict="FORM"
+      continue
+    fi
     if has setup-2 "PIN"; then
       echo "the app is asking for the account PIN after signing in (round $i)"
       verdict="PIN"
@@ -161,15 +171,11 @@ if [ "$MODE" = "FORM" ]; then
       verdict="MINT"
       continue
     fi
-    if has setup-2 "code from the other phone" || has setup-2 "8-character"; then
+    if has setup-2 "This phone was removed from the account"; then
       verdict="CODE"
       echo "===== the account answered by asking for the code from the other phone; the screen reads ====="
       sed -n '1,10p' "$W/setup-2-texts.txt"
       break
-    fi
-    if has setup-2 "Username" || has setup-2 "Sign in"; then
-      verdict="FORM"
-      continue
     fi
     verdict="OTHER"
     echo "the sign-in screen is gone after $((i * 6))s; the screen now reads:"
