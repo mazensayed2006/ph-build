@@ -61,7 +61,12 @@ jobs:
                           elif .type == "analytics_engine" then {name, type, dataset}
                           else {name, type} end]}' /tmp/settings.json > /tmp/meta.json
           echo "bindings carried: $(jq '.bindings | length' /tmp/meta.json)"
-          jq -r '.bindings[] | "  \(.type) \(.name)"' /tmp/meta.json
+          echo "top-level keys: $(jq -c 'keys' /tmp/meta.json)"
+          echo "keep_bindings: $(jq -c '.keep_bindings' /tmp/meta.json)"
+          echo "every binding, type and whether it carries a text value:"
+          jq -r '.bindings[] | "  \(.type) \(.name) text=\(if has("text") then "yes(len \(.text|tostring|length))" else "absent" end)"' /tmp/meta.json
+          echo "the binding the API named, in full, with any value redacted:"
+          jq -c '.bindings[] | select(.name == "CLEANUP_CODE") | {name, type, has_text: has("text")}' /tmp/meta.json
 
       - name: upload the module
         env:
