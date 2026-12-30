@@ -1,0 +1,130 @@
+# OURS: the updater, proved on a device, with the stub in front of the app and the APK unchanged.
+#
+# The app has one compiled-in https host, so this job intercepts at the emulator: the worker's
+# hostname resolves to ci/update-stub.mjs, which serves GET /api/update and GET /api/update/apk and
+# forwards every other route to the real worker. Nothing in the app is redirected by a build knob.
+#
+# THE EMULATOR IS BOOTED HERE, NOT BY THE android CLI, because the CA has to go into the SYSTEM trust
+# store and that needs a writable /system: `-writable-system` at boot, then `adb root` and `adb remount`
+# in ci/update-stub-device.sh. A Play image cannot do this at all (adb root refuses); the google_apis
+# image can, which is what this uses.
+#
+# The five assertions live in ci/journey-update.sh and are named there: the download happens inside the
+# app, no GitHub login on a private repo, no notification when an update exists, an interrupted
+# download ends with the whole build byte for byte, and a mismatched manifest installs nothing.
+
+name: update-proof
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'source sha; the -x86_64 gate release of it is used'
+        required: true
+        type: string
+      sections:
+        description: 'unused; kept so the dispatch shape matches the other proofs'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  update-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the APK from its release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          SHA_FULL="$SHA"
+          if [ "${#SHA_FULL}" -lt 40 ]; then
+            SHA_FULL=$(gh api "repos/mazensayed2006/phone-health/commits/$SHA_FULL" --jq .sha)
+            echo "resolved $SHA to $SHA_FULL"
+          fi
+          TAG="apk-${SHA_FULL}-x86_64"
+          echo "release: $TAG"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[]|"\(.name) \(.size)"'
+          mkdir -p apk
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern final.apk --dir apk --clobber
+          sha256sum apk/final.apk | tee /tmp/apk.sha
+
+      - name: KVM for the emulator
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Android SDK and emulator cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/android-sdk
+            ~/.android/avd
+          key: emu-${{ runner.os }}-cmdline-17093898-api34-googleapis-x86_64
+
+      - name: Android SDK, one system image, one AVD
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          if [ ! -d "$SDK/cmdline-tools/latest" ]; then
+            mkdir -p "$SDK/cmdline-tools"
+            curl -fsSL -o /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            unzip -q /tmp/tools.zip -d "$SDK/cmdline-tools"
+            mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
+          fi
+          export ANDROID_HOME="$SDK" ANDROID_SDK_ROOT="$SDK"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" >/dev/null
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n phu -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
+          echo "SDK=$SDK" >> "$GITHUB_ENV"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+
+      - name: Boot the emulator with a writable system
+        run: |
+          set -euo pipefail
+          nohup "$SDK/emulator/emulator" -avd phu -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -writable-system > /tmp/emulator.log 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 90); do
+            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+            sleep 5
+          done
+          BOOT=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+          [ "$BOOT" = "1" ] || { echo "::error::the emulator did not boot"; tail -40 /tmp/emulator.log; exit 1; }
+          echo "boot_completed=$BOOT"
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+
+      - name: The updater journey
+        env:
+          PH_CI_USER: ${{ secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+          APK: ${{ github.workspace }}/apk/final.apk
+          OUT: update-artifacts
+        run: bash ci/journey-update.sh
+
+      - name: Keep the screens, the stub's log and the dumps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-proof-artifacts
+          path: |
+            update-artifacts
+            /tmp/update-stub.log
+            /tmp/update-stub.out
+            /tmp/emulator.log
+          if-no-files-found: warn
