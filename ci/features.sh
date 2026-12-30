@@ -2141,8 +2141,16 @@ identity_side() { # serial, prefix, label
   block "0c identity decision ($label): the ring has no identity.adopted row, so the decision is not visible here"
   return 1
 }
-if [ "$A_OPEN" = "1" ]; then identity_side $A a "A"; else block "0c identity decision (A): A's chat was not open, so no sign-in ran"; fi
-if [ "$B_OPEN" = "1" ]; then identity_side $B b "B"; else block "0c identity decision (B): B's chat was not open, so no sign-in ran"; fi
+# THE DECISION IS VISIBLE WITHOUT A CHAT. Sign-in publishes the key and the ring says which read the
+# decision was taken from - no chat, no peer, no pairing. Gated on an open chat, this reported BLOCKED
+# on two phones that had signed in and published (30/12, run 52757148134): the check was asking for
+# something the question does not need.
+traceof $A a-trace
+applog $A a >/dev/null 2>&1 || true
+traceof $B b-trace
+applog $B b >/dev/null 2>&1 || true
+identity_side $A a "A"
+identity_side $B b "B"
 
 if [ -n "${PH_CI_USER_2:-}" ]; then
   export U="$PH_CI_USER_2" P="$PH_CI_PASS_2"
