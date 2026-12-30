@@ -158,7 +158,7 @@ final class NativeLogin {
     static Result call(String path, JSONObject body, boolean signInCall) {
         HttpURLConnection c = null;
         try {
-            URL u = new URL(Endpoints.BASE + path);
+            URL u = new URL(Endpoints.base() + path);
             c = (HttpURLConnection) u.openConnection();
             c.setRequestMethod("POST");
             c.setConnectTimeout(20000);
