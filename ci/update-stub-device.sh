@@ -75,3 +75,45 @@ fi
 sleep 5
 wait_boot || { echo "the device did not come back after the CA reboot"; exit 1; }
 echo "device back up with $(basename "$HASHED") in the system store and $HOST -> 10.0.2.2"
+
+# ON ANDROID 14 THE SYSTEM STORE IS NOT WHERE AN APP READS ITS CAs.
+#
+# RUN 52812348374: everything above reported success - the cert was in /system/etc/security/cacerts,
+# the hosts entry was in place, the stub was up on 443 - and the app answered "Could not connect",
+# with not one request in the stub's log: a TLS handshake that never got as far as a request line.
+# This image is android-34, where the trusted system roots live in the Conscrypt APEX at
+# /apex/com.android.conscrypt/cacerts, not in /system/etc/security/cacerts. A cert written only to
+# /system is invisible to every app on 34.
+#
+# The APEX directory is on a read-only loop mount, so the cert cannot be written into it. It is
+# overlaid with a tmpfs that holds the same files plus ours, and the framework is restarted so every
+# app rebuilds its trust store. A full reboot would throw the tmpfs away, so the restart is a
+# framework stop/start, not a reboot.
+APEXCACERTS=/apex/com.android.conscrypt/cacerts
+if "$ADB" shell "[ -d $APEXCACERTS ] && echo yes" | grep -q yes; then
+  echo "the system roots are in the APEX at $APEXCACERTS (android 14 and later); overlaying it"
+  "$ADB" shell "rm -rf /data/local/tmp/cacerts && mkdir -p /data/local/tmp/cacerts \
+    && cp $APEXCACERTS/* /data/local/tmp/cacerts/ 2>/dev/null; \
+    cp /system/etc/security/cacerts/$(basename "$HASHED") /data/local/tmp/cacerts/ && \
+    chmod 644 /data/local/tmp/cacerts/* && \
+    mount -t tmpfs tmpfs $APEXCACERTS && \
+    cp /data/local/tmp/cacerts/* $APEXCACERTS/ && \
+    ls $APEXCACERTS/ | wc -l" 2>&1 | sed 's/^/  apex: /'
+  if ! "$ADB" shell "ls $APEXCACERTS/$(basename "$HASHED")" 2>/dev/null | grep -q "$(basename "$HASHED")"; then
+    echo "FAIL the CA is not in the APEX store; an app on this image will not trust the stub"
+    exit 1
+  fi
+  echo "  apex: $(basename "$HASHED") is in $APEXCACERTS"
+  # every app's trust store was built when its process started, so the framework restarts
+  "$ADB" shell "stop; sleep 2; start" >/dev/null 2>&1
+  for i in $(seq 1 30); do
+    sleep 4
+    [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+  done
+  "$ADB" shell "ls $APEXCACERTS/$(basename "$HASHED")" 2>/dev/null | grep -q "$(basename "$HASHED")" \
+    || { echo "FAIL the tmpfs over $APEXCACERTS did not survive the framework restart"; exit 1; }
+  echo "  apex: the framework restarted with the stub's CA in the system roots"
+else
+  echo "the system roots are in /system/etc/security/cacerts (before android 14); nothing else to do"
+fi
+echo "device wired: $(basename "$HASHED") trusted, $HOST -> 10.0.2.2, stub on 443"
