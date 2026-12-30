@@ -138,10 +138,14 @@ jobs:
       - name: drive the exchange and assert on the receiving screen
         env:
           PH_SECTIONS: ${{ inputs.sections }}
-          PH_CI_USER: ${{ secrets.PH_CI_USER }}
-          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
-          PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
-          PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
+          # THE PAIR THIS RUN USES, and why the reserved one wins when it is set: an account that has
+          # signed in once cannot prove a clean install - it is answered with "This account already
+          # has a key, and it is not on this phone" - so a run that proves a first install has to be
+          # given a pair nothing has spent. PH_REC_* is that pair; PH_CI_* stays the default.
+          PH_CI_USER: ${{ secrets.PH_REC_USER || secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_REC_PASS || secrets.PH_CI_PASS }}
+          PH_CI_USER_2: ${{ secrets.PH_REC_USER_2 || secrets.PH_CI_USER_2 }}
+          PH_CI_PASS_2: ${{ secrets.PH_REC_PASS_2 || secrets.PH_CI_PASS_2 }}
           # the two accounts this run registers on the phones themselves, when the server has room
           PH_NEW_USER: ${{ secrets.PH_NEW_USER }}
           PH_NEW_PASS: ${{ secrets.PH_NEW_PASS }}
