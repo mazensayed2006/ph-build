@@ -30,6 +30,10 @@ import java.security.SecureRandom
 @RunWith(RobolectricTestRunner::class)
 class ConversationKeyTest {
 
+  /** closes the store and sweeps the data dir: see HarnessTearDown for why */
+  @get:Rule
+  val tearDown = HarnessTearDown()
+
   @get:Rule
   val temp = TemporaryFolder()
 
