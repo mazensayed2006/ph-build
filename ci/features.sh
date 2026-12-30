@@ -1877,6 +1877,48 @@ fi
 if [ -n "${PH_CI_USER:-}" ]; then link_reset "$PH_CI_USER" "$PH_CI_PASS" "first account"; fi
 if [ -n "${PH_CI_USER_2:-}" ]; then link_reset "$PH_CI_USER_2" "$PH_CI_PASS_2" "second account"; fi
 
+# PAIRING IS A ROUTE, SO THE GATE USES THE ROUTE. The two accounts do not link to each other by
+# signing in: each phone makes its own bridge link at sign-in, and the pair is `users.peer_id`, which
+# only the invite route writes (src/api.js:2748, "A code pairs; it does not hold"). On 30/12 the gate
+# reset the link and waited for a chat that only a pairing could open, and reported "the chat is not
+# open" three steps later - the screen was saying `peerState: unpaired` the whole time. So: the owner
+# creates an invite, the other account redeems it, and both rows are read back. No peer_id writes
+# here; if the route is broken, this fails where the route is, not where the composer is.
+pair_accounts() { # userA passA userB passB
+  local ta tb code accept me_a me_b peer_a peer_b
+  login_http "$1" "$2" "pair (A signs in)" || { fail "pair: A could not sign in over HTTP, so no invite was made"; return 1; }
+  ta="$LOGIN_TOKEN"
+  code=$(curl -sS -X POST "$base/api/peer/invite" -H "Authorization: Bearer $ta" 2>/dev/null | jq -r '.code // empty' 2>/dev/null)
+  if [ -z "$code" ]; then
+    fail "pair: the owner's invite route answered no code - /api/peer/invite is owner-only and returns 409 already_paired when either account is taken"
+    return 1
+  fi
+  echo "pair: A made an invite code (${#code} characters)"
+  login_http "$3" "$4" "pair (B signs in)" || { fail "pair: B could not sign in over HTTP, so the code was not redeemed"; return 1; }
+  tb="$LOGIN_TOKEN"
+  accept=$(curl -sS -X POST "$base/api/peer/accept" -H "Authorization: Bearer $tb" \
+    -H 'content-type: application/json' -d "{\"code\":\"$code\"}" 2>/dev/null)
+  case "$accept" in
+    *'"ok":true'*) pass "pair: B redeemed the owner's code - $(printf '%s' "$accept" | head -c 120)" ;;
+    *) fail "pair: redeeming the code did not answer ok:true - $(printf '%s' "$accept" | head -c 200)"; return 1 ;;
+  esac
+  me_a=$(curl -sS "$base/api/me" -H "Authorization: Bearer $ta" 2>/dev/null | jq -r '.peerId // 0' 2>/dev/null)
+  me_b=$(curl -sS "$base/api/me" -H "Authorization: Bearer $tb" 2>/dev/null | jq -r '.peerId // 0' 2>/dev/null)
+  peer_a=$(curl -sS "$base/api/me" -H "Authorization: Bearer $ta" 2>/dev/null | jq -r '.id // 0' 2>/dev/null)
+  peer_b=$(curl -sS "$base/api/me" -H "Authorization: Bearer $tb" 2>/dev/null | jq -r '.id // 0' 2>/dev/null)
+  if [ "${me_a:-0}" = "${peer_b:-x}" ] && [ "${me_b:-0}" = "${peer_a:-y}" ]; then
+    pass "pair: both rows name each other (A peerId=$me_a, B peerId=$me_b)"
+    return 0
+  fi
+  fail "pair: the rows do not name each other (A peerId=${me_a:-<none>}, B peerId=${me_b:-<none>}, A id=${peer_a:-<none>}, B id=${peer_b:-<none>})"
+  return 1
+}
+if [ -n "${PH_CI_USER:-}" ] && [ -n "${PH_CI_USER_2:-}" ]; then
+  pair_accounts "$PH_CI_USER" "$PH_CI_PASS" "$PH_CI_USER_2" "$PH_CI_PASS_2" || true
+else
+  block "pair: only one account was given, so there was nothing to pair"
+fi
+
 echo "##### clear the account pins so the keypad's digits are the account's"
 if [ -n "${PH_CI_USER:-}" ]; then pin_clear "$PH_CI_USER" "$PH_CI_PASS" || fail "the pin was not cleared for the first account"; fi
 if [ -n "${PH_CI_USER_2:-}" ]; then pin_clear "$PH_CI_USER_2" "$PH_CI_PASS_2" || fail "the pin was not cleared for the second account"; fi
