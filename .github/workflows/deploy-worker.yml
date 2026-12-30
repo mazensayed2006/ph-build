@@ -100,11 +100,4 @@ jobs:
           set -euo pipefail
           sleep 15
           for i in 1 2 3; do curl -sS "$BASE/api/ping" | jq -c '{b, dep, contract, vapid}'; sleep 10; done
-          echo "local b: $(python3 - <<'PY'
-import hashlib, re
-src = open('ph/deployed/api.js','rb').read()
-# the hash the worker computes: the module with its PH_HASH line blanked
-text = re.sub(rb"(const PH_HASH = ')[0-9a-f]{64}(';)", rb"\g<1>\g<2>", src)
-print(hashlib.sha256(text).hexdigest())
-PY
-)"
+          echo "the repo file stamps itself: $(grep -o "const PH_HASH = '[0-9a-f]*'" ph/deployed/api.js)"
