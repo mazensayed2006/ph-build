@@ -261,87 +261,63 @@ fi
 
 set -e
 
-# --- the version, from the record (Main, 30/12 20:56) ------------------------
-# Every one of the 75 arm64 APKs published before this carried `1.4.2 (131)`: the version was a
-# hand-set file nobody bumped, so Android could not tell two builds apart, the phone could not show
-# which one it was running, and an update could never be offered - the record and the phone carried
-# the same number. The first attempt at a fix counted the published releases instead; it never ran
-# ("the release list could not be read") and it would have answered 98 against a file at 131.
+# --- the version, from the repository's own history (Main, 30/12 21:00) -------------
+# No login, no secret, no store: the number is a function of how far the source has moved since the
+# build that carried 1.4.2 (131).
 #
-# So both numbers are derived here, from the record the app itself reads:
-#   versionCode  = the record's versionCode + 1   (the file's + 1 when the record is empty)
-#   versionName  = the record's name with its last number + 1: 1.4.2 -> 1.4.3 -> 1.4.4
-# AND THE BUILD FAILS when the computed number is not above the record and above the file: there is
-# no "carry on with the file as it is" any more, because that is how 131 got published ten times.
-BASE="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}"
+#   BASE_SHA  = 4eba862d, the source of the build numbered 131
+#   DELTA     = the commits between BASE_SHA and the source being built
+#   versionCode = 131 + DELTA
+#   versionName = 1.4.(2 + DELTA)
+#
+# The numbers never go down because commits do not disappear, and the build FAILS when the result is
+# not above 1.4.2 (131): a rebuild of the same source has nothing new to be numbered, and publishing
+# it under a number the phone already has is how the Updates row stayed dead all day.
+BASE_SHA=4eba862ddfd3b5137818926290d4f2d1ea57bac1
+BASE_CODE=131
+BASE_NAME=1.4.2
+SRC="${SOURCE_SHA:-$(git -C "$REPO" rev-parse HEAD 2>/dev/null)}"
+[ -n "$SRC" ] || { echo "version: FAILED - the source sha is unknown"; exit 1; }
 
-json_creds(){ python3 -c 'import json,sys;print(json.dumps({"username":sys.argv[1],"password":sys.argv[2]}))' "$1" "$2"; }
-token_of(){ sed -n 's/.*"token":"\([^"]*\)".*/\1/p' | head -1; }
-
-# THE SESSION COMES FROM THE REPO'S SECRETS AND NOWHERE ELSE. A password written in this file would
-# be a password in a public repository, and a number that can be read without one would not need a
-# session at all - GET /api/update answers 401 unauthorized without one, so it does. When the two
-# variables are not there, or the account they name does not sign in, the build fails: it does not
-# fall back to the file, and it does not invent an account.
-get_token(){
-  local u="${PH_CI_USER:-}" p="${PH_CI_PASS:-}" tok=""
-  if [ -z "$u" ] || [ -z "$p" ]; then
-    echo "version: FAILED - PH_CI_USER/PH_CI_PASS are not set, so the record cannot be read and the number cannot be derived"
-    return 1
+# The app's history lives in the app repository; this one carries its tree. The API answers the one
+# number needed, and the token that reads that repository is already a secret here (the tree-sync job
+# uses the same one).
+DELTA=""
+if [ -n "${PH_APP_TOKEN:-}" ]; then
+  CMP=$(curl -sS --max-time 60 -H "Authorization: Bearer $PH_APP_TOKEN" \
+        "https://api.github.com/repos/mazensayed2006/phone-health/compare/${BASE_SHA}...${SRC}" 2>/dev/null)
+  DELTA=$(printf '%s' "$CMP" | python3 -c 'import json,sys
+try:
+    d=json.load(sys.stdin)
+except Exception:
+    print(""); raise SystemExit
+print(d.get("total_commits", ""))' 2>/dev/null)
+fi
+if [ -z "$DELTA" ]; then
+  # a checkout that does carry the app's history can answer it without the API
+  if git -C "$REPO" cat-file -e "$BASE_SHA" 2>/dev/null; then
+    DELTA=$(git -C "$REPO" rev-list --count "$BASE_SHA..$SRC" 2>/dev/null || echo "")
   fi
-  tok=$(curl -sS --max-time 60 -X POST "$BASE/api/login" -H 'content-type: application/json' \
-        --data-binary "$(json_creds "$u" "$p")" 2>/dev/null | token_of)
-  if [ -z "$tok" ]; then
-    echo "version: FAILED - the account in PH_CI_USER does not sign in to $BASE, so the record cannot be read"
-    return 1
-  fi
-  printf '%s' "$tok"
-}
+fi
+[ -n "$DELTA" ] || { echo "version: FAILED - the commits between $BASE_SHA and $SRC could not be counted"; exit 1; }
 
-REC_CODE=0; REC_NAME=""
-TOK=$(get_token) || exit 1
-[ -n "$TOK" ] || { echo "version: FAILED - no session could be made, so the record cannot be read"; exit 1; }
-HTTP=$(curl -sS --max-time 60 -o /tmp/record.json -w '%{http_code}' -H "Authorization: Bearer $TOK" "$BASE/api/update") \
-  || { echo "version: FAILED - GET $BASE/api/update did not answer"; exit 1; }
-case "$HTTP" in
-  200) REC_CODE=$(python3 -c 'import json;print(int(json.load(open("/tmp/record.json")).get("versionCode") or 0))' 2>/dev/null || echo 0)
-       REC_NAME=$(python3 -c 'import json;print(json.load(open("/tmp/record.json")).get("versionName") or "")' 2>/dev/null || echo "")
-       echo "version: the record is $REC_NAME ($REC_CODE)" ;;
-  404) echo "version: the record is empty (404 no_build), so the file is the base" ;;
-  *)   echo "version: FAILED - GET $BASE/api/update answered HTTP $HTTP"; exit 1 ;;
-esac
+NEXT_CODE=$((BASE_CODE + DELTA))
+NAME_TAIL=$((2 + DELTA))
+NEXT_NAME="1.4.${NAME_TAIL}"
 
-FILE_CODE=$(sed -n 's/^VERSION_CODE=//p' "$REPO/android/version.properties" | head -1)
-FILE_NAME=$(sed -n 's/^VERSION_NAME=//p' "$REPO/android/version.properties" | head -1)
+if [ "$NEXT_CODE" -le "$BASE_CODE" ]; then
+  echo "version: FAILED - $SRC is $DELTA commits from $BASE_SHA, so the number is $NEXT_CODE, which is not above ${BASE_NAME} (${BASE_CODE})"
+  exit 1
+fi
+python3 - "$NEXT_NAME" "$BASE_NAME" <<'PYNAME' || { echo "version: FAILED - the computed name $NEXT_NAME is not above $BASE_NAME"; exit 1; }
+import sys
+a = tuple(int(x) for x in sys.argv[1].split('.'))
+b = tuple(int(x) for x in sys.argv[2].split('.'))
+raise SystemExit(0 if a > b else 1)
+PYNAME
 
-COMPUTED=$(python3 - "$REC_CODE" "$REC_NAME" "${FILE_CODE:-0}" "$FILE_NAME" <<'PYV'
-import re, sys
-rec_code = int(sys.argv[1] or 0); rec_name = sys.argv[2] or ''
-file_code = int(sys.argv[3] or 0); file_name = sys.argv[4] or ''
-def parse(n):
-    n = re.sub(r'-.*$', '', (n or '').strip())
-    m = re.match(r'^(\d+)\.(\d+)\.(\d+)$', n)
-    return tuple(int(x) for x in m.groups()) if m else None
-base = parse(rec_name) or parse(file_name)
-if base is None:
-    print('FAIL no usable version name in the record (%r) or the file (%r)' % (rec_name, file_name))
-    raise SystemExit(1)
-name = '%d.%d.%d' % (base[0], base[1], base[2] + 1)
-code = max(rec_code, file_code) + 1
-if code <= rec_code or code <= file_code:
-    print('FAIL the computed versionCode %d is not above the record (%d) and the file (%d)' % (code, rec_code, file_code))
-    raise SystemExit(1)
-if parse(rec_name) and parse(name) <= parse(rec_name):
-    print('FAIL the computed versionName %s is not above the record (%s)' % (name, rec_name))
-    raise SystemExit(1)
-print('%d %s' % (code, name))
-PYV
-) || { echo "version: FAILED - $COMPUTED"; exit 1; }
-
-NEXT_CODE=${COMPUTED%% *}
-NEXT_NAME=${COMPUTED#* }
 printf 'VERSION_CODE=%s\nVERSION_NAME=%s\n' "$NEXT_CODE" "$NEXT_NAME" > "$REPO/android/version.properties"
-echo "version: $NEXT_NAME ($NEXT_CODE) - the record was ${REC_NAME:-none} (${REC_CODE:-0}), the file was ${FILE_NAME:-none} (${FILE_CODE:-0})"
+echo "version: $NEXT_NAME ($NEXT_CODE) - $SRC is $DELTA commits from $BASE_SHA, and ${BASE_NAME} (${BASE_CODE}) is the base"
 
 # --- the build ---------------------------------------------------------------
 echo "building: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD)"
