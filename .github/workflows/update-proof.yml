@@ -90,21 +90,28 @@ jobs:
           "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" >/dev/null
           echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n phu -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
           echo "SDK=$SDK" >> "$GITHUB_ENV"
-          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          echo "PATH=$SDK/platform-tools:$SDK/emulator:$PATH" >> "$GITHUB_ENV"
 
       - name: Boot the emulator with a writable system
         run: |
           set -euo pipefail
-          nohup "$SDK/emulator/emulator" -avd phu -no-window -no-audio -no-boot-anim \
-            -no-snapshot -gpu swiftshader_indirect -writable-system > /tmp/emulator.log 2>&1 &
-          adb wait-for-device
+          # A WAIT WITH NO BOUND IS A HANG. On 30/12 this step sat in `adb wait-for-device` for 38
+          # minutes with a dead emulator and nothing to read, because that call has no timeout and
+          # the log only arrives after the job ends. The wait is bounded now, the port is named, and
+          # the emulator's own log is printed the moment boot does not come up.
+          nohup "$SDK/emulator/emulator" -avd phu -port 5554 -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -writable-system -wipe-data > /tmp/emulator.log 2>&1 &
+          if ! timeout 180 adb -s emulator-5554 wait-for-device; then
+            echo "::error::no device came up in 180s"; adb devices; tail -60 /tmp/emulator.log; exit 1
+          fi
           for i in $(seq 1 90); do
-            [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
-            sleep 5
+            BOOT=$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            [ "$BOOT" = "1" ] && { echo "booted after $((i*4))s"; break; }
+            sleep 4
           done
-          BOOT=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
-          [ "$BOOT" = "1" ] || { echo "::error::the emulator did not boot"; tail -40 /tmp/emulator.log; exit 1; }
-          echo "boot_completed=$BOOT"
+          if [ "$BOOT" != "1" ]; then
+            echo "::error::the emulator did not finish booting"; adb devices; tail -60 /tmp/emulator.log; exit 1
+          fi
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
