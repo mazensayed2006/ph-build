@@ -91,12 +91,12 @@ class HarnessTearDown : TestRule {
     }
     if (left.isNotEmpty()) {
       println("HARNESS_LEFT_BEHIND " + description.methodName + " -> " + left.take(12).joinToString(","))
-      for (f in left) {
-        try {
-          dir.walkTopDown().filter { it.isFile && it.name == f }.forEach { it.delete() }
-        } catch (ignored: Throwable) {
-        }
-      }
     }
+    /* NOT DELETED, AND THAT IS THE FIX. The first version of this rule deleted the leftovers, and the
+       next run died with `java.nio.file.NoSuchFileException: /tmp/robolectric-MediaTransferStateTest_...
+       /com.devicehealth.app-dataDir` (run 52768310129): Robolectric's own teardown walks that directory
+       and does not expect a test to have emptied it underneath it. The crash the rule exists for was an
+       open database, and closing the store is what fixed it - the listing is the evidence for the next
+       one. A rule that removes files to stop a complaint about files is the same mistake as a sleep. */
   }
 }
