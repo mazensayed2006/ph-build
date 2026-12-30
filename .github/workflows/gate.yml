@@ -163,7 +163,7 @@ jobs:
     # 29/12's 503 wait stayed out of a build while being green elsewhere; this makes that state red.
     # Only a build/** branch is a tree; the other branches are the app itself, so there is nothing to
     # compare them to and this job does not judge them.
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/build/')
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/build/')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -280,7 +280,10 @@ jobs:
             # classpath, and the retry fired fifteen seconds later, inside the same rate-limit window,
             # and got 429 again. The pause is what makes the one retry QA asked for mean anything. It is
             # still ONE retry: the rule is retry-once, and the count in the verdict stays the rule's.
-            dep429=$(grep -c '429 Too Many Requests' /tmp/unit.log || true)
+            # the wording Gradle actually prints is 'Received status code 429 from server: Too Many
+            # Requests'. The first version of this line matched the phrase without 'status code', so it
+            # counted zero on a run that was a 429, skipped the pause, and the retry hit the same wall.
+            dep429=$(grep -cE 'status code 429|429 Too Many Requests' /tmp/unit.log || true)
             echo "DEPENDENCY_429=$dep429 (a dependency host rate-limit, not a test result)"
             if [ "$dep429" -gt 0 ]; then
               echo "===== waiting 240s for the dependency host's rate-limit window before the one retry ====="
@@ -343,7 +346,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      SOURCE_SHA: 9ec534cf9da2fb8af5f781c7ef5de66427803313
+      SOURCE_SHA: 6c34e67fbb80e5470e0ed69b1c9c9f415eca4106
     steps:
       - uses: actions/checkout@v4
 

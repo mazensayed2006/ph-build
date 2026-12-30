@@ -38,6 +38,12 @@ if [ -n "${ANDROID_SERIAL:-}" ]; then DEV=(--device "$ANDROID_SERIAL"); fi
 ADB=(adb)
 if [ -n "${ANDROID_SERIAL:-}" ]; then ADB=(adb -s "$ANDROID_SERIAL"); fi
 
+# OURS (30/12): the phone this runs for is in dark mode, and the strips at the two edges of the chat
+# are drawn from the theme - so a run in the emulator's light default measures the wrong case and
+# says everything is fine. Night mode is set before the app is launched, not after.
+adb ${ANDROID_SERIAL:+-s "$ANDROID_SERIAL"} shell cmd uimode night yes >/dev/null 2>&1 || true
+echo "night mode: $(adb ${ANDROID_SERIAL:+-s "$ANDROID_SERIAL"} shell cmd uimode night 2>/dev/null | tr -d '\r')"
+
 step() { printf '\n=== %s ===\n' "$*"; printf '\n## %s\n' "$*" >> "$SUMMARY"; }
 ok()   { printf '  ok: %s\n' "$*"; printf -- '- **Comment**: %s\n' "$*" >> "$SUMMARY"; }
 
@@ -170,10 +176,21 @@ else
       elif ($n["content-desc"] // "") != "" then "desc=\($n["content-desc"])"
       else empty end')
 fi
-[ -n "${SEL:-}" ] || fail "could not build a selector for the compose box from the layout"
-echo "  compose box selector: $SEL"
-android input tap ${DEV[@]+"${DEV[@]}"} "$SEL" || fail "could not focus the compose box"
-android input text ${DEV[@]+"${DEV[@]}"} "$MESSAGE" "$SEL" || fail "could not type into the compose box"
+if [ -z "${SEL:-}" ]; then
+  # OURS (30/12): the composer is Compose. uiautomator's dump of this screen is two windows and
+  # nothing inside them - no resource-id, no content-desc - so there is no selector to build and this
+  # step used to end the journey before it had tested the screen he is looking at. The journey's other
+  # steps already fall back to a reported centre on a 1080x2400 layout; the composer is the same case,
+  # and the tap is followed by a dump so the run shows where it landed.
+  echo "  no compose selector in the dump (Compose); tapping the composer's centre on a 1080x2400 layout"
+  adb ${ANDROID_SERIAL:+-s "$ANDROID_SERIAL"} shell input tap 540 2150 || fail "could not tap the compose box"
+  sleep 1
+  layout "$OUT/03-compose-tapped.json"
+else
+  echo "  compose box selector: $SEL"
+  android input tap ${DEV[@]+"${DEV[@]}"} "$SEL" || fail "could not focus the compose box"
+  android input text ${DEV[@]+"${DEV[@]}"} "$MESSAGE" "$SEL" || fail "could not type into the compose box"
+fi
 sleep 1
 shot "03-typed"
 

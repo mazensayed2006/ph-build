@@ -70,6 +70,15 @@ elif mode == "mask":
     if changed:
         tree.write(path, encoding="utf-8", xml_declaration=True)
     print(changed)
+elif mode == "filled":
+    # THE LENGTH OF EACH EDITABLE FIELD, NEVER THE TEXT. A setup step that types a password and then
+    # submits has to be able to say whether the typing landed at all; the length answers that, and a
+    # length is safe in a public run log where the text is not.
+    boxes = [n for n in nodes if n.get("class") == "android.widget.EditText"]
+    if not boxes:
+        print("none")
+    else:
+        print(" ".join("%d:%d" % (i, len((n.get("text") or ""))) for i, n in enumerate(boxes)))
 elif mode == "find":
     needle = arg.lower()
     for n in nodes:
