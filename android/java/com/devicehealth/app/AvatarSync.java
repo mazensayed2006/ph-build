@@ -3,6 +3,13 @@ package com.devicehealth.app;
 import android.content.Context;
 import android.util.Log;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+
 import org.json.JSONObject;
 import org.signal.core.models.recipients.RecipientId;
 import org.thoughtcrime.securesms.profiles.AvatarHelper;
@@ -42,6 +49,10 @@ final class AvatarSync {
        the account holds now. */
     private static final String PREFS = "ph";
     private static final String KEY_SELF = "self_avatar_key";
+    /* the picture this phone has already re-sealed for the other phone, so the move runs once */
+    private static final String KEY_MIGRATED = "self_avatar_migrated";
+    /* one retry, not a loop: the store can still be opening when the launch pass runs */
+    private static final long SELF_RETRY_MS = 5000L;
 
     private AvatarSync() {}
 
@@ -96,6 +107,13 @@ final class AvatarSync {
                 + " peer=" + (peerKey.length() == 0 ? "none" : peerKey));
 
         self(app, token, mineKey);
+        /* OURS: A PICTURE SEALED BEFORE THE CONVERSATION KEY COULD ONLY EVER BE SEEN ON THIS PHONE.
+           The first format kept its key in this install and nowhere else (`AvatarSeal.seal`), so a
+           phone that signed in later downloaded the bytes and could not open them - a letter for
+           good, with nothing to fetch that would fix it. The repair runs on the one phone that can
+           read the picture: it opens the old body with its own key, seals it again with the
+           conversation key and points the account at the new copy, which both phones can open. */
+        migrateOldFormat(app, token, mineKey);
         /* the other phone's picture, through the one reader that already knows how to open, write
            and clear it; an empty key is answered there, in the words the chat open uses */
         PeerAvatar.refreshWithKey(app, peerKey, peerJson != null);
@@ -111,8 +129,18 @@ final class AvatarSync {
             id = null;
         }
         if (id == null || id.isUnknown()) {
+            /* ONE RETRY, NOT A LOOP. At launch this pass starts while the store is still opening
+               (`STORE_WAIT_MS` above is a ceiling, not a promise), and a first launch on a new phone
+               is the slowest one there is - so the identity is asked for once more after a pause
+               instead of losing the picture until the next launch. */
             diag(app, "self", "no-identity");
-            return;
+            try { Thread.sleep(SELF_RETRY_MS); } catch (Throwable t) { return; }
+            try { id = Recipient.self().getId(); } catch (Throwable t) { id = null; }
+            if (id == null || id.isUnknown()) {
+                diag(app, "self", "no-identity:retried");
+                return;
+            }
+            diag(app, "self", "identity:retried");
         }
 
         final int onDisk = NativeAvatars.readBack(app, id);
@@ -164,6 +192,121 @@ final class AvatarSync {
         /* the key is remembered only for a picture this phone can actually draw: the bytes AND the
            pointer that makes every screen look at it */
         if (wrote > 0 && NativeAvatars.pointerSet(app, id)) rememberSelfKey(app, key);
+    }
+
+    /**
+     * OURS: THE PICTURE THAT ONLY THIS PHONE COULD OPEN, MADE READABLE FOR THE OTHER ONE.
+     *
+     * `AvatarSeal.seal` (the first format, `PHA1`) sealed the JPEG with a random key that is kept in
+     * this install's private prefs and is never sent anywhere. That was fine while the only reader
+     * was the phone that wrote it; the moment a second device signs in it is a permanent letter,
+     * because the bytes come down and nothing anywhere holds the key. Publishing uses the
+     * conversation key now (`sealForPeer`, `PHA2`), so this only ever has to run for a picture set
+     * before that change - once, on the phone that still has the key.
+     *
+     * The order is the whole safety of it: fetch, open with the local key, re-seal, upload, point
+     * the account, and only then download the new copy and open it again. The local key is never
+     * cleared - not here, not on success - so a move that fails at any step leaves the phone exactly
+     * as it was, and the next launch tries once more. A phone that has already moved says so and
+     * does nothing.
+     */
+    private static void migrateOldFormat(Context app, String token, String key) {
+        if (key == null || key.length() == 0) return;
+        /* no local key for this picture means it was not sealed by this install: either it is
+           already the conversation-key format (nothing to do) or it belongs to another phone */
+        if (AvatarSeal.keyFor(app, key).length() == 0) return;
+        if (key.equals(migratedKey(app))) {
+            diag(app, "migrate", "skipped:done");
+            return;
+        }
+        diag(app, "migrate", "start:" + key);
+        final byte[] body = fetchRaw(app, token, key);
+        if (body == null || body.length == 0) {
+            diag(app, "migrate", "failed:fetch");
+            return;
+        }
+        if (!AvatarSeal.isLocalSealed(body)) {
+            diag(app, "migrate", "skipped:not-ours:" + (AvatarSeal.isPeerSealed(body) ? "peer" : "plain"));
+            return;
+        }
+        final byte[] jpeg = AvatarSeal.open(app, key, body);
+        if (jpeg == null || jpeg.length == 0) {
+            diag(app, "migrate", "failed:open");
+            return;
+        }
+        final AvatarSeal.Sealed sealed = AvatarSeal.sealForPeer(app, jpeg);
+        if (sealed == null) {
+            /* no conversation key yet: the picture is not lost, it waits for the same thing every
+               other file waits for, and the next launch tries again */
+            diag(app, "migrate", "failed:no-conversation-key");
+            return;
+        }
+        final NativeProfile.Result up = NativeProfile.upload(token, sealed.bytes, "avatar.enc",
+                "application/octet-stream");
+        final String moved = (up != null && up.kind == NativeProfile.OK && up.json != null)
+                ? up.json.optString("key", "") : "";
+        if (moved.length() == 0) {
+            diag(app, "migrate", "failed:upload");
+            return;
+        }
+        final NativeProfile.Result set = NativeProfile.avatar(token, moved);
+        if (set == null || set.kind != NativeProfile.OK) {
+            diag(app, "migrate", "failed:point");
+            return;
+        }
+        /* THE READ-BACK IS THE PROOF. The account now names a copy this phone must be able to open
+           from the conversation key alone - if it cannot, the move is not recorded and the old
+           picture stays where it was, still working on this phone. */
+        final byte[] back = fetchRaw(app, token, moved);
+        final byte[] opened = back == null ? null : AvatarSeal.open(app, moved, back);
+        if (opened == null || opened.length != jpeg.length) {
+            diag(app, "migrate", "failed:readback");
+            return;
+        }
+        rememberMigrated(app, key);
+        diag(app, "migrate", "ok:" + key + "->" + moved);
+    }
+
+    /** The bytes as the worker holds them, before anything tries to open them. */
+    private static byte[] fetchRaw(Context app, String token, String key) {
+        HttpURLConnection c = null;
+        try {
+            URL u = new URL(Endpoints.BASE + "api/media/" + URLEncoder.encode(key, "UTF-8")
+                    + "?t=" + URLEncoder.encode(token == null ? "" : token, "UTF-8"));
+            c = (HttpURLConnection) u.openConnection();
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(60000);
+            final InputStream in = c.getInputStream();
+            try {
+                final ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                final byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+                return bos.toByteArray();
+            } finally {
+                try { in.close(); } catch (Exception e) {}
+            }
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (c != null) { try { c.disconnect(); } catch (Exception e) {} }
+        }
+    }
+
+    private static String migratedKey(Context app) {
+        try {
+            return prefs(app).getString(KEY_MIGRATED, "");
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
+    private static void rememberMigrated(Context app, String key) {
+        try {
+            prefs(app).edit().putString(KEY_MIGRATED, key == null ? "" : key).apply();
+        } catch (Throwable t) {
+            /* the account points at the readable copy; the note is the only thing lost */
+        }
     }
 
     /* the account key whose bytes this phone wrote into its own row */

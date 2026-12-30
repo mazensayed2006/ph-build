@@ -32,9 +32,14 @@ class UploadState(
     val messageId: Long = 0L,
     val reason: AttachmentException.Reason? = null
 ) {
-    enum class State { WAITING, SENDING, UPLOADING, DONE, FAILED, CANCELLED }
+    enum class State { WAITING, SENDING, UPLOADING, DONE, FAILED, CANCELLED, UNCONFIRMED }
 
     val percent: Int get() = if (total <= 0) 0 else ((sent * 100) / total).toInt().coerceIn(0, 100)
-    val finished: Boolean get() = state == State.DONE || state == State.CANCELLED
-    val canRetry: Boolean get() = state == State.FAILED
+
+    /* UNCONFIRMED is a finished attempt, not a failure: the row exists, the file may be up, and the
+       one thing nobody has is the answer. It stops here the way DONE does, so nothing rotates. */
+    val finished: Boolean
+      get() = state == State.DONE || state == State.CANCELLED || state == State.UNCONFIRMED
+
+    val canRetry: Boolean get() = state == State.FAILED || state == State.UNCONFIRMED
 }
