@@ -59,6 +59,20 @@ start_stub(){ # $1 = extra env assignments, e.g. "STUB_TRUNCATE=1000000"
   # shellcheck disable=SC2086
   echo $! > /tmp/stub.pid
   sleep 2
+  # RUN 52815466258: "listen EADDRINUSE: address already in use 0.0.0.0:443" on a job that had not
+  # started a stub yet - something else on the runner held the port. Free it and try once more
+  # instead of failing a twelve-minute proof on a port that is not ours.
+  if ! grep -q "update stub on" /tmp/update-stub.out && grep -q "EADDRINUSE" /tmp/update-stub.out; then
+    echo "  port 443 was taken by something else; freeing it and starting the stub again"
+    (sudo fuser -k 443/tcp 2>/dev/null || sudo lsof -ti :443 2>/dev/null | xargs -r sudo kill) || true
+    sleep 3
+    env STUB_TLS_KEY="$CERTDIR/leaf.key" STUB_TLS_CERT="$CERTDIR/leaf.pem" STUB_APK="$APK" \
+        STUB_LOG="$STUB_LOG" STUB_PORT=443 $1 \
+        node "$HERE/update-stub.mjs" > /tmp/update-stub.out 2>&1 &
+    # shellcheck disable=SC2086
+    echo $! > /tmp/stub.pid
+    sleep 2
+  fi
   grep -q "update stub on" /tmp/update-stub.out || { echo "FAIL the stub did not start:"; sed 's/^/  /' /tmp/update-stub.out; return 1; }
   echo "stub up: $(head -1 /tmp/update-stub.out)"
 }

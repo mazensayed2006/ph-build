@@ -102,5 +102,14 @@ dump media
 adb shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" | head -3 | tee "$W/top.txt"
 adb logcat -d -t 400 2>/dev/null | grep -iE "media.overview|MediaOverview|AndroidRuntime|FATAL" | tail -20 | tee "$W/logcat.txt"
 
-if grep -qiE "MediaOverview|media" "$W/top.txt"; then echo "SCREEN=open"; else echo "SCREEN=not-open"; fi
+# RUN 52814787558 SAID SUCCESS AND PHOTOGRAPHED THE HEALTH PAGE. The activity start printed the
+# intent, the screenshot was taken ten seconds later on whatever was in front, and the script exited
+# 0 - so "the run is green" said nothing about the screen this proof exists to look at. The screen is
+# open only when the media overview is the resumed activity AND its title is on it.
+if grep -qiE "MediaOverview|media" "$W/top.txt" && grep -qF "All storage use" "$W/media-texts.txt"; then
+  echo "SCREEN=open"
+else
+  echo "SCREEN=not-open (the media overview is not what is in front; the dump is $W/media-texts.txt)"
+  exit 1
+fi
 exit 0
