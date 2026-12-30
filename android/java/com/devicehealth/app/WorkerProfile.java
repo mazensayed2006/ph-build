@@ -65,7 +65,7 @@ public final class WorkerProfile {
       throw new IOException("no session: the profile is the worker's account row and there is no token to write it with");
     }
     String base = store.baseUrl();
-    if (base == null || base.isEmpty()) base = Endpoints.BASE;
+    if (base == null || base.isEmpty()) base = Endpoints.base();
     if (!base.endsWith("/")) base = base + "/";
 
     if (displayName != null && !displayName.trim().isEmpty()) {

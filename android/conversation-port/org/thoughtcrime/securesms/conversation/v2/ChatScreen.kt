@@ -131,13 +131,13 @@ fun ChatScreen(
         .background(Color(scrims.statusBarColor))
     )
 
-    Box(
-      modifier = Modifier
-        .align(Alignment.BottomCenter)
-        .fillMaxWidth()
-        .windowInsetsBottomHeight(WindowInsets.navigationBarsCompat)
-        .background(Color(scrims.navigationBarColor))
-    )
+    /* OURS (30/12): the bottom strip is GONE, not recoloured. He asked for the remainder to be
+       removed so the conversation background runs to the last edge, with the composer floating above
+       it - a band painted in any colour is still a band. What used to fill this inset was
+       `scrims.navigationBarColor`, which is `signal_colorBackground` and therefore near-white on a
+       light system theme, over a conversation that is dark either way. The navigation bar itself is
+       transparent (ConversationActivity and the host's theme), so the wallpaper and the chat
+       background now reach the bottom edge underneath the inset. */
 
     KeyboardSheetScaffold(
       controller = controller,

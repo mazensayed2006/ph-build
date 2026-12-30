@@ -274,29 +274,60 @@ object KeyCarrier {
        *   - nothing is published: making one breaks nothing, and this phone owns the pair;
        *   - the worker could not be asked: nothing is made on a guess, and the screen asks the
        *     person - the one case where "make a new key" is offered without knowing. */
-      when (publishedKeyState(app)) {
-        1 -> {
-          Trace.mark("identity.adopted source=none reason=published-key")
-          return "needs-code"
-        }
-        0 -> {
-          Trace.mark("identity.minted reason=no-published-key")
-          try {
-            IdentityKey.publicB64(app)
-          } catch (t: Throwable) {
-            Trace.fail("identity.mint", t)
-            return "failed"
-          }
-          if (!hasIdentity(app)) return "failed"
-        }
-        else -> {
-          Trace.mark("identity.minted reason=unknown")
-          return "no-identity"
-        }
-      }
+      val verdict = decideWithoutIdentity(
+        hasIdentity = { hasIdentity(app) },
+        publishedKeyState = { publishedKeyState(app) },
+        mint = { mintIdentity(app) }
+      )
+      if (verdict != MINTED) return verdict
     }
     return ensureUploaded(context)
   }
+
+  /**
+   * OURS: the decision a phone with no identity takes, with its three inputs handed in.
+   *
+   * The three reads are passed as lambdas for one reason: the window between them is the defect this
+   * function exists to close, and a window can only be tested if the test can decide when each read
+   * happens. See `IdentityDecisionTest`, which drives the interleave deterministically.
+   */
+  internal fun decideWithoutIdentity(
+    hasIdentity: () -> Boolean,
+    publishedKeyState: () -> Int,
+    mint: () -> Boolean
+  ): String {
+    return when (publishedKeyState()) {
+      1 -> {
+        Trace.mark("identity.adopted source=none reason=published-key")
+        NEEDS_CODE
+      }
+      0 -> {
+        Trace.mark("identity.minted reason=no-published-key")
+        if (mint()) MINTED else FAILED
+      }
+      else -> {
+        Trace.mark("identity.minted reason=unknown")
+        NO_IDENTITY
+      }
+    }
+  }
+
+  /** The mint, as the decision needs it: true only when this phone holds an identity afterwards. */
+  private fun mintIdentity(app: android.content.Context): Boolean {
+    return try {
+      IdentityKey.publicB64(app)
+      hasIdentity(app)
+    } catch (t: Throwable) {
+      Trace.fail("identity.mint", t)
+      false
+    }
+  }
+
+  /* The decision's answers, named once: an object is already a singleton, so these sit in it. */
+  const val MINTED = "minted"
+  const val NEEDS_CODE = "needs-code"
+  const val NO_IDENTITY = "no-identity"
+  const val FAILED = "failed"
 
   /**
    * OURS: Signal's account identity, before anything in this app reads it.
@@ -334,11 +365,34 @@ object KeyCarrier {
    * key and older messages will not open on it, and only then is one made. `IdentityKey.publicB64`
    * is what makes the pair (IdentityKey.make); the publish follows in NativeLogin.saveSession, and
    * the envelope written below is sealed around the new key.
+   *
+   * OURS, and the reason this is not one line: A NEW KEY IS MADE ONLY WHEN THE ACCOUNT IS KNOWN TO
+   * HAVE NONE. The dialog is offered when `settle()` could not ask the worker, so a network blip at
+   * sign-in put a primary button in front of a person whose account may well have a key - and this
+   * call then minted and published over it, which is the 27/12 re-mint with a smaller window. So the
+   * question is asked again here, as a real request (`publishedKeyState` opens its own connection and
+   * keeps nothing):
+   *   - 1, the other phone has a published key: mint nothing, and answer `needs-code` so the screen
+   *     says what the account screen's restore row does;
+   *   - 0, nothing published: the pair is this phone's to make, which is the case this exists for;
+   *   - -1, still cannot ask: mint nothing, and say `unknown`. A key made on a guess is the failure
+   *     this whole path is about.
    */
   fun settleWithNewKey(context: Context): String {
     val app = context.applicationContext
     ensureAccountIdentity(app)
     if (!hasIdentity(app)) {
+      when (publishedKeyState(app)) {
+        1 -> {
+          Trace.mark("identity.mint.refused reason=published-key")
+          return "needs-code"
+        }
+        0 -> { /* nothing published: the pair is this phone's to make */ }
+        else -> {
+          Trace.mark("identity.mint.refused reason=unknown")
+          return "unknown"
+        }
+      }
       try {
         IdentityKey.publicB64(app)
         Trace.mark("carrier.minted")
@@ -349,12 +403,6 @@ object KeyCarrier {
       }
     }
     return ensureUploaded(context)
-  }
-
-  /** The account screen's row: put this phone's key where a restore can find it. */
-  fun publish(context: Context): Boolean {
-    val result = settle(context)
-    return result == "ok" || result == "present"
   }
 
   /**
