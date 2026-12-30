@@ -96,7 +96,10 @@ def registered_exclusions():
 
     An exclusion that is not written down is indistinguishable from a test that was deleted, and the
     two are not the same thing: one is a known limit, the other is a forgotten question."""
-    path = 'ci/excluded-tests.txt'
+    # RELATIVE TO THIS FILE, NOT TO THE CALLER'S DIRECTORY. The gate runs this script by absolute
+    # path from inside android/, so a bare 'ci/...' resolved to nothing and the registry read as
+    # empty: gate 52837100456 printed `EXCLUDED: 0 (none)` with the file right there in the tree.
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'excluded-tests.txt')
     out = {}
     try:
         with open(path, encoding='utf-8') as f:
