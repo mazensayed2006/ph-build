@@ -1,0 +1,32 @@
+name: read the feed
+
+# OURS: one read of the production feed, from CI, where the diag key is a secret. Read-only - it makes
+# one GET and prints rows. No deploy, no write, no key in a log.
+on:
+  workflow_dispatch:
+    inputs:
+      filter:
+        description: 'jq filter over .rows (empty: stalls and slow main-thread marks)'
+        required: false
+        type: string
+      limit:
+        description: 'how many rows to ask for'
+        required: false
+        default: '400'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: the feed
+        env:
+          DIAG_KEY: ${{ secrets.DIAG_KEY }}
+          PH_FEED_FILTER: ${{ inputs.filter }}
+          PH_FEED_LIMIT: ${{ inputs.limit }}
+        run: bash ci/read-feed.sh
