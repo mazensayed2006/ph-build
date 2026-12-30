@@ -126,6 +126,7 @@ if "$ADB" shell "[ -d $APEXCACERTS ] && echo yes" | grep -q yes; then
   [ "$MOUNTED" = "yes" ] || try_mount "mount -o bind /data/local/tmp/cacerts $APEXCACERTS"
   if [ "$MOUNTED" != "yes" ]; then
     echo "  apex: none took; turning SELinux permissive and trying the two that failed"
+    SELINUX_OFF=yes
     "$ADB" shell "setenforce 0; getenforce" 2>&1 | sed 's/^/  apex: selinux: /'
     try_mount "mount -t tmpfs tmpfs $APEXCACERTS && cp /data/local/tmp/cacerts/* $APEXCACERTS/"
     [ "$MOUNTED" = "yes" ] || try_mount "mount -o bind /data/local/tmp/cacerts $APEXCACERTS"
@@ -137,6 +138,19 @@ if "$ADB" shell "[ -d $APEXCACERTS ] && echo yes" | grep -q yes; then
     exit 1
   fi
   echo "  apex: $(basename "$HASHED") is in $APEXCACERTS"
+  # PUT SELINUX BACK (verdict on 8f71f868, 30/12). The permissive mode above was a last
+  # resort for the mount; leaving it on means every step after this one - install, sign-in,
+  # the update check - runs on a phone with SELinux off, and a success there could be the
+  # absence of a denial rather than the absence of the fault. The mode is restored here, and
+  # the mode is read back: a phone that stayed permissive fails the proof.
+  if [ "${SELINUX_OFF:-no}" = "yes" ]; then
+    "$ADB" shell "setenforce 1; getenforce" 2>&1 | sed 's/^/  apex: selinux restored: /'
+    MODE=$("$ADB" shell getenforce 2>/dev/null | tr -d '\r')
+    case "$MODE" in
+      Enforcing) : ;;
+      *) echo "FAIL SELinux is $MODE after the APEX mount; every step below would be measured on a permissive phone"; exit 1 ;;
+    esac
+  fi
   # THE FRAMEWORK HAS TO RESTART, AND THE REASON IS NAMESPACES.
   #
   # RUN 52823838135 removed the restart and the install then worked ("install: Success") - and the

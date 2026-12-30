@@ -129,6 +129,18 @@ install_apk(){
   return 1
 }
 install_apk || { echo "FAIL the APK did not install (the installer's answer is above)"; exit 1; }
+# THE PROOF MUST SAY WHICH VERSION IT INSTALLED (verdict on 8f71f868, 30/12).
+# "install: Success" is the installer's word for the transaction, not the version that landed: a build
+# that installed but was not the build under test would have passed every step below. The number comes
+# from the package manager's own record, and no number is a failure, not a blank line.
+PKG=com.devicehealth.app
+VLINE=$("$ADB" shell "dumpsys package $PKG" 2>/dev/null | grep -m1 -E "versionCode=" )
+[ -n "$VLINE" ] || VLINE=$("$ADB" shell "pm path $PKG" 2>&1 | head -1)
+printf '%s\n' "$VLINE" | sed 's/^/  installed: /'
+case "$VLINE" in
+  *versionCode=*) : ;;
+  *) echo "FAIL the installed package did not report a versionCode; the proof cannot say what it installed"; exit 1 ;;
+esac
 echo "installed"
 export SETUP_SCRIPT="$HERE/setup-fresh-install.sh"
 PH_CI_USER="${PH_CI_USER:-}" PH_CI_PASS="${PH_CI_PASS:-}" bash "$HERE/setup-fresh-install.sh" > "$W/setup.txt" 2>&1
