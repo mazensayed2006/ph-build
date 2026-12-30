@@ -100,12 +100,16 @@ jobs:
           DEP=$(python3 -c "import sys;sys.path.insert(0,'ph/deployed/tools');import module_hash;print(module_hash.new_dep())")
           echo "DEP=$DEP" >> "$GITHUB_ENV"
           echo "this upload's dep: $DEP (written into the copy, not the repo)"
-          python3 -c "import sys;sys.path.insert(0,'ph/deployed/tools');import module_hash;open('/tmp/upload-api.js','wb').write(module_hash.with_dep(open('ph/deployed/api.js','rb').read(), sys.argv[1]))" "$DEP"
+          # THE PART HAS TO BE CALLED api.js TOO. Cloudflare resolves main_module against the uploaded
+          # part's own filename, so a copy called upload-api.js is refused with "No such module: api.js"
+          # and nothing is deployed. A directory per upload keeps the name the metadata asks for.
+          mkdir -p /tmp/upload
+          python3 -c "import sys;sys.path.insert(0,'ph/deployed/tools');import module_hash;open('/tmp/upload/api.js','wb').write(module_hash.with_dep(open('ph/deployed/api.js','rb').read(), sys.argv[1]))" "$DEP"
           echo "the repo file is untouched: $(git -C ph status --porcelain -- deployed/api.js | wc -l) changes"
           CODE=$(curl -sS -o /tmp/upload.json -w '%{http_code}' -X PUT \
             -H "Authorization: Bearer $CF" \
             -F 'metadata=@/tmp/meta.json;type=application/json' \
-            -F 'api.js=@/tmp/upload-api.js;type=application/javascript+module' \
+            -F 'api.js=@/tmp/upload/api.js;type=application/javascript+module' \
             -F 'webauthn.mjs=@ph/deployed/webauthn.mjs;type=application/javascript+module' \
             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER")
           echo "PUT script -> HTTP $CODE"
