@@ -304,6 +304,19 @@ jobs:
             echo "===== the tail of the log ====="
             tail -n 80 /tmp/unit.log
           fi
+          # THE DEAD WORKER'S OWN WORDS. A crash with no class named is a red that tells you to look
+          # somewhere, not where: the test worker's stderr is not in Gradle's console output, and the
+          # XML has no file for a class that died before it finished. Gradle writes the worker's
+          # output into its daemon log, so when a worker died this prints the lines around it and the
+          # artifact keeps the whole file.
+          if grep -q "finished with non-zero exit value" /tmp/unit.log; then
+            echo "===== the dead test worker's own output, from the Gradle daemon log ====="
+            for d in "$HOME"/.gradle/daemon/*/daemon-*.log; do
+              [ -f "$d" ] || continue
+              echo "--- $d"
+              grep -nE "Gradle Test Executor|FAILED|Exception|Error|exit value" "$d" | tail -n 60 || true
+            done
+          fi
           exit "$unit_verdict"
 
       - name: keep the log
@@ -311,7 +324,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unit-log
-          path: /tmp/unit.log
+          # the daemon log is where a dead test worker's own stderr goes; without it a crash names no
+          # class, which is what made 52249013161, 52251169629 and today's runs unreadable
+          path: |
+            /tmp/unit.log
+            ~/.gradle/daemon/*/daemon-*.log
           if-no-files-found: warn
 
   plan:
