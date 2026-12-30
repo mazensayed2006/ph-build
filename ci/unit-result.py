@@ -9,8 +9,11 @@ QA's restated condition (f), 29/12:
     retry is valid, the job takes the retry's colour and prints the invalid attempt as one line.
   * If the retry is also invalid, the job is red, named TRUNCATED, missing classes listed, marked
     infrastructure. That red blocks a merge because an incomplete suite is not evidence.
-  * The crash count is printed in every summary and never fails anything. There is no baseline.
-  * A crash attributable to a class inside the change's diff fails, and is named with the class.
+  * THE CRASH COUNT FAILS THE JOB (30/12). A thread that died during the suite is not a result: the
+    count used to be printed and never fail anything, which is a number that looks like evidence and
+    is not. There is no baseline, because a crash in one class can silently take the next one with
+    it. The lines that named the dead workers are printed, and the classes in the change's diff are
+    named when the crash can be attributed to one.
 
 Exit codes: 0 GREEN, 1 FAILED (assertions), 3 TRUNCATED (incomplete). Anything else is a bug here.
 """
@@ -75,6 +78,14 @@ def crashes(log='/tmp/unit.log'):
         return 0
 
 
+def crash_lines(log='/tmp/unit.log'):
+    try:
+        return [line.strip() for line in open(log, errors='ignore')
+                if 'finished with non-zero exit value' in line][:10]
+    except Exception:
+        return []
+
+
 def changed_sources():
     """Files touched by the commit(s) under test, best effort - used only to attribute a crash."""
     try:
@@ -96,7 +107,7 @@ def main(attempt):
         print('CLASS %-64s %d' % (cls, per[cls]))
     print('TESTS_RAN=%d TESTS_FAILED=%d TESTS_ERRORS=%d' % (ran, failed, errors))
     print('CLASSES=%d REPORTED=%d MISSING=%d' % (total, len(reported), len(missing)))
-    print('EXECUTOR_CRASHES=%d (printed, never fails)' % crash_count)
+    print('EXECUTOR_CRASHES=%d (a crash is a red suite: a thread that died is not a result)' % crash_count)
     print('EXCLUDED: none')
 
     # ZERO CLASSES IS NOT A GREEN. Gate 52614104744 compiled nothing - the build failed before the
@@ -118,6 +129,19 @@ def main(attempt):
         verdict, code = 'TRUNCATED', 3
     elif failed + errors > 0:
         verdict, code = 'FAILED', 1
+    elif crash_count > 0:
+        verdict, code = 'FAILED', 1
+        print('CRASHED: %d test workers died during the suite' % crash_count)
+        for line in crash_lines():
+            print('CRASH_LINE: ' + line[:300])
+        touched = changed_sources()
+        if touched:
+            named = sorted({t for t in touched
+                            if any(part in t for part in ('Test', 'test'))
+                            and any(t.split('/')[-1].split('.')[0] in line
+                                    for line in crash_lines())})
+            if named:
+                print('CRASH_IN_CHANGE: %s' % ', '.join(named[:10]))
     else:
         verdict, code = 'GREEN', 0
 
