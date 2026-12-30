@@ -90,6 +90,14 @@ echo "device back up with $(basename "$HASHED") in the system store and $HOST ->
 # app rebuilds its trust store. A full reboot would throw the tmpfs away, so the restart is a
 # framework stop/start, not a reboot.
 APEXCACERTS=/apex/com.android.conscrypt/cacerts
+# ROOT AGAIN, BECAUSE THE REBOOT TOOK IT AWAY. RUN 52817771858 printed the answer itself:
+# "apex: id: uid=2000(shell) ... context=u:r:shell:s0" - the shell was not root, so every mount came
+# back as "bad /etc/fstab" (toybox's message when it cannot even try), and setenforce answered
+# "Permission denied". adb root does not survive a reboot, and the CA reboot above is one.
+"$ADB" root >/dev/null 2>&1
+sleep 2
+wait_boot || true
+"$ADB" shell "id" 2>&1 | sed 's/^/  apex: who: /'
 if "$ADB" shell "[ -d $APEXCACERTS ] && echo yes" | grep -q yes; then
   echo "the system roots are in the APEX at $APEXCACERTS (android 14 and later); overlaying it"
   "$ADB" shell "rm -rf /data/local/tmp/cacerts && mkdir -p /data/local/tmp/cacerts \\
