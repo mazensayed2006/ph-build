@@ -137,24 +137,17 @@ if "$ADB" shell "[ -d $APEXCACERTS ] && echo yes" | grep -q yes; then
     exit 1
   fi
   echo "  apex: $(basename "$HASHED") is in $APEXCACERTS"
-  # every app's trust store was built when its process started, so the framework restarts - AND THE
-  # RESTART IS WAITED FOR. RUN 52819596442 restarted it and installed straight away: "cmd: Failure
-  # calling service package: Broken pipe (32)" three times, then "Can't find service: package" - the
-  # system server was still coming up. sys.boot_completed is not the signal (it stays 1 across a
-  # framework restart); the package service answering is.
-  "$ADB" shell "stop; sleep 2; start" >/dev/null 2>&1
-  UP=no
-  for i in $(seq 1 60); do
-    sleep 5
-    if "$ADB" shell "service check package" 2>/dev/null | grep -q "found"; then
-      UP=yes; echo "  apex: the package service is back after $((i * 5))s"; break
-    fi
-  done
-  [ "$UP" = "yes" ] || { echo "FAIL the package service never came back after the framework restart"; exit 1; }
-  sleep 10
-  "$ADB" shell "ls $APEXCACERTS/$(basename "$HASHED")" 2>/dev/null | grep -q "$(basename "$HASHED")" \
-    || { echo "FAIL the tmpfs over $APEXCACERTS did not survive the framework restart"; exit 1; }
-  echo "  apex: the framework restarted with the stub's CA in the system roots"
+  # NO FRAMEWORK RESTART, AND THAT IS THE FIX FOR THE INSTALL.
+  #
+  # The restart was there for apps whose process already held the old trust store. Nothing is
+  # installed yet at this point - the app is installed on the next line of the journey - so its
+  # process will read the store for the first time after the overlay, which is exactly what we want.
+  # Restarting the framework anyway cost two runs: RUN 52819596442 and RUN 52821743995 both got
+  # "cmd: Failure calling service package: Broken pipe (32)" and then "Can't find service: package"
+  # even after `service check package` said found, because that check answers before the package
+  # manager can actually be called. The device is left alone; the next step installs.
+  sleep 3
+  echo "  apex: the CA is in the system roots and the framework was NOT restarted (nothing is installed yet)"
 else
   echo "the system roots are in /system/etc/security/cacerts (before android 14); nothing else to do"
 fi
