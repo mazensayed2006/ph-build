@@ -261,55 +261,88 @@ fi
 
 set -e
 
-# --- the version, from the repository's own history (Main, 30/12 21:00) -------------
-# No login, no secret, no store: the number is a function of how far the source has moved since the
-# build that carried 1.4.2 (131).
+# --- the version, from the newest published tag (Main, 30/12 21:00) -------------------
+# No login, no secret, no store, and NO HAND-MAINTAINED BASE: the base is the last build that was
+# actually published, and it says so in its own tag.
 #
-#   BASE_SHA  = 4eba862d, the source of the build numbered 131
-#   DELTA     = the commits between BASE_SHA and the source being built
-#   versionCode = 131 + DELTA
-#   versionName = 1.4.(2 + DELTA)
+#   a published build is tagged  apk-<code>-<name>-<sha>      e.g. apk-132-1.4.3-4eba862d
+#   the base is the highest <code> among those tags
+#   DELTA = the commits between that tag's <sha> and the source being built
+#   versionCode = <code> + DELTA        versionName = <name> with its last number + DELTA
+#   with no such tag at all, the base is 4eba862d at 1.4.2 (131)
 #
-# The numbers never go down because commits do not disappear, and the build FAILS when the result is
-# not above 1.4.2 (131): a rebuild of the same source has nothing new to be numbered, and publishing
-# it under a number the phone already has is how the Updates row stayed dead all day.
-BASE_SHA=4eba862ddfd3b5137818926290d4f2d1ea57bac1
-BASE_CODE=131
-BASE_NAME=1.4.2
+# The numbers never go down because commits do not disappear, and a rebuild of the source the base
+# tag names has nothing new to be numbered: it fails instead of publishing the same number again.
+BASE_SHA_FALLBACK=4eba862ddfd3b5137818926290d4f2d1ea57bac1
+BASE_CODE_FALLBACK=131
+BASE_NAME_FALLBACK=1.4.2
 SRC="${SOURCE_SHA:-$(git -C "$REPO" rev-parse HEAD 2>/dev/null)}"
 [ -n "$SRC" ] || { echo "version: FAILED - the source sha is unknown"; exit 1; }
 
+# THE TAGS COME FROM THE REMOTE, because this checkout is one branch and the published tags are not
+# in it. The repository is public, so this read needs no token.
+TAGS=$(git ls-remote --tags --refs "$(git -C "$REPO" remote get-url origin)" 'apk-[0-9]*-*' 2>/dev/null | sed 's|.*refs/tags/||')
+BASE_TAG=$(printf '%s\n' "$TAGS" | python3 -c '
+import sys
+best = None
+for line in sys.stdin:
+    t = line.strip()
+    if not t.startswith("apk-"):
+        continue
+    parts = t[4:].split("-")
+    if len(parts) < 3 or not parts[0].isdigit():
+        continue
+    code = int(parts[0]); name = parts[1]; sha = parts[2]
+    if "." not in name:
+        continue
+    if best is None or code > best[0]:
+        best = (code, name, sha, t)
+print("%d %s %s %s" % best if best else "")')
+
+if [ -n "$BASE_TAG" ]; then
+  BASE_CODE=${BASE_TAG%% *}; REST=${BASE_TAG#* }
+  BASE_NAME=${REST%% *}; REST=${REST#* }
+  BASE_SHA=${REST%% *}; BASE_TAG_NAME=${REST#* }
+  echo "version: the newest published tag is $BASE_TAG_NAME"
+else
+  BASE_CODE=$BASE_CODE_FALLBACK; BASE_NAME=$BASE_NAME_FALLBACK; BASE_SHA=$BASE_SHA_FALLBACK
+  BASE_TAG_NAME="(no published tag yet, so $BASE_NAME_FALLBACK at $BASE_SHA_FALLBACK)"
+  echo "version: no apk-<code>-<name>-<sha> tag yet; the base is $BASE_NAME ($BASE_CODE) at $BASE_SHA"
+fi
+
 # The app's history lives in the app repository; this one carries its tree. The API answers the one
-# number needed, and the token that reads that repository is already a secret here (the tree-sync job
-# uses the same one).
+# number needed, with the token the tree-sync job already reads that repository with.
 DELTA=""
 if [ -n "${PH_APP_TOKEN:-}" ]; then
   CMP=$(curl -sS --max-time 60 -H "Authorization: Bearer $PH_APP_TOKEN" \
         "https://api.github.com/repos/mazensayed2006/phone-health/compare/${BASE_SHA}...${SRC}" 2>/dev/null)
   DELTA=$(printf '%s' "$CMP" | python3 -c 'import json,sys
 try:
-    d=json.load(sys.stdin)
+    d = json.load(sys.stdin)
 except Exception:
     print(""); raise SystemExit
 print(d.get("total_commits", ""))' 2>/dev/null)
 fi
-if [ -z "$DELTA" ]; then
-  # a checkout that does carry the app's history can answer it without the API
-  if git -C "$REPO" cat-file -e "$BASE_SHA" 2>/dev/null; then
-    DELTA=$(git -C "$REPO" rev-list --count "$BASE_SHA..$SRC" 2>/dev/null || echo "")
-  fi
+if [ -z "$DELTA" ] && git -C "$REPO" cat-file -e "$BASE_SHA" 2>/dev/null; then
+  DELTA=$(git -C "$REPO" rev-list --count "$BASE_SHA..$SRC" 2>/dev/null || echo "")
 fi
 [ -n "$DELTA" ] || { echo "version: FAILED - the commits between $BASE_SHA and $SRC could not be counted"; exit 1; }
 
 NEXT_CODE=$((BASE_CODE + DELTA))
-NAME_TAIL=$((2 + DELTA))
-NEXT_NAME="1.4.${NAME_TAIL}"
+NEXT_NAME=$(python3 - "$BASE_NAME" "$DELTA" <<'PYNAME'
+import sys
+base = [int(x) for x in sys.argv[1].split('.')]
+delta = int(sys.argv[2])
+base[-1] += delta
+print('.'.join(str(x) for x in base))
+PYNAME
+) || { echo "version: FAILED - the base name $BASE_NAME is not a dotted number"; exit 1; }
 
 if [ "$NEXT_CODE" -le "$BASE_CODE" ]; then
-  echo "version: FAILED - $SRC is $DELTA commits from $BASE_SHA, so the number is $NEXT_CODE, which is not above ${BASE_NAME} (${BASE_CODE})"
+  echo "version: FAILED - $SRC is $DELTA commits from $BASE_SHA, so the number is $NEXT_CODE, which is not above the base $BASE_NAME ($BASE_CODE)"
   exit 1
 fi
-python3 - "$NEXT_NAME" "$BASE_NAME" <<'PYNAME' || { echo "version: FAILED - the computed name $NEXT_NAME is not above $BASE_NAME"; exit 1; }
+python3 - "$NEXT_NAME" "$BASE_NAME" <<'PYNAME' || { echo "version: FAILED - the computed name $NEXT_NAME is not above the base $BASE_NAME"; exit 1; }
 import sys
 a = tuple(int(x) for x in sys.argv[1].split('.'))
 b = tuple(int(x) for x in sys.argv[2].split('.'))
@@ -317,7 +350,7 @@ raise SystemExit(0 if a > b else 1)
 PYNAME
 
 printf 'VERSION_CODE=%s\nVERSION_NAME=%s\n' "$NEXT_CODE" "$NEXT_NAME" > "$REPO/android/version.properties"
-echo "version: $NEXT_NAME ($NEXT_CODE) - $SRC is $DELTA commits from $BASE_SHA, and ${BASE_NAME} (${BASE_CODE}) is the base"
+echo "version: $NEXT_NAME ($NEXT_CODE) - $SRC is $DELTA commits from $BASE_SHA, the base is $BASE_NAME ($BASE_CODE)"
 
 # --- the build ---------------------------------------------------------------
 echo "building: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HEAD)"

@@ -562,3 +562,25 @@ jobs:
         run: |
           set -uo pipefail
           bash ci/publish-update.sh
+
+      # THE TAG IS THE BASE OF THE NEXT BUILD'S NUMBER, SO IT IS MADE HERE, BY THE JOB THAT
+      # PUBLISHED - never by hand, and never before the commit has landed. A build that fails to
+      # publish makes no tag, so the number it would have had is free for the next one.
+      - name: tag the published build with its own number
+        if: success() && matrix.abi == 'arm64-v8a'
+        env:
+          TOKEN: ${{ secrets.PH_APP_TOKEN }}
+        run: |
+          set -uo pipefail
+          CODE=$(sed -n 's/^VERSION_CODE=//p' android/version.properties | head -1)
+          NAME=$(sed -n 's/^VERSION_NAME=//p' android/version.properties | head -1)
+          SHA=$(printf '%s' "${SOURCE_SHA:-$GITHUB_SHA}")
+          [ -n "$CODE" ] && [ -n "$NAME" ] && [ -n "$SHA" ] || { echo "no number to tag: CODE=[$CODE] NAME=[$NAME] SHA=[$SHA]"; exit 1; }
+          TAG="apk-${CODE}-${NAME}-${SHA}"
+          if git ls-remote --tags --refs origin "refs/tags/$TAG" | grep -q "$TAG"; then
+            echo "tag: $TAG already exists"
+            exit 0
+          fi
+          git tag "$TAG"
+          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG"
+          echo "tag: $TAG (the next build's base)"
