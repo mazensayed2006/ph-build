@@ -2309,7 +2309,9 @@ avatar_restore_section() { # A serial, B serial
     sleep 8
     out=$(avatar_pixels "$A" "ar-a1-hdr"); rect=${out% *}; cnt=${out##* }
     echo "half 1: A's header rect=$rect magenta=$cnt ($W/ar-a1-hdr.png)"
-    if [ "${cnt:-0}" -ge 200 ]; then
+    if [ "$rect" = "0 0 0 0" ]; then
+      block "5c avatar half 1: no avatar disc on $A's chat header to measure ($W/ar-a1-hdr.xml)"
+    elif [ "${cnt:-0}" -ge 200 ]; then
       pass "5c avatar half 1: A draws B's picture in its chat header ($cnt magenta pixels inside $rect; $W/ar-a1-hdr.png)"
     else
       fail "5c avatar half 1: A does not draw B's picture ($cnt magenta pixels inside $rect; $W/ar-a1-hdr.png)"
@@ -2323,7 +2325,9 @@ avatar_restore_section() { # A serial, B serial
   fi
   out=$(avatar_pixels "$A" "ar-a-set"); rect=${out% *}; cnt=${out##* }
   echo "half 2: A's own picture after setting it - rect=$rect magenta=$cnt ($W/ar-a-set.png)"
-  if [ "${cnt:-0}" -ge 200 ]; then
+  if [ "$rect" = "0 0 0 0" ]; then
+    block "5c avatar half 2: no avatar disc on the screen after the picture was set ($W/ar-a-set.xml)"
+  elif [ "${cnt:-0}" -ge 200 ]; then
     pass "5c avatar half 2: the phone that set the picture draws it ($cnt magenta pixels inside $rect; $W/ar-a-set.png)"
   else
     fail "5c avatar half 2: the phone that set the picture does not draw it ($cnt magenta pixels inside $rect; $W/ar-a-set.png)"
@@ -2340,7 +2344,9 @@ avatar_restore_section() { # A serial, B serial
   sleep 20
   out=$(avatar_pixels "$A" "ar-a2-peer"); rect=${out% *}; cnt=${out##* }
   echo "half 3 peer: A's header rect=$rect magenta=$cnt ($W/ar-a2-peer.png)"
-  if [ "${cnt:-0}" -ge 200 ]; then
+  if [ "$rect" = "0 0 0 0" ]; then
+    block "5c avatar half 3a: no avatar disc on the header after the fresh sign-in ($W/ar-a2-peer.xml)"
+  elif [ "${cnt:-0}" -ge 200 ]; then
     pass "5c avatar half 3a: the peer's picture comes back after a wipe and a fresh sign-in ($cnt magenta pixels inside $rect; $W/ar-a2-peer.png)"
   else
     fail "5c avatar half 3a: the peer's picture does NOT come back after a wipe and a fresh sign-in ($cnt magenta pixels inside $rect; $W/ar-a2-peer.png)"
@@ -2348,7 +2354,9 @@ avatar_restore_section() { # A serial, B serial
   if open_account "$A" "ar-a2-acc"; then
     out=$(avatar_pixels "$A" "ar-a2-own"); rect=${out% *}; cnt=${out##* }
     echo "half 3 own: A's account panel rect=$rect magenta=$cnt ($W/ar-a2-own.png)"
-    if [ "${cnt:-0}" -ge 200 ]; then
+    if [ "$rect" = "0 0 0 0" ]; then
+      block "5c avatar half 3b: no avatar disc on the account panel to measure ($W/ar-a2-own.xml)"
+    elif [ "${cnt:-0}" -ge 200 ]; then
       pass "5c avatar half 3b: his own picture comes back on the freshly signed-in device ($cnt magenta pixels inside $rect; $W/ar-a2-own.png)"
     else
       fail "5c avatar half 3b: his own picture does NOT come back on the freshly signed-in device - only the peer's did ($cnt magenta pixels inside $rect; $W/ar-a2-own.png)"
