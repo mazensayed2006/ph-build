@@ -228,6 +228,16 @@ jobs:
             echo "no build is published"; exit 0
           fi
           echo "published: versionCode $(jq -r '.manifest.versionCode' /tmp/store.json) / $(jq -r '.manifest.versionName' /tmp/store.json), size $(jq -r '.manifest.size' /tmp/store.json), sha $(jq -r '.manifest.sha256' /tmp/store.json | cut -c1-16)..., key $(jq -r '.manifest.keyTail' /tmp/store.json)"
+          # THE NO-RANGE PROBE: the request a phone makes first, and a different signature from the
+          # ranged probe above. This is the one that decides whether the updater can fetch at all.
+          FCODE=$(curl -sS -o /tmp/storef.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "$BASE/api/admin/update?probe=full")
+          echo "GET /api/admin/update?probe=full -> HTTP $FCODE"
+          jq -c '.head' /tmp/storef.json 2>/dev/null || head -c 300 /tmp/storef.json; echo
+          # AND WHAT WOULD BE SIGNED, WITHOUT SIGNING OR SENDING ANYTHING.
+          SCODE2=$(curl -sS -o /tmp/stores.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "$BASE/api/admin/update?probe=sign")
+          echo "GET /api/admin/update?probe=sign -> HTTP $SCODE2"
+          jq -r '.canonical' /tmp/stores.json 2>/dev/null | sed 's/^/    /'
+          jq -c '{signedHeaders, payloadHash, region, credentialScope}' /tmp/stores.json 2>/dev/null
           # THE SAME QUESTION TO THE OTHER HOST. Same code, its own environment: if the standby's probe
           # answers while this one refuses, the signing code is fine and the primary's B2 keys are not.
           SCODE=$(curl -sS -o /tmp/store2.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "https://standby-murex.vercel.app/api/admin/update")
