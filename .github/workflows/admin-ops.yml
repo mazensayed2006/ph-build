@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'list | cleanup | pair | seal | reseal-dry | feed'
+        description: 'list | cleanup | pair | seal | reseal-dry | feed | update'
         required: true
         default: 'list'
         type: choice
@@ -22,6 +22,7 @@ on:
           - seal
           - reseal-dry
           - feed
+          - update
           - commit
           - devices
           - diag
@@ -171,6 +172,38 @@ jobs:
           echo "second page rows: $(jq '.rows|length' /tmp/p2.json)"
           jq -e '(.rows|length) > 0' /tmp/p2.json > /dev/null || { echo "PASSING next BACK RETURNED AN EMPTY PAGE - the alias is not live"; exit 1; }
           echo "walking with next works: the second page is not empty"
+
+      - name: update
+        if: ${{ inputs.mode == 'update' }}
+        env:
+          PH_CI_USER: ${{ secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+        run: |
+          set -uo pipefail
+          if [ -z "${PH_CI_USER:-}" ] || [ -z "${PH_CI_PASS:-}" ]; then
+            echo "PH_CI_USER/PH_CI_PASS are not set on this repo; nothing was called."; exit 1
+          fi
+          # READ ONLY: a session, the manifest, and a HEAD on the APK. The HEAD goes through the same
+          # store call the commit makes (apkStoredSize -> mStoreSlice), so it answers "is the store
+          # answering" without writing anything.
+          CODE=$(curl -sS -o /tmp/login.json -w '%{http_code}' -H 'content-type: application/json'             -d "{\"username\":\"$PH_CI_USER\",\"password\":\"$PH_CI_PASS\"}" "$BASE/api/login")
+          echo "POST /api/login -> HTTP $CODE"
+          [ "$CODE" = "200" ] || { head -c 300 /tmp/login.json; echo; exit 1; }
+          TOK=$(jq -r '.token // empty' /tmp/login.json)
+          [ -n "$TOK" ] || { echo "no token in the login answer: $(jq -c 'keys' /tmp/login.json)"; exit 1; }
+          CODE=$(curl -sS -o /tmp/upd.json -w '%{http_code}' -H "Authorization: Bearer $TOK" "$BASE/api/update")
+          echo "GET /api/update -> HTTP $CODE"
+          cat /tmp/upd.json; echo
+          [ "$CODE" = "200" ] || exit 1
+          echo "the store says: versionCode $(jq -r '.versionCode' /tmp/upd.json) / $(jq -r '.versionName' /tmp/upd.json), size $(jq -r '.size' /tmp/upd.json), sha $(jq -r '.sha256' /tmp/upd.json | cut -c1-16)..."
+          HEAD=$(curl -sS -o /tmp/apkhead.bin -D /tmp/apkhead.hdr -w '%{http_code}' -I -H "Authorization: Bearer $TOK" "$BASE/api/update/apk")
+          echo "HEAD /api/update/apk -> HTTP $HEAD"
+          grep -iE '^(content-length|content-type|content-range)' /tmp/apkhead.hdr || true
+          case "$HEAD" in
+            200|206) echo "the store answered: the APK is readable right now";;
+            503) echo "THE STORE IS REFUSING RIGHT NOW - this is the same fault the commit reports"; exit 1;;
+            *) echo "the APK route answered $HEAD - read the body above"; exit 1;;
+          esac
 
       - name: list
         if: ${{ inputs.mode == 'list' }}
