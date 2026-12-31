@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store | parity'
+        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store | parity | parity2'
         required: true
         default: 'list'
         type: choice
@@ -25,6 +25,7 @@ on:
           - update
           - store
           - parity
+          - parity2
           - commit
           - devices
           - diag
@@ -324,6 +325,33 @@ jobs:
           [ "$GOT" = "written-on-primary" ] || { echo "   the write on the primary is NOT visible on the standby"; exit 1; }
           echo "PARITY OK: one account, created on the primary, signed into and written on the standby, read back on both."
           echo "NOT COVERED: send. /api/send requires a paired peer and pairing is owner-only, so a fresh account cannot send."
+
+      - name: parity2
+        if: ${{ inputs.mode == 'parity2' }}
+        env:
+          DIAG_KEY: ${{ secrets.DIAG_KEY }}
+        run: |
+          set -uo pipefail
+          # THE OTHER DIRECTION. The first test asked whether the standby accepts an account the primary
+          # made and the answer was no. One direction is not a diagnosis: if the standby also refuses to
+          # CREATE accounts that the primary can read, the two hosts disagree in both directions and the
+          # difference is key material, not a one-way configuration mistake.
+          S=https://standby-murex.vercel.app
+          U=parityr-$(date +%s)
+          P=$(openssl rand -hex 16)
+          echo "account: $U (password generated in this run, not printed)"
+          C=$(curl -sS -o /tmp/q1.json -w '%{http_code}' -H 'content-type: application/json'             -d "{\"username\":\"$U\",\"password\":\"$P\",\"displayName\":\"parity-standby\",\"deviceId\":\"parity-standby\"}" "$S/api/register")
+          echo "1. register ON THE STANDBY -> HTTP $C  body: $(head -c 160 /tmp/q1.json)"
+          IDS=$(jq -r '.user.id // empty' /tmp/q1.json)
+          echo "   account id on the standby: ${IDS:-none}"
+          C=$(curl -sS -o /tmp/q2.json -w '%{http_code}' -H 'content-type: application/json'             -d "{\"username\":\"$U\",\"password\":\"$P\",\"deviceId\":\"parity-primary\"}" "$BASE/api/login")
+          echo "2. login on the PRIMARY with those credentials -> HTTP $C  body: $(head -c 160 /tmp/q2.json)"
+          if [ -n "${DIAG_KEY:-}" ]; then
+            A=$(curl -sS -H "x-key: $DIAG_KEY" "$BASE/api/errors?limit=1&includeTest=1" | jq -r '.rows[0].id // "none"')
+            B=$(curl -sS -H "x-key: $DIAG_KEY" "$S/api/errors?limit=1&includeTest=1" | jq -r '.rows[0].id // "none"')
+            echo "   newest diag row: primary $A, standby $B"
+          fi
+          echo "read it as: 200 on both steps = the keys agree; 200 then 401 = the standby's key is the odd one"
 
       - name: list
         if: ${{ inputs.mode == 'list' }}
