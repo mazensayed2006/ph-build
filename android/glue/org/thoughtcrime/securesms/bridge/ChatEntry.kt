@@ -183,7 +183,17 @@ object ChatEntry {
         startNotice(app, ConversationHostActivity.NOTICE_LINK_REVOKED)
       }
 
-      Route.Unreachable -> startNotice(app, ConversationHostActivity.NOTICE_UNREACHABLE)
+      Route.Unreachable -> {
+        val local = mostRecentLocalThread(app)
+        if (opensTheLocalThread(route, local != null)) {
+          com.devicehealth.app.Trace.mark("chat.entry.offline.fallback")
+          com.devicehealth.app.chat.AcceptedThreads.restore(app, local!!.first, local.second)
+          start(app, ConversationHostActivity.offlineIntent(app, local.first, local.second))
+        } else {
+          com.devicehealth.app.Trace.mark("chat.entry.offline.no-thread")
+          startNotice(app, ConversationHostActivity.NOTICE_UNREACHABLE)
+        }
+      }
 
       Route.SessionEnded -> startNotice(app, ConversationHostActivity.NOTICE_SESSION_ENDED)
 
@@ -245,6 +255,23 @@ object ChatEntry {
       null
     }
   }
+
+  /**
+   * OURS: A TRANSPORT FAILURE OPENS THE CONVERSATION THAT IS ALREADY ON THE PHONE.
+   *
+   * His report (31/12, 11:37, PH-066F, app 1.4.2): with no network the chat said "Cannot reach the
+   * server" while the messages were on the phone. Everything in `route()` is decided from one call to
+   * the bridge, and with no answer at all that call ends in `Route.Unreachable` - so the tap landed on
+   * a page about the network instead of the conversation.
+   *
+   * The rule is deliberately narrow: ONLY an answer the app never got (a transport failure, or a 5xx)
+   * falls back to the local thread. A 401, a 403, a revoked link and an account that needs its
+   * password are answers, and they keep their own screens - opening a conversation for one of those
+   * would hide a session that ended behind a chat that cannot send.
+   */
+  @JvmStatic
+  fun opensTheLocalThread(route: Route, hasLocalThread: Boolean): Boolean =
+      hasLocalThread && route is Route.Unreachable
 
   fun route(app: Context): Route {
     val identity = resolve(app)
