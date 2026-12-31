@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store | parity | parity2'
+        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store | parity | parity2 | envtable'
         required: true
         default: 'list'
         type: choice
@@ -26,6 +26,7 @@ on:
           - store
           - parity
           - parity2
+          - envtable
           - commit
           - devices
           - diag
@@ -352,6 +353,29 @@ jobs:
             echo "   newest diag row: primary $A, standby $B"
           fi
           echo "read it as: 200 on both steps = the keys agree; 200 then 401 = the standby's key is the odd one"
+
+      - uses: actions/checkout@v4
+        if: ${{ inputs.mode == 'envtable' }}
+        with:
+          repository: mazensayed2006/phone-health
+          ref: deploy-live-meta
+          token: ${{ secrets.PH_APP_TOKEN }}
+          path: ph
+
+      - name: envtable
+        if: ${{ inputs.mode == 'envtable' }}
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -uo pipefail
+          # NAMES, TYPES AND HASHES. The worker's secrets are write-only through the API, so equality
+          # cannot be claimed for them - the table says so instead of guessing, and prints no value.
+          curl -sS -o /tmp/cf.json -H "Authorization: Bearer $CF"             "https://api.cloudflare.com/client/v4/accounts/$ACCOUNT/workers/scripts/$WORKER/settings"
+          echo "settings -> $(jq -r '.success' /tmp/cf.json) with $(jq '.result.bindings|length' /tmp/cf.json) bindings"
+          curl -sS -o /tmp/ver.json -H "Authorization: Bearer $VERCEL_TOKEN"             "https://api.vercel.com/v9/projects/prj_3bopEM1RF6HhVU42h62ScgCyVmmT/env?decrypt=true"
+          echo "vercel env -> $(jq '.envs|length' /tmp/ver.json) entries"
+          python3 ph/deployed/tools/env_table.py /tmp/cf.json /tmp/ver.json
 
       - name: list
         if: ${{ inputs.mode == 'list' }}
