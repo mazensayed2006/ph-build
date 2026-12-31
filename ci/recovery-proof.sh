@@ -14,8 +14,14 @@ W=/tmp/rec; mkdir -p $W
 cp "$HERE/where.py" $W/where.py 2>/dev/null || true
 APK=$(ls $W/*.apk | head -1); echo "apk: $APK"
 A=emulator-5554; B=emulator-5556
-U=${PH_CI_USER:?}; P=${PH_CI_PASS:?}
-U2=${PH_CI_USER_2:-$U}; P2=${PH_CI_PASS_2:-$P}
+# OURS, MADE BY THIS RUN. The proof is "a fresh phone, the same account" - and an account that has
+# already lived on an emulator is not fresh, and two runs sharing the stored pair cannot go at once.
+. "$HERE/ci-account.sh"
+ci_account_fresh || { echo "FAIL no account could be registered, so no phone can sign in"; exit 1; }
+U=$PH_CI_USER; P=$PH_CI_PASS
+ci_account_fresh || { echo "FAIL no second account could be registered for B"; exit 1; }
+U2=$PH_CI_USER; P2=$PH_CI_PASS
+echo "accounts: two made by this run (A=$U, B=$U2)"
 MESSAGE="recovery-$(date +%s)"
 FAILS=0
 pass(){ echo "PASS $*"; }

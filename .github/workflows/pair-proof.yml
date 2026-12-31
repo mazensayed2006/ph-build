@@ -22,6 +22,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # THE SHA, BEFORE ANYTHING EXPENSIVE: a short sha used to cost the emulator image, the boot and
+      # two and a half minutes before the run died on a 404. This fails in seconds, or resolves the
+      # short form against this repo's own release tags.
+      - name: the sha, before anything expensive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIVEN: ${{ inputs.sha }}
+        run: bash ci/sha-guard.sh "$GIVEN"
+
       - name: KVM for the emulator
         run: |
           set -euo pipefail
@@ -105,14 +114,10 @@ jobs:
       - name: fetch the apk from its release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SHA: ${{ inputs.sha }}
         run: |
           set -euo pipefail
-          if [ "${#SHA}" -lt 40 ]; then
-            FULL=$(gh api "repos/mazensayed2006/phone-health/commits/$SHA" --jq .sha)
-            echo "resolved $SHA to $FULL"
-            SHA="$FULL"
-          fi
+          SHA="${PH_SHA:?the sha guard did not run, so there is no release to open}"
+          # checked and resolved before the emulator was touched: ci/sha-guard.sh, first step.
           case "$SHA" in
             *-x86_64) TAG="apk-$SHA" ;;
             *)        TAG="apk-$SHA-x86_64" ;;

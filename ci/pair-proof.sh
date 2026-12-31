@@ -12,6 +12,17 @@ W=/tmp/pair; mkdir -p $W
 cp "$HERE/where.py" $W/where.py 2>/dev/null || true
 APK=$(ls $W/*.apk | head -1); echo "apk: $APK"
 A=emulator-5554; B=emulator-5556
+# TWO ACCOUNTS THIS RUN MADE. The hand-over moves an identity between two phones, so both need an
+# account that nothing else is signed into - otherwise two runs disturb each other and a failure
+# points at the wrong phone.
+. "$HERE/ci-account.sh"
+ci_account_fresh || { echo "FAIL no account could be registered for A"; exit 1; }
+PH_CI_USER_A=$PH_CI_USER; PH_CI_PASS_A=$PH_CI_PASS
+ci_account_fresh || { echo "FAIL no second account could be registered for B"; exit 1; }
+PH_CI_USER_2=$PH_CI_USER; PH_CI_PASS_2=$PH_CI_PASS
+PH_CI_USER=$PH_CI_USER_A; PH_CI_PASS=$PH_CI_PASS_A
+export PH_CI_USER PH_CI_PASS PH_CI_USER_2 PH_CI_PASS_2
+echo "accounts: two made by this run (A=$PH_CI_USER, B=$PH_CI_USER_2)"
 dump(){ adb -s $1 shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb -s $1 pull /sdcard/ui.xml $W/$2.xml >/dev/null 2>&1; python3 $W/where.py $W/$2.xml texts > $W/$2-texts.txt 2>/dev/null; }
 shot(){ adb -s $1 shell screencap -p /sdcard/$2.png >/dev/null 2>&1; adb -s $1 pull /sdcard/$2.png $W/$2.png >/dev/null 2>&1; }
 has(){ grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
