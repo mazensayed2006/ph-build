@@ -269,6 +269,8 @@ jobs:
 
       - name: parity
         if: ${{ inputs.mode == 'parity' }}
+        env:
+          DIAG_KEY: ${{ secrets.DIAG_KEY }}
         run: |
           set -uo pipefail
           # A REAL ACCOUNT, ON THE REAL HOSTS, IN ONE RUN. Registration is open, so this needs nothing
@@ -286,7 +288,20 @@ jobs:
           echo "   account id $IDP"
           C=$(curl -sS -o /tmp/r2.json -w '%{http_code}' -H 'content-type: application/json'             -d "{\"username\":\"$U\",\"password\":\"$P\",\"deviceId\":\"parity-standby\"}" "$S/api/login")
           echo "2. login on the STANDBY with the same credentials -> HTTP $C"
-          [ "$C" = "200" ] || { head -c 300 /tmp/r2.json; echo; echo "   the standby does not know an account the primary created"; exit 1; }
+          if [ "$C" != "200" ]; then
+            echo "   body: $(head -c 200 /tmp/r2.json)"
+            # IS IT THE SAME DATABASE AT ALL? The diag feed sits behind DIAG_KEY and reads whichever
+            # database the host is pointed at, so the newest row id answers it without a session.
+            if [ -n "${DIAG_KEY:-}" ]; then
+              A=$(curl -sS -H "x-key: $DIAG_KEY" "$BASE/api/errors?limit=1&includeTest=1" | jq -r '.rows[0].id // "none"')
+              B=$(curl -sS -H "x-key: $DIAG_KEY" "$S/api/errors?limit=1&includeTest=1" | jq -r '.rows[0].id // "none"')
+              echo "   newest diag row: primary $A, standby $B"
+              if [ "$A" = "$B" ]; then echo "   same database, so the refusal is about this account"; else echo "   DIFFERENT ROWS: the two hosts are not on the same database"; fi
+            else
+              echo "   DIAG_KEY is not set on this repo, so the database question was not asked"
+            fi
+            exit 1
+          fi
           TS=$(jq -r '.token // empty' /tmp/r2.json)
           IDS=$(jq -r '.user.id // empty' /tmp/r2.json)
           echo "   the standby says id $IDS"
