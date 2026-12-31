@@ -228,6 +228,16 @@ jobs:
             echo "no build is published"; exit 0
           fi
           echo "published: versionCode $(jq -r '.manifest.versionCode' /tmp/store.json) / $(jq -r '.manifest.versionName' /tmp/store.json), size $(jq -r '.manifest.size' /tmp/store.json), sha $(jq -r '.manifest.sha256' /tmp/store.json | cut -c1-16)..., key $(jq -r '.manifest.keyTail' /tmp/store.json)"
+          # THE SAME QUESTION TO THE OTHER HOST. Same code, its own environment: if the standby's probe
+          # answers while this one refuses, the signing code is fine and the primary's B2 keys are not.
+          SCODE=$(curl -sS -o /tmp/store2.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "https://standby-murex.vercel.app/api/admin/update")
+          echo "GET standby /api/admin/update -> HTTP $SCODE"
+          jq -c '.head' /tmp/store2.json 2>/dev/null || head -c 200 /tmp/store2.json
+          if [ "$(jq -r '.head.ok // false' /tmp/store2.json 2>/dev/null)" = "true" ]; then
+            echo "the standby READ THE SAME OBJECT: the signing code works, so the primary's B2 credentials are what differs"
+          else
+            echo "the standby refuses too: the difference is not one host's credentials"
+          fi
           if [ "$(jq -r '.head.ok' /tmp/store.json)" = "true" ]; then
             echo "the store answered: the published object is there, $(jq -r '.head.size' /tmp/store.json) bytes"
           else
