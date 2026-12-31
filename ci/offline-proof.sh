@@ -88,8 +88,11 @@ keydialog(){ # dump-prefix (one device)
 # On 31/12 this script printed six FAIL lines and the job came back green: nothing it says can be
 # trusted until a FAIL is a non-zero exit. Every FAIL below goes through fail(), which counts.
 FAILS=0
-fail(){ fail "$*"; FAILS=$((FAILS + 1)); }
-pass(){ pass "$*"; }
+# the definitions themselves: the sed that converted every verdict to fail()/pass() rewrote these two
+# lines as well, and a function that calls itself is a stack overflow - the run died with a
+# Segmentation fault twice before the log showed which line it was.
+fail(){ echo "FAIL $*"; FAILS=$((FAILS + 1)); }
+pass(){ echo "PASS $*"; }
 done_verdict(){ if [ "$FAILS" -eq 0 ]; then echo "OFFLINE_PROOF=PASS"; exit 0; else echo "OFFLINE_PROOF=FAIL ($FAILS failed)"; exit 1; fi }
 
 echo "##### 0. sign in WITH the network, put a row on the device, and prove the thread is local"
