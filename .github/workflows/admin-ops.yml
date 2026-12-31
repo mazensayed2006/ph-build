@@ -164,6 +164,8 @@ jobs:
           echo "GET /api/errors?limit=2 -> HTTP $CODE"
           [ "$CODE" = "200" ] || { head -c 300 /tmp/p1.json; echo; exit 1; }
           echo "keys in the answer: $(jq -c 'keys' /tmp/p1.json)"
+          echo "the newest rows (device, type, when, and the first 160 characters of raw):"
+          jq -r '.rows[0:8][] | "  \(.device)  \(.created_at)  \(.raw | tostring | .[0:160])"' /tmp/p1.json 2>/dev/null || true
           echo "rows: $(jq '.rows|length' /tmp/p1.json) | next: $(jq -c '.next' /tmp/p1.json) | next_before_id: $(jq -c '.next_before_id' /tmp/p1.json)"
           jq -e '.next_before_id == .next' /tmp/p1.json > /dev/null || { echo "next_before_id is not the same value as next"; exit 1; }
           NB=$(jq -r '.next_before_id // empty' /tmp/p1.json)
