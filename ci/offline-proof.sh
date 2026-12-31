@@ -349,16 +349,24 @@ adb shell settings put global airplane_mode_on 0
 adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state false >/dev/null 2>&1
 adb shell svc wifi enable || true
 adb shell svc data enable || true
+# A FLUSH THAT FOUND THE ROW IS NOT A FLUSH THAT SENT IT. On 31/12 the ring said
+# `net.flush.found n=1` and this loop passed on that word, then asked B - while the row was still in
+# the outbox: `net.flush sent=0/1 left=1`. The line that means the message left is the pass's own
+# count, `net.flush sent=1/`, and that is what is waited for now. The ring is kept as it was read.
 SENT=0
 for i in $(seq 1 18); do
   sleep 5
   ring flush
-  if grep -qs "net.flush" $W/trace-flush.txt; then
-    pass "the phone flushed its outbox: $(grep -a 'net.flush' $W/trace-flush.txt | tail -1)"
+  if grep -qs "net.flush sent=1/" $W/trace-flush.txt; then
+    pass "the phone sent the waiting row by itself: $(grep -a 'net.flush sent=' $W/trace-flush.txt | tail -1)"
     SENT=1; break
   fi
 done
-[ "$SENT" = "1" ] || fail "the outbox was never flushed: no net.flush in the ring"
+if [ "$SENT" != "1" ]; then
+  echo "--- the flush, as the ring wrote it:"
+  grep -aE "net\.(available|validated|flush)|body\.key|text\.resend" $W/trace-flush.txt | tail -20
+  fail "the outbox was never sent: no 'net.flush sent=1/' in the ring"
+fi
 echo "--- did B get it? (the worker is asked as B, not read from the screen)"
 BTOK=$(PH_BU="${PH_CI_USER_2:?}" PH_BP="${PH_CI_PASS_2:?}" jq -n '{username: env.PH_BU, password: env.PH_BP}' | \
   curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null | jq -r '.token // empty')
