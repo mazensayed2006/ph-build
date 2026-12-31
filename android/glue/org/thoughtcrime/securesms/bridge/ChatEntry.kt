@@ -138,32 +138,59 @@ object ChatEntry {
   }
 
   /**
+   * THE SERVER'S HALF OF THE SCREEN, AFTER IT IS ALREADY UP.
+   *
+   * The peer's name onto the row the header reads, and nothing else: a route that fails here leaves
+   * the conversation exactly as the store drew it. That is the whole difference between this and the
+   * old entry - the server can add to the screen and can never take it away.
+   */
+  private fun enrich(app: Context) {
+    try {
+      worker.execute {
+        val route = try {
+          route(app)
+        } catch (t: Throwable) {
+          com.devicehealth.app.Trace.mark("chat.entry.enrich.failed")
+          return@execute
+        }
+        if (route is Route.Conversation) {
+          com.devicehealth.app.Trace.mark("chat.entry.enrich")
+          com.devicehealth.app.chat.PeerName.apply(app, route.recipientId)
+        }
+      }
+    } catch (t: Throwable) {
+      /* the screen is already open from the store: nothing here is worth a failure */
+    }
+  }
+
+  /**
    * One attempt per tap, and one answer: open the native screen, close it with a message, or hand
    * the chat back to the page. Nothing in here loops, waits or tries again.
    */
   private fun attempt(app: Context, done: ((Boolean) -> Unit)? = null) {
-    /* NO NETWORK IS NOT A REASON TO REFUSE THE CONVERSATION.
-       Everything below asks the server who this account is, and with no network that answer never
-       comes - so the tap used to land on "cannot reach the server" instead of the conversation that
-       is already on the phone. His words (27 Dec, 13:07): "لا هو الشات اصلا م بيفتح". The rows do
-       not need the server: open the thread the store already holds and let the screen say there is
-       no connection. Nothing here waits on a call. */
-    if (!com.devicehealth.app.net.NetWatch.isOnline(app)) {
-      val local = mostRecentLocalThread(app)
-      if (local != null) {
-        com.devicehealth.app.Trace.mark("chat.entry.offline")
-        /* the thread's own answer first: an accepted thread is not a request, so the composer is
-           there even though no server can be asked */
-        com.devicehealth.app.chat.AcceptedThreads.restore(app, local.first, local.second)
-        start(app, ConversationHostActivity.offlineIntent(app, local.first, local.second))
-        done?.invoke(true)
-        return
-      }
-      com.devicehealth.app.Trace.mark("chat.entry.offline.no-thread")
+    /* THE THREAD FIRST, ALWAYS, AND NOTHING IN FRONT OF IT. The rows do not need the server: the
+       store already holds them, so the screen is drawn from it and the phone's own answer decides
+       what he sees. */
+    val local = mostRecentLocalThread(app)
+    if (opensTheLocalThread(local != null)) {
+      com.devicehealth.app.Trace.mark("chat.entry.local")
+      com.devicehealth.app.chat.AcceptedThreads.restore(app, local!!.first, local.second)
+      start(app, ConversationHostActivity.intent(app, local.first, local.second))
+      done?.invoke(true)
+      /* THE SERVER IS ASKED AFTERWARDS, AND ONLY TO IMPROVE WHAT IS ON SCREEN. A name, a link state;
+         never a reason to replace the conversation with a page about the network. */
+      enrich(app)
+      return
     }
-    /* one place where an unexpected failure becomes a screen instead of silence: a throw from
-       route() used to kill the worker thread and leave the user on whatever was beneath - the
-       health page - with nothing to read and nothing in the log */
+    /* NO THREAD, AND THE PHONE KNOWS IT HAS NO CONNECTION: asking the server would fail the way the
+       phone already knows it will, and only after a timeout. The screen that names the network is
+       the answer, immediately. */
+    if (!com.devicehealth.app.net.NetWatch.isOnline(app)) {
+      com.devicehealth.app.Trace.mark("chat.entry.offline.no-thread")
+      startNotice(app, ConversationHostActivity.NOTICE_UNREACHABLE)
+      done?.invoke(true)
+      return
+    }
     try {
     when (val route = route(app)) {
       is Route.Conversation -> {
@@ -183,7 +210,11 @@ object ChatEntry {
         startNotice(app, ConversationHostActivity.NOTICE_LINK_REVOKED)
       }
 
-      Route.Unreachable -> startNotice(app, ConversationHostActivity.NOTICE_UNREACHABLE)
+      /* no thread on the phone and no answer from the bridge: the only case this page is for */
+      Route.Unreachable -> {
+        com.devicehealth.app.Trace.mark("chat.entry.unreachable.no-thread")
+        startNotice(app, ConversationHostActivity.NOTICE_UNREACHABLE)
+      }
 
       Route.SessionEnded -> startNotice(app, ConversationHostActivity.NOTICE_SESSION_ENDED)
 
@@ -223,6 +254,10 @@ object ChatEntry {
    * ours. A phone with one peer has one such thread; a phone with none answers null and the screen
    * says there is nothing to open yet rather than pretending the server is the problem.
    */
+  /** The thread this phone already holds, for a screen that has to rebuild with no server. */
+  @JvmStatic
+  fun mostRecentThread(app: Context): Pair<String, Long>? = mostRecentLocalThread(app)
+
   private fun mostRecentLocalThread(app: Context): Pair<String, Long>? {
     return try {
       org.thoughtcrime.securesms.database.SignalDatabase.readableDatabase.rawQuery(
@@ -245,6 +280,25 @@ object ChatEntry {
       null
     }
   }
+
+  /**
+   * OURS: THE THREAD THE PHONE HOLDS IS OPENED FIRST, AND THE SERVER IS ASKED AFTERWARDS.
+   *
+   * Signal's shape, which he asked for in his own words on 31/12 ("خش ع نمط سيجنال علطول طالما
+   * موجود"): the screen is drawn from the database in one call, and nothing that needs the network
+   * stands in front of it. His report that started this (PH-066F, 11:37, app 1.4.2) was a chat that
+   * said "cannot reach the server" while the messages were on the phone.
+   *
+   * So the entry is no longer a decision between routes: if there is a thread on this phone, it opens,
+   * with the strip if the outbox is waiting for a network ([com.devicehealth.app.chat.OfflineStrip]).
+   * `route()` runs after the screen is up and only to improve it - the peer's name, the link state -
+   * and a failure there changes nothing that is already on screen.
+   *
+   * `Route.Unreachable` therefore means one thing only: there is no thread on this phone and the
+   * bridge did not answer.
+   */
+  @JvmStatic
+  fun opensTheLocalThread(hasLocalThread: Boolean): Boolean = hasLocalThread
 
   fun route(app: Context): Route {
     val identity = resolve(app)
