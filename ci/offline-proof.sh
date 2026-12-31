@@ -35,9 +35,9 @@ mint_answer(){
   local p=$1 xy
   has "$p" "This phone gets a new key" || return 1
   xy=$(press "$p" "MAKE A NEW KEY"); if [ -z "$xy" ] || [ "$xy" = "0 0" ]; then xy=$(fx "$p" "MAKE A NEW KEY"); fi
-  if [ -z "$xy" ] || [ "$xy" = "0 0" ]; then echo "FAIL the mint prompt is on screen and MAKE A NEW KEY is not in the dump"; shot "$p-mintmiss"; return 0; fi
+  if [ -z "$xy" ] || [ "$xy" = "0 0" ]; then fail "the mint prompt is on screen and MAKE A NEW KEY is not in the dump"; shot "$p-mintmiss"; return 0; fi
   adb shell input tap $xy; echo "TAP [MAKE A NEW KEY] at $xy"; sleep 8
-  dump "$p-aftermint"; has "$p-aftermint" "This phone gets a new key" && echo "FAIL the mint prompt is still there" || echo "PASS mint prompt answered"
+  dump "$p-aftermint"; has "$p-aftermint" "This phone gets a new key" && fail "the mint prompt is still there" || pass "mint prompt answered"
   return 0
 }
 
@@ -51,7 +51,7 @@ sendmsg(){ # dump-prefix text
   local p=$1 msg=$2 ct xy
   ct=$(python3 $W/where.py $W/$p.xml class 'android.widget.EditText#0')
   [ -z "$ct" ] || [ "$ct" = "0 0" ] && ct=$(fx $p "Message composition")
-  if [ -z "$ct" ] || [ "$ct" = "0 0" ]; then echo "FAIL no composer on $p"; return 1; fi
+  if [ -z "$ct" ] || [ "$ct" = "0 0" ]; then fail "no composer on $p"; return 1; fi
   adb shell input tap $ct; sleep 1
   adb shell input text "$(printf '%s' "$msg" | sed 's/ /%s/g')"; sleep 2
   adb shell input keyevent 66; sleep 4
@@ -65,10 +65,10 @@ sendmsg(){ # dump-prefix text
     sleep 5; dump $p-sent
   fi
   if grep -q "EditText.*$msg" $W/$p-sent-texts.txt 2>/dev/null; then
-    echo "FAIL the words are still in the composer: [$msg]"
+    fail "the words are still in the composer: [$msg]"
     return 1
   fi
-  echo "PASS the words left the composer: [$msg]"
+  pass "the words left the composer: [$msg]"
   return 0
 }
 
@@ -84,7 +84,15 @@ keydialog(){ # dump-prefix (one device)
   fi
 }
 
-echo "##### 0. sign in as A and open the chat once, so there are stored messages"
+# OURS: A PROOF THAT CANNOT FAIL ITS OWN RUN IS A CERTIFICATE, NOT A PROOF.
+# On 31/12 this script printed six FAIL lines and the job came back green: nothing it says can be
+# trusted until a FAIL is a non-zero exit. Every FAIL below goes through fail(), which counts.
+FAILS=0
+fail(){ fail "$*"; FAILS=$((FAILS + 1)); }
+pass(){ pass "$*"; }
+done_verdict(){ if [ "$FAILS" -eq 0 ]; then echo "OFFLINE_PROOF=PASS"; exit 0; else echo "OFFLINE_PROOF=FAIL ($FAILS failed)"; exit 1; fi }
+
+echo "##### 0. sign in WITH the network, put a row on the device, and prove the thread is local"
 start
 for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
 step m01 8
@@ -93,7 +101,21 @@ if has s1 "Username" || has s1 "Sign in"; then
   U=$(python3 $W/where.py $W/s1.xml class 'android.widget.EditText#0'); P=$(python3 $W/where.py $W/s1.xml class 'android.widget.EditText#1')
   adb shell input tap $U; sleep 1; adb shell input text "$PH_CI_USER"; sleep 1
   adb shell input tap $P; sleep 1; adb shell input text "$PH_CI_PASS"; sleep 1
-  adb shell input keyevent 66; sleep 8
+  # THE FORM HAS A BUTTON, AND ENTER IS NOT IT. The run on 31/12 typed the right account and pressed
+  # Enter: the form stayed, and every check after it measured a sign-in screen. The button is tapped,
+  # and then the screen is read again to see whether it worked.
+  xy=$(press s1 "Sign in"); [ -z "$xy" ] || [ "$xy" = "0 0" ] && xy=$(fx s1 "Sign in")
+  if [ -n "$xy" ] && [ "$xy" != "0 0" ]; then adb shell input tap $xy; echo "TAP [Sign in] at $xy"; else
+    echo "NOTE no Sign in button in the dump; falling back to Enter"
+    adb shell input keyevent 66
+  fi
+  sleep 10
+fi
+dump after-signin 4
+if has after-signin "Username" && has after-signin "Sign in"; then
+  fail "the sign-in form is still on screen after the account was typed and the button pressed - nothing below can be measured"
+  shot signin-stuck
+  done_verdict
 fi
 dump mint 2; mint_answer mint
 for i in 1 2 3 4; do dump lp$i 2; mint_answer lp$i && continue; break; done
@@ -107,6 +129,29 @@ if has req "Review requests carefully" || has req "Continue your chat"; then tap
 dump online-chat 4
 shot online-chat
 echo "--- stored text on screen before going offline:"; sed -n '1,12p' $W/online-chat-texts.txt
+
+# A THREAD ON THE PHONE, NOT JUST A SCREEN THAT OPENED. Everything below measures what the app does
+# with the rows the store already holds, so a run that reaches this point with nothing stored measures
+# nothing. One message is sent with the network up, and the ring has to say the thread came from the
+# store - chat.entry.local - before the phone is allowed to go offline.
+SEED="online seed $(date +%s)"
+sendmsg online-chat "$SEED" || true
+ring online
+if grep -qs "chat.entry.local" $W/trace-online.txt; then
+  pass "the thread was read from the store: chat.entry.local"
+else
+  fail "the ring has no chat.entry.local: the chat did not come from the store, so nothing below can be measured"
+  shot online-no-local
+  done_verdict
+fi
+if grep -qs "text.send.queued\|carrier.uploaded\|sync.now" $W/trace-online.txt; then
+  pass "the device wrote the row and synced with the network up"
+else
+  echo "NOTE no sync line in the online ring; the row may still be there (see trace-online.txt)"
+fi
+adb shell am force-stop com.devicehealth.app
+sleep 3
+echo "--- the app is stopped, not minimised (force-stop), before the network is taken away"
 
 echo "##### 1. AIRPLANE ON, then the chat opened cold"
 adb shell settings put global airplane_mode_on 1
@@ -132,25 +177,25 @@ for i in 1 2 3; do
 done
 shot offline-chat
 ring offline
-if has offline-chat "Cannot reach the server"; then echo "FAIL the unreachable page is what the screen shows with no network"; else echo "PASS the unreachable page is not on the screen"; fi
-if grep -qs "chat.entry.offline" $W/trace-offline.txt; then echo "PASS the chat was opened from the store: chat.entry.offline"; else echo "FAIL the ring has no chat.entry.offline: the screen did not come from the store"; fi
-if grep -qs "chat.offline.banner" $W/trace-offline.txt; then echo "PASS the no-connection strip was drawn: chat.offline.banner"; else echo "FAIL the ring has no chat.offline.banner"; fi
+if has offline-chat "Cannot reach the server"; then fail "the unreachable page is what the screen shows with no network"; else pass "the unreachable page is not on the screen"; fi
+if grep -qs "chat.entry.offline" $W/trace-offline.txt; then pass "the chat was opened from the store: chat.entry.offline"; else fail "the ring has no chat.entry.offline: the screen did not come from the store"; fi
+if grep -qs "chat.offline.banner" $W/trace-offline.txt; then pass "the no-connection strip was drawn: chat.offline.banner"; else fail "the ring has no chat.offline.banner"; fi
 echo "--- the offline screen:"; sed -n '1,20p' $W/offline-chat-texts.txt
 echo "##### 2. send with no network: it must wait, not fail"
 STAMP=$(date +%s); MSG="offline probe $STAMP"; WIRE=$(printf '%s' "$MSG" | sed 's/ /%s/g')
 CT=$(python3 $W/where.py $W/offline-chat.xml class 'android.widget.EditText#0')
 [ -z "$CT" ] || [ "$CT" = "0 0" ] && CT=$(fx offline-chat "Message composition")
-if [ -z "$CT" ] || [ "$CT" = "0 0" ]; then echo "FAIL no composer on the offline screen, so nothing could be typed"; else
+if [ -z "$CT" ] || [ "$CT" = "0 0" ]; then fail "no composer on the offline screen, so nothing could be typed"; else
   sendmsg offline-chat "$MSG" || true
   step offline-sent 4
   if grep -qF -- "$MSG" $W/offline-sent-texts.txt 2>/dev/null && ! grep -q "EditText.*$MSG" $W/offline-sent-texts.txt 2>/dev/null; then
-    echo "PASS the message is on the screen with no network, out of the composer: [$MSG]"
+    pass "the message is on the screen with no network, out of the composer: [$MSG]"
   else
-    echo "FAIL the message is not on the screen as a sent row: [$MSG]"
+    fail "the message is not on the screen as a sent row: [$MSG]"
   fi
   if has offline-sent "not sent" || has offline-sent "failed" || has offline-sent "Try again"; then echo "NOTE the screen carries a failure word; see offline-sent-texts.txt"; fi
   ring offline-sent
-  grep -qs "composer.send.offline" $W/trace-offline-sent.txt && echo "PASS the send was held: composer.send.offline" || echo "FAIL the ring has no composer.send.offline"
+  grep -qs "composer.send.offline" $W/trace-offline-sent.txt && pass "the send was held: composer.send.offline" || fail "the ring has no composer.send.offline"
 fi
 
 echo "##### 3. AIRPLANE OFF: it must leave by itself"
@@ -163,28 +208,28 @@ for i in $(seq 1 18); do
   sleep 5
   ring flush
   if grep -qs "net.flush" $W/trace-flush.txt; then
-    echo "PASS the phone flushed its outbox: $(grep -a 'net.flush' $W/trace-flush.txt | tail -1)"
+    pass "the phone flushed its outbox: $(grep -a 'net.flush' $W/trace-flush.txt | tail -1)"
     SENT=1; break
   fi
 done
-[ "$SENT" = "1" ] || echo "FAIL the outbox was never flushed: no net.flush in the ring"
+[ "$SENT" = "1" ] || fail "the outbox was never flushed: no net.flush in the ring"
 echo "--- did B get it? (the worker is asked as B, not read from the screen)"
 BTOK=$(PH_BU="${PH_CI_USER_2:?}" PH_BP="${PH_CI_PASS_2:?}" jq -n '{username: env.PH_BU, password: env.PH_BP}' | \
   curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null | jq -r '.token // empty')
-if [ -z "$BTOK" ]; then echo "FAIL could not sign in as B to ask the worker"; else
+if [ -z "$BTOK" ]; then fail "could not sign in as B to ask the worker"; else
   GOT=0
   for i in $(seq 1 12); do
     sleep 5
     if curl -fsS "$BASE/api/messages?limit=50" -H "Authorization: Bearer $BTOK" 2>/dev/null | grep -qF "$STAMP"; then
-      echo "PASS B received the message that was typed with no network: [$MSG] after $((i*5))s"; GOT=1; break
+      pass "B received the message that was typed with no network: [$MSG] after $((i*5))s"; GOT=1; break
     fi
   done
-  [ "$GOT" = "1" ] || echo "FAIL the message never reached the worker: [$MSG]"
+  [ "$GOT" = "1" ] || fail "the message never reached the worker: [$MSG]"
 fi
 step final 3
 adb logcat -d > $W/logcat-full.txt 2>/dev/null || true
 ls $W
-exit 0
+done_verdict
 
 echo "--- the store, as rows:"
 dbsnap offline
