@@ -42,3 +42,15 @@ ci_account(){
   echo "account: registered a fresh one for this run ($name)"
   return 0
 }
+
+# THE PROOFS THAT MUST START FROM NOTHING USE THIS. ci_account prefers the stored account, and that
+# account has been installed on emulators before - so a proof whose whole point is "an account that
+# has never been on a phone" cannot use it. This always registers, and leaves the account where the
+# next step of the same job can pick it up (/tmp/ci-account.env, outside every artifact glob).
+ci_account_fresh(){
+  PH_CI_USER=""; PH_CI_PASS=""
+  ci_account || return 1
+  printf 'export PH_CI_USER=%s\nexport PH_CI_PASS=%s\n' "$PH_CI_USER" "$PH_CI_PASS" > /tmp/ci-account.env
+  chmod 600 /tmp/ci-account.env
+  return 0
+}

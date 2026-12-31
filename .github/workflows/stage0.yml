@@ -22,6 +22,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # THE SHA, BEFORE ANYTHING EXPENSIVE: a short sha used to cost the emulator image, the boot and
+      # two and a half minutes before the run died on a 404. This fails in seconds, or resolves the
+      # short form against this repo's own release tags.
+      - name: the sha, before anything expensive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIVEN: ${{ inputs.sha }}
+        run: bash ci/sha-guard.sh "$GIVEN"
+
       - name: KVM for the emulators
         run: |
           set -euo pipefail
@@ -88,9 +97,9 @@ jobs:
       - name: fetch the apk from its release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SHA: ${{ inputs.sha }}
         run: |
           set -euo pipefail
+          SHA="${PH_SHA:?the sha guard did not run, so there is no release to open}"
           SHORT=${SHA:0:8}
           # THE x86_64 ARTIFACT, ALWAYS. The shipping APK is arm64-only and libsignal's JNI does not
           # survive the emulator's ARM translation, so a run on the arm64 file measures the translation,
