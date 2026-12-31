@@ -37,7 +37,13 @@ ci_account(){
   # instead of driving a phone nobody is signed in to.
   while : ; do
     tries=$((tries + 1))
+    # THE CI FLAG COMES FROM A TOKEN, NOT FROM THE NAME. A registered account is an ordinary account
+    # unless the caller holds CI_TOKEN: the worker sets users.ci=1 only for a registration that sends
+    # x-ci-token (deployed/api.js, the register route), and POST /api/admin/ci-pair refuses any row
+    # whose ci is not 1 and whose id is not on its list - 409 not_ci, which is what the offline proof
+    # got on 31/12 14:34 with two fresh accounts and nothing wrong with either of them.
     code=$(curl -sS -o /tmp/ci-register.json -w '%{http_code}' -X POST -H 'content-type: application/json' \
+      -H "x-ci-token: ${CI_TOKEN:-}" \
       -d "$(U="$name" P="$pass" python3 -c 'import json,os;print(json.dumps({"username":os.environ["U"],"password":os.environ["P"],"displayName":"ci"}))')" \
       "$base/api/register" 2>/dev/null)
     [ "$code" = "200" ] && break
@@ -97,6 +103,6 @@ ci_link_pair(){
   code=$(curl -sS -o /tmp/ci-pair.json -w '%{http_code}' -X POST -H "x-key: $ADMIN_KEY" \
     -H 'content-type: application/json' -d "$(A="$a" B="$b" python3 -c 'import json,os;print(json.dumps({"a":os.environ["A"],"b":os.environ["B"]}))')" \
     "$base/api/admin/ci-pair" 2>/dev/null)
-  echo "link: POST /api/admin/ci-pair $a $b -> HTTP $code"
+  echo "link: POST /api/admin/ci-pair $a $b -> HTTP $code $(head -c 200 /tmp/ci-pair.json 2>/dev/null)"
   [ "$code" = "200" ]
 }
