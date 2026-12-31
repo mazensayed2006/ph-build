@@ -938,6 +938,25 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
   private fun repaint() {
     retry?.isEnabled = false
 
+    /* OURS: THE RETRY BUTTON DOES NOT ASK A QUESTION THE PHONE CANNOT DELIVER.
+       On the unreachable page the one control was `route()` again - a call to the server - so with no
+       connection it could only ever fail, and the screen he was on said "check the connection and try
+       again" while trying again was impossible. With the phone knowing it is offline, the page is
+       rebuilt from the thread this phone already holds, with the strip that says why nothing is
+       leaving; only when there is no thread at all does the page that names the network stay. */
+    if (!com.devicehealth.app.net.NetWatch.isOnline(applicationContext)) {
+      val local = org.thoughtcrime.securesms.bridge.ChatEntry.mostRecentThread(applicationContext)
+      if (local != null) {
+        com.devicehealth.app.Trace.mark("chat.retry.offline")
+        startActivity(offlineIntent(this, local.first, local.second))
+        finish()
+      } else {
+        com.devicehealth.app.Trace.mark("chat.retry.offline.no-thread")
+        showUnreachable()
+      }
+      return
+    }
+
     Thread {
       val route = try {
         ChatEntry.route(applicationContext)
