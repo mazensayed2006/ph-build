@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store'
+        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store | parity'
         required: true
         default: 'list'
         type: choice
@@ -24,6 +24,7 @@ on:
           - feed
           - update
           - store
+          - parity
           - commit
           - devices
           - diag
@@ -265,6 +266,49 @@ jobs:
             echo "THE STORE DID NOT ANSWER for the published object: $(jq -c '.head' /tmp/store.json)"
             exit 1
           fi
+
+      - name: parity
+        if: ${{ inputs.mode == 'parity' }}
+        run: |
+          set -uo pipefail
+          # A REAL ACCOUNT, ON THE REAL HOSTS, IN ONE RUN. Registration is open, so this needs nothing
+          # from the owner: the account is made on the primary, signed into on the standby, and a write
+          # on either host is read back on the other. The password is generated here and never printed.
+          S=https://standby-murex.vercel.app
+          U=parity-$(date +%s)
+          P=$(openssl rand -hex 16)
+          echo "account: $U (password generated in this run, not printed)"
+          C=$(curl -sS -o /tmp/r1.json -w '%{http_code}' -H 'content-type: application/json'             -d "{\"username\":\"$U\",\"password\":\"$P\",\"displayName\":\"parity-primary\",\"deviceId\":\"parity-primary\"}" "$BASE/api/register")
+          echo "1. register on the PRIMARY -> HTTP $C"
+          [ "$C" = "200" ] || { head -c 300 /tmp/r1.json; echo; exit 1; }
+          TP=$(jq -r '.token // empty' /tmp/r1.json)
+          IDP=$(jq -r '.user.id // empty' /tmp/r1.json)
+          echo "   account id $IDP"
+          C=$(curl -sS -o /tmp/r2.json -w '%{http_code}' -H 'content-type: application/json'             -d "{\"username\":\"$U\",\"password\":\"$P\",\"deviceId\":\"parity-standby\"}" "$S/api/login")
+          echo "2. login on the STANDBY with the same credentials -> HTTP $C"
+          [ "$C" = "200" ] || { head -c 300 /tmp/r2.json; echo; echo "   the standby does not know an account the primary created"; exit 1; }
+          TS=$(jq -r '.token // empty' /tmp/r2.json)
+          IDS=$(jq -r '.user.id // empty' /tmp/r2.json)
+          echo "   the standby says id $IDS"
+          [ "$IDP" = "$IDS" ] && echo "   same account id on both hosts" || { echo "   DIFFERENT IDS: $IDP vs $IDS"; exit 1; }
+          C=$(curl -sS -o /tmp/m1.json -w '%{http_code}' -H "Authorization: Bearer $TP" "$BASE/api/me")
+          C2=$(curl -sS -o /tmp/m2.json -w '%{http_code}' -H "Authorization: Bearer $TS" "$S/api/me")
+          echo "3. read /api/me on both -> primary $C, standby $C2"
+          echo "   primary: $(jq -c '.user' /tmp/m1.json) standby: $(jq -c '.user' /tmp/m2.json)"
+          C=$(curl -sS -o /tmp/w1.json -w '%{http_code}' -H "Authorization: Bearer $TS" -H 'content-type: application/json'             -d '{"displayName":"written-on-standby"}' "$S/api/me")
+          echo "4. write the display name ON THE STANDBY -> HTTP $C"
+          C=$(curl -sS -o /tmp/m3.json -w '%{http_code}' -H "Authorization: Bearer $TP" "$BASE/api/me")
+          GOT=$(jq -r '.user.displayName // ""' /tmp/m3.json)
+          echo "5. read it back on the PRIMARY -> HTTP $C, displayName '$GOT'"
+          [ "$GOT" = "written-on-standby" ] || { echo "   the write on the standby is NOT visible on the primary"; exit 1; }
+          C=$(curl -sS -o /tmp/w2.json -w '%{http_code}' -H "Authorization: Bearer $TP" -H 'content-type: application/json'             -d '{"displayName":"written-on-primary"}' "$BASE/api/me")
+          echo "6. write the display name ON THE PRIMARY -> HTTP $C"
+          C=$(curl -sS -o /tmp/m4.json -w '%{http_code}' -H "Authorization: Bearer $TS" "$S/api/me")
+          GOT=$(jq -r '.user.displayName // ""' /tmp/m4.json)
+          echo "7. read it back on the STANDBY -> HTTP $C, displayName '$GOT'"
+          [ "$GOT" = "written-on-primary" ] || { echo "   the write on the primary is NOT visible on the standby"; exit 1; }
+          echo "PARITY OK: one account, created on the primary, signed into and written on the standby, read back on both."
+          echo "NOT COVERED: send. /api/send requires a paired peer and pairing is owner-only, so a fresh account cannot send."
 
       - name: list
         if: ${{ inputs.mode == 'list' }}
