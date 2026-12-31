@@ -238,6 +238,15 @@ jobs:
           echo "GET /api/admin/update?probe=sign -> HTTP $SCODE2"
           jq -r '.canonical' /tmp/stores.json 2>/dev/null | sed 's/^/    /'
           jq -c '{signedHeaders, payloadHash, region, credentialScope}' /tmp/stores.json 2>/dev/null
+          # HOW OFTEN, NOT WHETHER. One refusal proves the fault exists; the count is what says whether a
+          # phone download fails one time in five or one time in fifty. Six probes, ten seconds apart.
+          echo "six probes, ten seconds apart, ranged GET on the published object:"
+          for i in 1 2 3 4 5 6; do
+            C=$(curl -sS -o /tmp/p$i.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "$BASE/api/admin/update")
+            printf '  %s  http %s  %s\n' "$i" "$C" "$(jq -c '.head' /tmp/p$i.json 2>/dev/null)"
+            sleep 10
+          done
+          echo "refusals: $(for i in 1 2 3 4 5 6; do jq -r '.head.ok // false' /tmp/p$i.json 2>/dev/null; done | grep -c false) of 6"
           # THE SAME QUESTION TO THE OTHER HOST. Same code, its own environment: if the standby's probe
           # answers while this one refuses, the signing code is fine and the primary's B2 keys are not.
           SCODE=$(curl -sS -o /tmp/store2.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "https://standby-murex.vercel.app/api/admin/update")
