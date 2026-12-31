@@ -378,6 +378,10 @@ jobs:
           curl -sS -o /tmp/ver.json -H "Authorization: Bearer $VERCEL_TOKEN"             "https://api.vercel.com/v9/projects/prj_3bopEM1RF6HhVU42h62ScgCyVmmT/env?decrypt=true"
           echo "vercel env -> $(jq '.envs|length' /tmp/ver.json) entries"
           python3 ph/deployed/tools/env_table.py /tmp/cf.json /tmp/ver.json
+          # THE FLAGS, BY VALUE. These are switches, not secrets: knowing that TEST_MODE is 1 is the
+          # whole question of whether the admin key is a pairing authority on production.
+          echo "the plain-text flags on the primary, by value:"
+          jq -r '.result.bindings[] | select(.type=="plain_text") | "  \(.name)=\(.text)"' /tmp/cf.json
 
       - name: list
         if: ${{ inputs.mode == 'list' }}
