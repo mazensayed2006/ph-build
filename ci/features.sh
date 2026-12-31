@@ -55,6 +55,44 @@ want() { # section id
   return 1
 }
 
+# TWO ACCOUNTS THIS RUN MAKES, ONE PER PHONE.
+#
+# The stored PH_CI_USER pair is a throwaway that gets cleaned up, and on 31/12 it answered HTTP 401 on
+# both accounts: every sign-in failed, no phone ever reached the chat, and the avatar run produced no
+# verdict at all - not a fail, not a block, nothing, because the section that would have spoken sits
+# behind the key that never published. A run that cannot sign in measures nothing, so the accounts are
+# made here. Registration is open on the worker; the password is random, never printed and never
+# written outside /tmp/ci-account.env. If registration itself fails, the stored pair is used exactly as
+# before, so a worker that refuses to register cannot take the gate down with it.
+STORED_U=${PH_CI_USER:-}; STORED_P=${PH_CI_PASS:-}
+STORED_U2=${PH_CI_USER_2:-}; STORED_P2=${PH_CI_PASS_2:-}
+. "$HERE/ci-account.sh"
+if ci_account_fresh && [ -n "${PH_CI_USER:-}" ]; then
+  U_A=$PH_CI_USER; P_A=$PH_CI_PASS
+else
+  U_A=$STORED_U; P_A=$STORED_P
+  say "accounts: registration failed for A - falling back to the stored account"
+fi
+if ci_account_fresh && [ -n "${PH_CI_USER:-}" ]; then
+  U_B=$PH_CI_USER; P_B=$PH_CI_PASS
+else
+  U_B=$STORED_U2; P_B=$STORED_P2
+  say "accounts: registration failed for B - falling back to the stored account"
+fi
+export PH_CI_USER=$U_A PH_CI_PASS=$P_A PH_CI_USER_2=$U_B PH_CI_PASS_2=$P_B
+say "accounts: A=$PH_CI_USER B=$PH_CI_USER_2 (made by this run unless the line above says otherwise)"
+
+# THE ACCOUNT IS PROBED BEFORE A PHONE IS DRIVEN. A dead account used to cost the whole run: 506 and 992
+# seconds waiting for a chat that could not open, then nothing measured. One HTTP call answers it now.
+if ! ci_account_login_ok "$PH_CI_USER" "$PH_CI_PASS"; then
+  fail "the account for A does not sign in - stopping now instead of driving a phone that cannot get past the sign-in screen"
+  exit 0
+fi
+if ! ci_account_login_ok "$PH_CI_USER_2" "$PH_CI_PASS_2"; then
+  fail "the account for B does not sign in - stopping now instead of driving a phone that cannot get past the sign-in screen"
+  exit 0
+fi
+
 sh() { adb -s "$1" shell "${@:2}"; }
 shot() { adb -s "$1" shell screencap -p "/sdcard/$2.png" >/dev/null 2>&1; adb -s "$1" pull "/sdcard/$2.png" "$W/$2.png" >/dev/null 2>&1; adb -s "$1" shell rm -f "/sdcard/$2.png" >/dev/null 2>&1; }
 # WHAT THE APP IS HOLDING, IN BYTES, AT A NAMED MOMENT. A crash with no stack is one problem; a
