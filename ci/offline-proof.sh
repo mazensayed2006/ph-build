@@ -11,6 +11,19 @@
 #      and B, asking the worker over its own API, receives the exact words.
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
+# OURS: THE PROOF MAKES ITS OWN ACCOUNTS. The stored pair is a throwaway that gets cleaned up, and on
+# 31/12 it answered 401 on both accounts - a proof that cannot sign in measures nothing and blames the
+# app. Two accounts, one per phone, registered here; the stored pair only if registration fails.
+STORED_U=${PH_CI_USER:-}; STORED_P=${PH_CI_PASS:-}
+STORED_U2=${PH_CI_USER_2:-}; STORED_P2=${PH_CI_PASS_2:-}
+. "$HERE/ci-account.sh"
+if ci_account_fresh && [ -n "${PH_CI_USER:-}" ]; then U_A=$PH_CI_USER; P_A=$PH_CI_PASS; else U_A=$STORED_U; P_A=$STORED_P; fi
+if ci_account_fresh && [ -n "${PH_CI_USER:-}" ]; then U_B=$PH_CI_USER; P_B=$PH_CI_PASS; else U_B=$STORED_U2; P_B=$STORED_P2; fi
+export PH_CI_USER=$U_A PH_CI_PASS=$P_A PH_CI_USER_2=$U_B PH_CI_PASS_2=$P_B
+if ! ci_account_login_ok "$PH_CI_USER" "$PH_CI_PASS"; then
+  echo "FAIL the account for this phone does not sign in - stopping before a phone is driven"
+  exit 1
+fi
 W=/tmp/shots; mkdir -p $W
 cp "$HERE/where.py" $W/where.py 2>/dev/null || true
 APK=$(ls $W/*.apk | head -1); echo "apk: $APK"; sha256sum "$APK"
