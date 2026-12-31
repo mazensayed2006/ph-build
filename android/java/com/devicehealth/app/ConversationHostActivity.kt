@@ -630,7 +630,16 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
              main dispatcher that is a frozen screen - one stalled request held the UI for four and
              a half minutes (the stall report on the worker, 15:12). It belongs on IO. */
           kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.devicehealth.app.chat.ChatSync.loop(applicationContext, threadId)
+            /* PRESENCE FOLLOWS THE SCREEN, NOT THE CLOCK (30/12). Started means the conversation is
+               on screen in front of him; the moment it is not - another screen, the home button, the
+               app in the background - this block is cancelled and the `finally` says so. The off
+               signal is sent NonCancellable, because a cancelled coroutine would drop it. */
+            com.devicehealth.app.chat.ChatSync.presenceOn(applicationContext)
+            try {
+              com.devicehealth.app.chat.ChatSync.loop(applicationContext, threadId)
+            } finally {
+              com.devicehealth.app.chat.ChatSync.presenceOff(applicationContext)
+            }
           }
         }
       }

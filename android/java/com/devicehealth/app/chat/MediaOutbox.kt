@@ -7,8 +7,10 @@ import com.devicehealth.app.Trace
 import com.devicehealth.app.attach.AttachmentKind
 import com.devicehealth.app.attach.MediaBytes
 import com.devicehealth.app.attach.MediaDiag
+import com.devicehealth.app.attach.UploadState
 import org.signal.core.util.logging.Log
 import org.thoughtcrime.securesms.attachments.UriAttachment
+import com.devicehealth.app.attach.AttachmentSealIndex
 import org.thoughtcrime.securesms.database.AttachmentTable
 import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.MessageTypes
@@ -339,6 +341,181 @@ object MediaOutbox {
     } catch (t: Throwable) {
       /* a sweep that cannot run must not stop the chat from opening */
       Trace.mark("media.reconcile.failed " + t.javaClass.simpleName)
+    }
+  }
+
+  /**
+   * THE ROW THE WORKER MAY ALREADY HOLD.
+   *
+   * The attach was not answered: it may have landed, and the picture may be on the other phone. So
+   * the row is not failed - a red bubble here is a lie that starts the retry loop - and it is not a
+   * plain sent either: it keeps the single tick (the worker took the row), never the double tick
+   * (nothing confirmed delivery), and one read on the next chat open asks the row which it is.
+   */
+  fun markUnconfirmed(localId: Long) {
+    if (localId <= 0L) return
+    try {
+      SignalDatabase.messages.markAsSent(localId)
+      Trace.mark("media.outbox.unconfirmed+" + localId)
+      MediaDiag.step("outbox.sent", "unknown", "media-key-unconfirmed", -1L, "", localId)
+    } catch (t: Throwable) {
+      Log.w(TAG, "The media row could not be marked unconfirmed", t)
+    }
+  }
+
+  /**
+   * THE PICTURE'S OWN STATE, FOR THE CONTROLS THAT DRAW OVER IT.
+   *
+   * The bar, the spinner and the retry above a picture are Signal's transfer controls, and they ask
+   * one question of the attachment row: is it DONE? `ThumbnailView.setImageResource` only shows them
+   * when the state is neither DONE nor PERMANENT_FAILURE, and `TransferControls.deriveRenderState`
+   * answers "gone" for a slide that is DONE. Our media row is written DONE the moment it is created -
+   * correctly, because the file IS on the phone - and nothing ever moved it while the bytes were
+   * going up, so the controls never appeared for a send in flight. The only time they showed was
+   * after a failure, because that is the one moment the row stopped being DONE. That is exactly what
+   * he reported: the first time he ever saw them was the error.
+   *
+   * So the upload drives it: STARTED for as long as the file is moving, DONE when it is up, FAILED
+   * when the attempt really failed. The row's own `transfer_state` is the only thing the view reads,
+   * and it is the same column Signal's own upload writes.
+   */
+  fun transferStateFor(state: UploadState.State): Int? = when (state) {
+    UploadState.State.WAITING,
+    UploadState.State.SENDING,
+    UploadState.State.UPLOADING -> AttachmentTable.TRANSFER_PROGRESS_STARTED
+    UploadState.State.DONE,
+    UploadState.State.UNCONFIRMED -> AttachmentTable.TRANSFER_PROGRESS_DONE
+    UploadState.State.FAILED,
+    UploadState.State.CANCELLED -> AttachmentTable.TRANSFER_PROGRESS_FAILED
+  }
+
+  /** The attachment row this message drew, so a progress event can name the same object the view holds. */
+  fun attachmentFor(localId: Long): org.thoughtcrime.securesms.attachments.Attachment? {
+    if (localId <= 0L) return null
+    return try {
+      SignalDatabase.attachments.getAttachmentsForMessage(localId).firstOrNull()
+    } catch (t: Throwable) {
+      Log.w(TAG, "the attachment row could not be read for the progress", t)
+      null
+    }
+  }
+
+  /**
+   * OURS: THE "Processing..." BADGE THAT NEVER CLEARS.
+   *
+   * The badge, the spinner and the retry above a picture are their transfer controls, and they read
+   * one column: `attachment.transfer_state`. Our send moves it STARTED -> DONE or FAILED from one
+   * place only (`MediaSendBridge`, on a state the uploader emits). If the send dies before it emits
+   * either - the process is killed, the job is lost, the attach was refused after the upload - the
+   * row stays STARTED and the badge stays on screen for good.
+   *
+   * Three tests decide each row, and none of them is a blind sweep:
+   *
+   * 1. EVIDENCE THE UPLOAD FINISHED -> DONE. The seal index holds a row for that message (the
+   *    uploader writes it only after the upload AND the attach), or the attachment carries a
+   *    `remote_key`. The badge goes and nothing is uploaded again.
+   * 2. STILL IN THE QUEUE -> untouched. `(type & BASE_TYPE_MASK)` is the outbox or the sending
+   *    type, which is the same test `StaleSends` makes; an upload that is running is in that state,
+   *    so it can never be marked failed while it moves.
+   * 3. NEITHER -> FAILED, which is the honest state: no evidence it went up, nothing in the queue,
+   *    and ten minutes gone by. The row offers the retry it deserves.
+   *
+   * Runs on the pass the conversation itself makes when it opens (`ChatSync.once`), not on a timer,
+   * and every row it moves is one line in the trace: id, what it was, what it became, why.
+   */
+  fun sweepStaleTransfers(context: Context, olderThanMs: Long = 10L * 60L * 1000L) {
+    try {
+      val cutoff = System.currentTimeMillis() - olderThanMs
+      val indexIds: Set<Long> = try {
+        AttachmentSealIndex(context.applicationContext).all().map { it.messageId }.toSet()
+      } catch (t: Throwable) {
+        emptySet()
+      }
+      val mask = MessageTypes.BASE_TYPE_MASK.toLong()
+      val queued = setOf(MessageTypes.BASE_OUTBOX_TYPE.toLong(), MessageTypes.BASE_SENDING_TYPE.toLong())
+
+      data class Candidate(val attachmentId: Long, val messageId: Long, val type: Long, val remoteKey: String?)
+
+      val rows = ArrayList<Candidate>()
+      SignalDatabase.readableDatabase.rawQuery(
+        "SELECT a." + AttachmentTable.ID + ", a." + AttachmentTable.MESSAGE_ID + ", m." + MessageTable.TYPE +
+          ", a." + AttachmentTable.REMOTE_KEY +
+          " FROM " + AttachmentTable.TABLE_NAME + " a JOIN " + MessageTable.TABLE_NAME + " m" +
+          " ON a." + AttachmentTable.MESSAGE_ID + " = m." + MessageTable.ID +
+          " WHERE a." + AttachmentTable.TRANSFER_STATE + " = ? AND m." + MessageTable.DATE_SENT + " < ?",
+        arrayOf(AttachmentTable.TRANSFER_PROGRESS_STARTED.toString(), cutoff.toString())
+      ).use { c ->
+        while (c.moveToNext()) {
+          rows.add(Candidate(c.getLong(0), c.getLong(1), c.getLong(2), if (c.isNull(3)) null else c.getString(3)))
+        }
+      }
+
+      for (row in rows) {
+        if ((row.type and mask) in queued) continue
+        val finished = indexIds.contains(row.messageId) || !row.remoteKey.isNullOrEmpty()
+        val next = if (finished) AttachmentTable.TRANSFER_PROGRESS_DONE else AttachmentTable.TRANSFER_PROGRESS_FAILED
+        val why = if (finished) "upload-finished" else "no-upload"
+        val values = ContentValues().apply { put(AttachmentTable.TRANSFER_STATE, next) }
+        SignalDatabase.writableDatabase.update(
+          AttachmentTable.TABLE_NAME, values, AttachmentTable.ID + " = ?", arrayOf(row.attachmentId.toString())
+        )
+        Trace.mark(
+          "media.transfer.fix id=" + row.attachmentId + " msg=" + row.messageId +
+            " started->" + (if (finished) "done" else "failed") + " " + why
+        )
+      }
+    } catch (t: Throwable) {
+      /* a sweep that cannot run costs a badge, never a message */
+      Log.w(TAG, "the stale transfer states were not cleared", t)
+    }
+  }
+
+  /** writes the transfer state the controls read. One column, one row, on every state change. */
+  fun markTransfer(localId: Long, state: UploadState.State) {
+    if (localId <= 0L) return
+    val transferState = transferStateFor(state) ?: return
+    try {
+      val values = ContentValues().apply { put("transfer_state", transferState) }
+      SignalDatabase.writableDatabase.update(
+        AttachmentTable.TABLE_NAME,
+        values,
+        AttachmentTable.MESSAGE_ID + " = ?",
+        arrayOf(localId.toString())
+      )
+      Trace.mark("media.transfer " + state.name.lowercase(java.util.Locale.US))
+    } catch (t: Throwable) {
+      /* the picture is still the picture: a row that cannot be marked costs the bar, not the send */
+      Log.w(TAG, "the attachment's transfer state could not be written", t)
+    }
+  }
+
+  /**
+   * THE BYTES, IN THE ONE SHAPE THE VIEW ALREADY LISTENS FOR.
+   *
+   * `TransferControlView.onPartProgress` updates the bar from `PartProgressEvent` on the default bus,
+   * keyed by the attachment object it is drawing. Our uploader reports sent/total on every chunk, so
+   * the same event is published for the row this send created - the percentage then comes from the
+   * upload itself, not from a timer or a guess. A message with no attachment row (the store refused
+   * it) publishes nothing: there is nothing on screen to fill.
+   */
+  fun publishProgress(localId: Long, sent: Long, total: Long) {
+    if (localId <= 0L) return
+    publishProgress(attachmentFor(localId) ?: return, sent, total)
+  }
+
+  /** the same event for a caller that already holds the attachment - the one the view is drawing. */
+  fun publishProgress(attachment: org.thoughtcrime.securesms.attachments.Attachment, sent: Long, total: Long) {
+    try {
+      org.signal.core.util.eventbus.EventBus.default.post(
+        org.thoughtcrime.securesms.events.PartProgressEvent(
+          attachment,
+          org.thoughtcrime.securesms.events.PartProgressEvent.Type.NETWORK,
+          total,
+          sent
+        )
+      )
+    } catch (t: Throwable) {
+      /* a bar that cannot be filled never costs the send */
     }
   }
 
