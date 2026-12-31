@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'list | cleanup | pair | seal | reseal-dry | feed | update'
+        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store'
         required: true
         default: 'list'
         type: choice
@@ -23,6 +23,7 @@ on:
           - reseal-dry
           - feed
           - update
+          - store
           - commit
           - devices
           - diag
@@ -204,6 +205,33 @@ jobs:
             503) echo "THE STORE IS REFUSING RIGHT NOW - this is the same fault the commit reports"; exit 1;;
             *) echo "the APK route answered $HEAD - read the body above"; exit 1;;
           esac
+
+      - name: store
+        if: ${{ inputs.mode == 'store' }}
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+        run: |
+          set -uo pipefail
+          CODE=$(curl -sS -o /tmp/store.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "$BASE/api/admin/update")
+          echo "GET /api/admin/update -> HTTP $CODE"
+          if [ "$CODE" = "503" ]; then
+            echo "THE STORE IS REFUSING RIGHT NOW:"
+            jq -c '{code: .head.fault, reason: .head.reason, note: .note}' /tmp/store.json
+            exit 1
+          fi
+          [ "$CODE" = "200" ] || { head -c 400 /tmp/store.json; echo; exit 1; }
+          jq -c '.manifest' /tmp/store.json
+          jq -c '.head' /tmp/store.json
+          if [ "$(jq -r '.manifest == null' /tmp/store.json)" = "true" ]; then
+            echo "no build is published"; exit 0
+          fi
+          echo "published: versionCode $(jq -r '.manifest.versionCode' /tmp/store.json) / $(jq -r '.manifest.versionName' /tmp/store.json), size $(jq -r '.manifest.size' /tmp/store.json), sha $(jq -r '.manifest.sha256' /tmp/store.json | cut -c1-16)..., key $(jq -r '.manifest.keyTail' /tmp/store.json)"
+          if [ "$(jq -r '.head.ok' /tmp/store.json)" = "true" ]; then
+            echo "the store answered: the published object is there, $(jq -r '.head.size' /tmp/store.json) bytes"
+          else
+            echo "THE STORE DID NOT ANSWER for the published object: $(jq -c '.head' /tmp/store.json)"
+            exit 1
+          fi
 
       - name: list
         if: ${{ inputs.mode == 'list' }}
