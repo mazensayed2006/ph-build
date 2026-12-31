@@ -367,6 +367,8 @@ jobs:
         env:
           CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          ACCOUNT: c95b42cb34739f7cf4a5f676045e5dc1
+          WORKER: phone-health-preview
         run: |
           set -uo pipefail
           # NAMES, TYPES AND HASHES. The worker's secrets are write-only through the API, so equality
