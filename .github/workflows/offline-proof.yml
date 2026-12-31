@@ -125,6 +125,9 @@ jobs:
           # key that call answers "ADMIN_KEY is not set" and the proof stops with two live accounts
           # and no link between them.
           ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          # a registration that carries this token makes the account a CI row (users.ci=1), which is
+          # the only thing /api/admin/ci-pair will link. Without it a fresh pair is refused 409 not_ci.
+          CI_TOKEN: ${{ secrets.CI_TOKEN }}
         run: bash ci/offline-proof.sh
 
       - name: keep the screens

@@ -162,6 +162,16 @@ dump req 3
 if has req "Review requests carefully" || has req "Continue your chat"; then tapf req "Continue"; sleep 4; dump req-confirm 2; if has req-confirm "Accept"; then tapf req-confirm "Accept"; sleep 4; fi; fi
 dump online-chat 4
 shot online-chat
+# A PEER, BEFORE ANYTHING IS SENT. "No one is linked yet" is the app telling the truth: there is no
+# thread, the composer says "Sending is off until the pairing is done", and a seed typed into it
+# leaves the field without going anywhere - which the send check below reads as a PASS. On 31/12 that
+# is exactly what happened: an unlinked account, a "PASS the words left the composer", and then a
+# thread that was never local.
+if has online-chat "No one is linked yet"; then
+  fail "the account has no peer: the chat says No one is linked yet, so there is no thread to measure"
+  shot chat-unlinked
+  done_verdict
+fi
 echo "--- stored text on screen before going offline:"; sed -n '1,12p' $W/online-chat-texts.txt
 
 # A THREAD ON THE PHONE, NOT JUST A SCREEN THAT OPENED. Everything below measures what the app does
