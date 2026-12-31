@@ -114,6 +114,8 @@ object NetWatch {
           /* the network that came up may be a portal; this is the moment it becomes usable */
           if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
             com.devicehealth.app.Trace.mark("net.validated")
+            /* the network is back and usable: the strip that says it is not has done its job */
+            com.devicehealth.app.chat.OfflineStrip.cleared(app)
             flushOnItsOwnThread(app)
           }
         }

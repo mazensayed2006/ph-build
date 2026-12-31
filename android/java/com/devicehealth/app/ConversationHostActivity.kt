@@ -337,7 +337,11 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
 
   private fun build(savedInstanceState: Bundle?) {
     val container = FrameLayout(this)
-    val offline = intent.getBooleanExtra(EXTRA_OFFLINE, false)
+    /* THE STRIP IS A STATE. The extra is still honoured for the screens that were opened while the
+       phone knew it was offline, but the answer now comes from the outbox: a row waiting for the
+       network says so on any screen, and a network that is back says nothing. */
+    val offline = intent.getBooleanExtra(EXTRA_OFFLINE, false) ||
+      com.devicehealth.app.chat.OfflineStrip.on(this)
     if (offline) {
       /* THE STRIP THAT SAYS WHY NOTHING IS LEAVING. Above the conversation, in its own row, so the
          messages the phone already has are drawn underneath it rather than replaced by a page that
@@ -938,9 +942,29 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
   private fun repaint() {
     retry?.isEnabled = false
 
+    /* OURS: THE RETRY BUTTON FLUSHES THE QUEUE AND READS THE STORE, IT DOES NOT RE-ASK THE SERVER.
+       On this page the only control used to run `route()` again - a call to the server - so with no
+       connection it could only ever fail, and the sentence he was looking at said "check the
+       connection and try again" while trying again was impossible. Signal's shape: the queue is the
+       state, so the button pushes it and the screen is rebuilt from what the phone holds. The server
+       is asked again only when there is no thread on the phone at all. */
+    try {
+      com.devicehealth.app.net.NetWatch.flush(applicationContext)
+    } catch (t: Throwable) {
+      Log.w(TAG, "the outbox could not be flushed from the retry button", t)
+    }
+    val local = org.thoughtcrime.securesms.bridge.ChatEntry.mostRecentThread(applicationContext)
+    if (local != null) {
+      com.devicehealth.app.Trace.mark("chat.retry.local")
+      startActivity(intent(this, local.first, local.second))
+      finish()
+      return
+    }
+    com.devicehealth.app.Trace.mark("chat.retry.no-thread")
+
     Thread {
       val route = try {
-        ChatEntry.route(applicationContext)
+        org.thoughtcrime.securesms.bridge.ChatEntry.route(applicationContext)
       } catch (t: Throwable) {
         Log.w(TAG, "the chat could not re-read the identity", t)
         Route.Unreachable
