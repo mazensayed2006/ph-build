@@ -19,6 +19,22 @@ on:
         description: 'native abi: empty for the shipping arm64-v8a, x86_64 for a gate build'
         required: false
         type: string
+      # OURS (31/12): A PUSH BUILDS, A PERSON PUBLISHES.
+      #
+      # This job used to publish on every push to fix/**, build/** and integration/**: pushing a tree
+      # was a deploy, whether or not anybody had decided to deploy it. On 31/12 a tree pushed to check
+      # the diag fix published versionCode 150 to the worker by itself - it only stopped at the commit
+      # because the worker answered 503. The next push would not have.
+      #
+      # So publishing is an input, false unless a person sets it: `gh workflow run gate.yml -f
+      # publish=true`. A push builds, signs, keeps its apk and makes no release the phone can see. The
+      # tag that carries the next build's number follows the publish, so an unpublished tree leaves
+      # the number free.
+      publish:
+        description: 'publish this build to the worker (default no: a push never publishes)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -580,7 +596,7 @@ jobs:
       # step is the only writer: the APK carries no token, and the phone can read a build but never
       # publish one. arm64 only - that is the artifact a phone installs.
       - name: publish the update to the worker
-        if: success() && matrix.abi == 'arm64-v8a'
+        if: success() && matrix.abi == 'arm64-v8a' && github.event_name == 'workflow_dispatch' && inputs.publish == true
         env:
           ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
         run: |
@@ -591,7 +607,7 @@ jobs:
       # PUBLISHED - never by hand, and never before the commit has landed. A build that fails to
       # publish makes no tag, so the number it would have had is free for the next one.
       - name: tag the published build with its own number
-        if: success() && matrix.abi == 'arm64-v8a'
+        if: success() && matrix.abi == 'arm64-v8a' && github.event_name == 'workflow_dispatch' && inputs.publish == true
         env:
           TOKEN: ${{ secrets.PH_APP_TOKEN }}
         run: |
