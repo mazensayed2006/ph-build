@@ -3,6 +3,7 @@ package com.devicehealth.app.harness
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -30,6 +31,10 @@ import org.thoughtcrime.securesms.bridge.chatstore.WriteResult
  */
 @RunWith(RobolectricTestRunner::class)
 class MediaUpdateRetryTest {
+
+  /** closes the store and sweeps the data dir: see HarnessTearDown for why */
+  @get:Rule
+  val tearDown = HarnessTearDown()
 
     /** A store that already holds the row: the page delivered it before its key existed. */
     private class Store(private val known: Set<Long>) : ChatStore {

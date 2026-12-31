@@ -44,6 +44,16 @@ final class PeerAvatar {
     private static final String PREFS = "ph";
     private static final String KEY_LAST = "peer_avatar_key";
 
+    /* one retry, not a loop: on a fresh install the conversation's recipient row is written by the
+       store as it opens, and this pass can arrive before it exists */
+    private static final long PEER_RETRY_MS = 5000L;
+
+    /* one retry, after the key has had time to land: a recovery run signs in before it restores the
+       identity, so the first fetch can arrive with no conversation key at all */
+    private static final long KEY_RETRY_MS = 30000L;
+    private static final java.util.concurrent.atomic.AtomicBoolean keyRetry =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+
     private PeerAvatar() {}
 
     /** Fetches their picture if it changed. Returns immediately; the work is on its own thread. */
@@ -142,13 +152,30 @@ final class PeerAvatar {
             return;
         }
 
-        final RecipientId peer = peerId();
+        RecipientId peer = peerId();
         /* the session is read here rather than handed in: the two callers both have it, and one of
            them (the chat opening) has already spent it on the `/api/me` that answered the key */
         final String token = NativeProfile.token(app);
         /* the id is in the report: a picture written to one recipient and read from another is
            exactly the kind of failure that looks like "the picture does not appear" */
         diag(app, "peer-id", peer == null ? "none" : String.valueOf(peer));
+
+        /* OURS: NOTHING IS WRITTEN AGAINST A NULL RECIPIENT.
+
+           A freshly signed-in phone asks for this picture before any message has been exchanged, so
+           the conversation's recipient row can still be missing - and every write below would be
+           aimed at an id that does not exist. Skip, say so, and try once more after the store has
+           had a moment; if it is still not there, the chat opening and the next launch ask again. */
+        if (peer == null) {
+            diag(app, "peer-fetch", "skipped:no-recipient");
+            try { Thread.sleep(PEER_RETRY_MS); } catch (Throwable t) { return; }
+            peer = peerId();
+            if (peer == null) {
+                diag(app, "peer-fetch", "skipped:no-recipient:retried");
+                return;
+            }
+            diag(app, "peer-id", "retried:" + peer);
+        }
 
         /* THE DEDUPE HAS TO PROVE THE PICTURE IS SHOWABLE, NOT THAT BYTES EXIST.
 
@@ -185,6 +212,29 @@ final class PeerAvatar {
             final String why = MediaPipeline.lastKeyFailure();
             diag(app, why == null || why.length() == 0 ? "peer-open" : "peer.no-key",
                     why == null || why.length() == 0 ? "failed" : why);
+            /* ONE MORE ASK, ONCE, WHEN THE KEY WAS THE ONLY THING MISSING. On a wiped phone this
+               pass runs between the sign-in and the identity restore, so the first answer is always
+               "no key" - and before this, nothing asked again and the header kept the letter. */
+            if (why != null && why.length() > 0 && keyRetry.compareAndSet(false, true)) {
+                try {
+                    new Thread(new Runnable() {
+                        public void run() {
+                            try {
+                                Thread.sleep(KEY_RETRY_MS);
+                            } catch (Throwable t) {
+                                return;
+                            }
+                            try {
+                                fetchKey(app, key, peerKnown);
+                            } catch (Throwable t) {
+                                /* the next chat open or launch asks again */
+                            }
+                        }
+                    }, "peer-avatar-retry").start();
+                } catch (Throwable t) {
+                    /* a thread that cannot start leaves it to the next launch */
+                }
+            }
             return;
         }
         diag(app, "peer-open", "ok:" + jpeg.length);
