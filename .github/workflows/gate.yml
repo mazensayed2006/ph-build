@@ -625,6 +625,13 @@ jobs:
             exit 0
           fi
           git tag "$TAG"
-          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" || {
-            echo "tag: the push of $TAG FAILED - the next build would compute the same number again"; exit 1; }
+          # THE TOKEN IS NOT IN THE URL. A credentialed URL is visible in `ps` while the push runs and
+          # in anything that echoes the command; the helper answers git's prompt instead.
+          ASK=$(mktemp)
+          printf '#!/bin/sh\ncase "$1" in Username*) printf %%s x-access-token ;; *) printf %%s %s ;; esac\n' "$TOKEN" > "$ASK"
+          chmod +x "$ASK"
+          GIT_ASKPASS="$ASK" GIT_TERMINAL_PROMPT=0 \
+            git push "https://x-access-token@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$TAG" || {
+            rm -f "$ASK"; echo "tag: the push of $TAG FAILED - the next build would compute the same number again"; exit 1; }
+          rm -f "$ASK"
           echo "tag: $TAG (the next build's base)"

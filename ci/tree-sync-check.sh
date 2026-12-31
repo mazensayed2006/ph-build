@@ -22,7 +22,14 @@ echo "SOURCE_SHA=$SHA"
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-git clone -q --filter=blob:none --no-checkout "https://x-access-token:$TOKEN@github.com/$REPO.git" "$WORK/app" 2>/dev/null \
+# THE TOKEN NEVER GOES IN THE URL. A URL with credentials is printed by `git remote -v`, by `ps`
+# while the clone runs, and by any log that echoes the command - which is how a token ends up in a
+# report. git asks the helper instead, and the helper holds it for the life of this run only.
+ASK="$WORK/askpass.sh"
+printf '#!/bin/sh\ncase "$1" in Username*) printf %%s x-access-token ;; *) printf %%s %s ;; esac\n' "$TOKEN" > "$ASK"
+chmod +x "$ASK"
+GIT_ASKPASS="$ASK" GIT_TERMINAL_PROMPT=0 \
+  git clone -q --filter=blob:none --no-checkout "https://x-access-token@github.com/$REPO.git" "$WORK/app" 2>/dev/null \
   || { echo "TREE_SYNC=FAILED (the app repo could not be cloned)"; exit 1; }
 mkdir -p "$WORK/appsrc"
 git -C "$WORK/app" archive "$SHA" android 2>/dev/null | tar -x -C "$WORK/appsrc" \
