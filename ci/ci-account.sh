@@ -30,14 +30,25 @@ ci_account(){
   local name pass
   name="ci-$(date +%H%M%S)-$RANDOM"
   pass="$(head -c 24 /dev/urandom | base64 | tr -d '=+/' | head -c 24)"
-  local code
-  code=$(curl -sS -o /tmp/ci-register.json -w '%{http_code}' -X POST -H 'content-type: application/json' \
-    -d "$(U="$name" P="$pass" python3 -c 'import json,os;print(json.dumps({"username":os.environ["U"],"password":os.environ["P"],"displayName":"ci"}))')" \
-    "$base/api/register" 2>/dev/null)
-  if [ "$code" != "200" ]; then
-    echo "account: registration answered HTTP $code - no account for this run"
+  local code tries=0
+  # A 403 IS A BURST, NOT A REFUSAL. Three runs registering inside one minute on 31/12 got 403 on the
+  # fifth account: the worker was rate-limiting the registrations, not rejecting them. So wait and ask
+  # once more, and only then call it a failure - and when it does fail, the run stops with this line
+  # instead of driving a phone nobody is signed in to.
+  while : ; do
+    tries=$((tries + 1))
+    code=$(curl -sS -o /tmp/ci-register.json -w '%{http_code}' -X POST -H 'content-type: application/json' \
+      -d "$(U="$name" P="$pass" python3 -c 'import json,os;print(json.dumps({"username":os.environ["U"],"password":os.environ["P"],"displayName":"ci"}))')" \
+      "$base/api/register" 2>/dev/null)
+    [ "$code" = "200" ] && break
+    if [ "$code" = "403" ] && [ "$tries" -lt 3 ]; then
+      echo "account: registration answered HTTP 403 - the worker is rate-limiting; waiting 45s (attempt $tries of 3)"
+      sleep 45
+      continue
+    fi
+    echo "account: registration answered HTTP $code after $tries attempt(s) - no account for this run"
     return 1
-  fi
+  done
   export PH_CI_USER="$name" PH_CI_PASS="$pass"
   echo "account: registered a fresh one for this run ($name)"
   return 0
@@ -68,5 +79,24 @@ ci_account_login_ok(){
     -d "$(U="$u" P="$p" python3 -c 'import json,os;print(json.dumps({"username":os.environ["U"],"password":os.environ["P"]}))')" \
     "$base/api/login" 2>/dev/null)
   echo "account: POST /api/login for $u -> HTTP $code"
+  [ "$code" = "200" ]
+}
+
+# THE PAIR IS LINKED, EXPLICITLY, BEFORE A PHONE IS DRIVEN.
+#
+# Two accounts made by a run are not linked to each other, and the chat says so: "No one is linked
+# yet - send an invite code to the other phone, or type the code you were given". Waiting does not
+# make that link: on 31/12 the gate waited 62 seconds on both phones and read the empty state as a
+# failure of the app, which it was not. The worker has the step - POST /api/admin/ci-pair, the same
+# call admin-ops mode=pair makes - so the run makes it here and the chat has a peer when it opens.
+#   ci_link_pair <account a> <account b>
+ci_link_pair(){
+  local a=${1:-} b=${2:-} base="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}" code
+  if [ -z "$a" ] || [ -z "$b" ]; then echo "link: no two accounts to link"; return 1; fi
+  if [ -z "${ADMIN_KEY:-}" ]; then echo "link: ADMIN_KEY is not set, so the pair cannot be linked"; return 1; fi
+  code=$(curl -sS -o /tmp/ci-pair.json -w '%{http_code}' -X POST -H "x-key: $ADMIN_KEY" \
+    -H 'content-type: application/json' -d "$(A="$a" B="$b" python3 -c 'import json,os;print(json.dumps({"a":os.environ["A"],"b":os.environ["B"]}))')" \
+    "$base/api/admin/ci-pair" 2>/dev/null)
+  echo "link: POST /api/admin/ci-pair $a $b -> HTTP $code"
   [ "$code" = "200" ]
 }
