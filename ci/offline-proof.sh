@@ -313,7 +313,18 @@ done
 shot offline-chat
 ring offline
 if has offline-chat "Cannot reach the server"; then fail "the unreachable page is what the screen shows with no network"; else pass "the unreachable page is not on the screen"; fi
-if grep -qs "chat.entry.offline" $W/trace-offline.txt; then pass "the chat was opened from the store: chat.entry.offline"; else fail "the ring has no chat.entry.offline: the screen did not come from the store"; fi
+# THE MARK IS chat.entry.local, AND THIS CHECK WAS ASKING FOR A NAME THE APP NEVER WRITES. On 31/12 the
+# offline open marked chat.entry.local and drew chat.offline.banner, and the line below failed because
+# it looked for "chat.entry.offline" - which is not in the tree. What says the screen came from the
+# store is chat.entry.local on the OFFLINE ring; what says it did not is chat.entry.offline.no-thread,
+# which the app writes when there is no thread and no network. Both are read, and neither alone passes.
+if grep -qs "chat.entry.offline.no-thread" $W/trace-offline.txt; then
+  fail "the offline open had no thread on the phone: chat.entry.offline.no-thread"
+elif grep -qs "chat.entry.local" $W/trace-offline.txt; then
+  pass "the chat was opened from the store with no network: chat.entry.local"
+else
+  fail "the offline ring has neither chat.entry.local nor chat.entry.offline.no-thread: the open did not go through the chat entry"
+fi
 if grep -qs "chat.offline.banner" $W/trace-offline.txt; then pass "the no-connection strip was drawn: chat.offline.banner"; else fail "the ring has no chat.offline.banner"; fi
 echo "--- the offline screen:"; sed -n '1,20p' $W/offline-chat-texts.txt
 echo "##### 2. send with no network: it must wait, not fail"
