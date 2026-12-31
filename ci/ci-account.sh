@@ -54,3 +54,19 @@ ci_account_fresh(){
   chmod 600 /tmp/ci-account.env
   return 0
 }
+
+# DOES THIS ACCOUNT SIGN IN AT ALL? One HTTP call, seconds.
+#
+# The UI loop that drives the door and the chat gives a phone minutes before it gives up - 506 and 992
+# seconds in the run on 31/12 - and that time is spent whether the account is alive or not. A dead
+# account answers 401 here, so the run stops in seconds and says why, instead of spending sixteen
+# minutes reaching for a chat that was never going to open.
+ci_account_login_ok(){
+  local u=${1:-} p=${2:-} base="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}" code
+  [ -n "$u" ] && [ -n "$p" ] || return 1
+  code=$(curl -sS -o /tmp/ci-login-probe.json -w '%{http_code}' -X POST -H 'content-type: application/json' \
+    -d "$(U="$u" P="$p" python3 -c 'import json,os;print(json.dumps({"username":os.environ["U"],"password":os.environ["P"]}))')" \
+    "$base/api/login" 2>/dev/null)
+  echo "account: POST /api/login for $u -> HTTP $code"
+  [ "$code" = "200" ]
+}

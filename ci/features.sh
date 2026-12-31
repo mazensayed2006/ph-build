@@ -82,6 +82,17 @@ fi
 export PH_CI_USER=$U_A PH_CI_PASS=$P_A PH_CI_USER_2=$U_B PH_CI_PASS_2=$P_B
 say "accounts: A=$PH_CI_USER B=$PH_CI_USER_2 (made by this run unless the line above says otherwise)"
 
+# THE ACCOUNT IS PROBED BEFORE A PHONE IS DRIVEN. A dead account used to cost the whole run: 506 and 992
+# seconds waiting for a chat that could not open, then nothing measured. One HTTP call answers it now.
+if ! ci_account_login_ok "$PH_CI_USER" "$PH_CI_PASS"; then
+  fail "the account for A does not sign in - stopping now instead of driving a phone that cannot get past the sign-in screen"
+  exit 0
+fi
+if ! ci_account_login_ok "$PH_CI_USER_2" "$PH_CI_PASS_2"; then
+  fail "the account for B does not sign in - stopping now instead of driving a phone that cannot get past the sign-in screen"
+  exit 0
+fi
+
 sh() { adb -s "$1" shell "${@:2}"; }
 shot() { adb -s "$1" shell screencap -p "/sdcard/$2.png" >/dev/null 2>&1; adb -s "$1" pull "/sdcard/$2.png" "$W/$2.png" >/dev/null 2>&1; adb -s "$1" shell rm -f "/sdcard/$2.png" >/dev/null 2>&1; }
 # WHAT THE APP IS HOLDING, IN BYTES, AT A NAMED MOMENT. A crash with no stack is one problem; a
