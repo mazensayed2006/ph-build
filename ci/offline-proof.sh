@@ -123,6 +123,41 @@ else
   ci_link_pair "$A_USER" "$PH_CI_USER_2" || fail "the fresh pair could not be linked"
 fi
 
+# THE OTHER PHONE HAS TO HAVE LINKED. A link between two accounts is not enough: the app asks the
+# worker for the peer's identity link, and answers `peer_not_linked` until the PEER has signed in on a
+# phone once and registered its keys. On 31/12 14:42 the pair was linked over the admin route and A's
+# chat still said "The other phone has not linked yet" - nothing was wrong with A. So B signs in once
+# on this phone, and the phone is then wiped: A's install has to be a first install with nothing of
+# B's on it, or the proof measures a store that was already there.
+echo "##### 0b. the peer's phone, once: B signs in so its identity link exists"
+start
+for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
+step b01 8
+if has b01 "Username" || has b01 "Sign in"; then
+  BU=$(python3 $W/where.py $W/b01.xml class 'android.widget.EditText#0'); BP=$(python3 $W/where.py $W/b01.xml class 'android.widget.EditText#1')
+  adb shell input tap $BU; sleep 1; adb shell input text "$PH_CI_USER_2"; sleep 1
+  adb shell input tap $BP; sleep 1; adb shell input text "$PH_CI_PASS_2"; sleep 1
+  closeime
+  bxy=$(press b01 "Sign in"); [ -z "$bxy" ] || [ "$bxy" = "0 0" ] && bxy=$(fx b01 "Sign in")
+  if [ -n "$bxy" ] && [ "$bxy" != "0 0" ]; then adb shell input tap $bxy; echo "TAP [Sign in] at $bxy"; else adb shell input keyevent 66; fi
+  sleep 12; closeime
+fi
+dump b02 6
+if has b02 "Username" && has b02 "Sign in"; then
+  echo "--- the card, as the app wrote it:"; sed -n '1,40p' $W/b02-texts.txt
+  fail "B could not sign in, so A's chat will answer peer_not_linked - nothing below can be measured"
+  shot b-signin-stuck
+  done_verdict
+fi
+mint_answer b02
+sleep 8
+echo "--- B's screens:"; sed -n '1,14p' $W/b02-texts.txt
+adb shell pm clear com.devicehealth.app >/dev/null 2>&1 || true
+sleep 2
+adb install -r -g "$APK" >/dev/null 2>&1 || adb install -r "$APK"
+sleep 3
+echo "--- the phone is wiped and reinstalled: A's install starts from nothing"
+
 echo "##### 0. sign in WITH the network, put a row on the device, and prove the thread is local"
 start
 for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
@@ -162,6 +197,17 @@ dump req 3
 if has req "Review requests carefully" || has req "Continue your chat"; then tapf req "Continue"; sleep 4; dump req-confirm 2; if has req-confirm "Accept"; then tapf req-confirm "Accept"; sleep 4; fi; fi
 dump online-chat 4
 shot online-chat
+# THE PEER, OR NOTHING. Two empty states say the link is not there: "No one is linked yet" (unpaired)
+# and "The other phone has not linked yet" (peer_not_linked). Both mean there is no thread and the
+# composer refuses to send, so the seed below would leave the field without going anywhere - and the
+# send check reads that as a PASS. The app polls, so this waits instead of deciding on one screen.
+peer_ok(){ ! has "$1" "No one is linked yet" && ! has "$1" "has not linked yet" && ! has "$1" "Waiting for the other phone"; }
+wait_peer(){ local p=$1 n=${2:-6} i; for i in $(seq 1 $n); do if peer_ok $p; then echo "peer: linked (read $i)"; return 0; fi; echo "peer: not linked yet (read $i of $n) - waiting 10s"; sleep 10; dump $p 1; done; return 1; }
+if ! wait_peer online-chat 6; then
+  fail "the account has no linked peer: the chat says the other phone has not linked, so there is no thread to measure"
+  shot chat-unlinked
+  done_verdict
+fi
 # A PEER, BEFORE ANYTHING IS SENT. "No one is linked yet" is the app telling the truth: there is no
 # thread, the composer says "Sending is off until the pairing is done", and a seed typed into it
 # leaves the field without going anywhere - which the send check below reads as a PASS. On 31/12 that
