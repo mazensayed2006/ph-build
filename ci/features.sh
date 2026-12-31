@@ -93,6 +93,15 @@ if ! ci_account_login_ok "$PH_CI_USER_2" "$PH_CI_PASS_2"; then
   exit 0
 fi
 
+# THE TWO ACCOUNTS HAVE TO KNOW EACH OTHER. A fresh pair is not linked, and an unlinked chat says "No
+# one is linked yet" - which is a fact about the accounts, not about the app. The link is made here,
+# explicitly, so the chat has a peer the first time it opens.
+if ci_link_pair "$PH_CI_USER" "$PH_CI_USER_2"; then
+  say "accounts: the pair is linked (ci-pair)"
+else
+  say "accounts: the pair could NOT be linked - the chat will read 'No one is linked yet' and every chat check below will be BLOCKED, not FAIL"
+fi
+
 sh() { adb -s "$1" shell "${@:2}"; }
 shot() { adb -s "$1" shell screencap -p "/sdcard/$2.png" >/dev/null 2>&1; adb -s "$1" pull "/sdcard/$2.png" "$W/$2.png" >/dev/null 2>&1; adb -s "$1" shell rm -f "/sdcard/$2.png" >/dev/null 2>&1; }
 # WHAT THE APP IS HOLDING, IN BYTES, AT A NAMED MOMENT. A crash with no stack is one problem; a
@@ -442,7 +451,14 @@ to_chat() { # serial, user, pass, prefix
       has "$p-state" "Cannot reach the server"; then
       echo "===== the app answered instead of opening the chat on $s ====="
       cat "$W/$p-state-texts.txt"; shot "$s" "$p-refused"
-      fail "$s: the chat did not open - $(grep -m1 -E 'not ready|Session ended|linked yet|Waiting|password|Cannot reach' "$W/$p-state-texts.txt" | tr -s ' ')"
+      # "No one is linked yet" IS NOT A FAILURE OF THE APP. It is two accounts that were never linked:
+      # on 31/12 the run read it as FAIL on both phones when the pair had simply not been paired. A
+      # check that cannot be driven is BLOCKED with the reason, never a fail.
+      if has "$p-state" "linked yet"; then
+        block "$s: the chat is on 'No one is linked yet' - the two accounts are not linked, so nothing here is a verdict on the app"
+        return 1
+      fi
+      fail "$s: the chat did not open - $(grep -m1 -E 'not ready|Session ended|Waiting|password|Cannot reach' "$W/$p-state-texts.txt" | tr -s ' ')"
       return 1
     fi
     echo "still not in the chat on $s (attempt $attempt)"
