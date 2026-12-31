@@ -2219,6 +2219,153 @@ else
   say "perf skipped: this run's sections are [$SECTIONS]"
 fi
 
+
+# 5c THE PROFILE PICTURE ON A DEVICE THAT NEVER HAD IT (main, 31/12 10:07).
+#
+# Two rows of one bug, and they are different rows:
+#   1  B sets a picture; A must draw it in the chat header - the ordinary peer fetch.
+#   2  A sets its own picture - the row that only ever existed on the device the picture was chosen
+#      on, which is half the defect.
+#   3  `pm clear` on A, sign in again with nothing set up on the device: BOTH pictures must come back.
+#      If only the peer's comes back, that is a FAIL on the own-photo half, not a pass.
+#
+# The picture is the same magenta tile the other checks use, and the assertion is pixels inside the
+# avatar disc that the phone's own dump names (avatarrect.py), counted by pix.py. Every step the gate
+# cannot drive is BLOCKED with the screen it stopped on: an unfound button is the gate's gap, never
+# the app's defect.
+set_photo() { # serial, prefix -> 0 when the picture was set (leaves $p-set.png/.xml), 1 with BLOCKED
+  local s=$1 p=$2 pos hit tile i
+  dump "$s" "$p-0"
+  chat_open "$p-0" || { block "5c avatar: no chat open on $s ($p-0-texts.txt)"; return 1; }
+  pos=$(fx "$p-0" "More options"); [ "$pos" = "0 0" ] && pos=$(fx "$p-0" "More")
+  if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then block "5c avatar: no More options on $s ($p-0-texts.txt)"; return 1; fi
+  adb -s "$s" shell input tap $pos; sleep 3
+  dump "$s" "$p-menu"
+  hit=$(tapany "$s" "$p-menu" "Account" "My account" "Profile")
+  if [ -z "$hit" ]; then block "5c avatar: no Account entry on $s ($p-menu-texts.txt)"; return 1; fi
+  sleep 2; dump "$s" "$p-account"
+  hit=$(tapany "$s" "$p-account" "Edit photo" "Change photo")
+  if [ -z "$hit" ]; then block "5c avatar: no 'Edit photo' on $s ($p-account-texts.txt)"; return 1; fi
+  sleep 5; dump "$s" "$p-picker"; shot "$s" "$p-picker"
+  tile=""
+  for i in 2 0 1 3 4 5; do
+    tile=$(python3 "$W/where.py" "$W/$p-picker.xml" class "android.widget.ImageView#$i" 2>/dev/null)
+    [ -n "$tile" ] && [ "$tile" != "0 0" ] && break
+  done
+  if [ -z "$tile" ] || [ "$tile" = "0 0" ]; then
+    block "5c avatar: the picker on $s showed no image tile ($p-picker-texts.txt)"; return 1
+  fi
+  adb -s "$s" shell input tap $tile; sleep 6
+  dump "$s" "$p-editor"; shot "$s" "$p-editor"
+  tapany "$s" "$p-editor" "Save" "Done" "Apply" "Crop" "Next" >/dev/null || true
+  sleep 4; dump "$s" "$p-confirm"; shot "$s" "$p-confirm"
+  if ! tapany "$s" "$p-confirm" "Use" "USE" "استخدم" >/dev/null; then
+    dump "$s" "$p-confirm2"; shot "$s" "$p-confirm2"
+    if ! tapany "$s" "$p-confirm2" "Use" "USE" "استخدم" >/dev/null; then
+      block "5c avatar: 'Use this picture?' never appeared on $s ($p-confirm-texts.txt)"; return 1
+    fi
+  fi
+  sleep 12
+  dump "$s" "$p-set"; shot "$s" "$p-set"
+  return 0
+}
+
+# prints "x1 y1 x2 y2 px" for the avatar disc on the current screen, or "0 0 0 0 0"
+avatar_pixels() { # serial, prefix
+  local s=$1 p=$2 rect cnt
+  dump "$s" "$p"; shot "$s" "$p"
+  rect=$(python3 "$HERE/avatarrect.py" "$W/$p.xml" 2>/dev/null)
+  if [ -z "$rect" ] || [ "$rect" = "0 0 0 0" ]; then echo "0 0 0 0 0"; return 0; fi
+  cnt=$(python3 "$HERE/pix.py" count "$W/$p.png" $rect 255 0 255 40 2>/dev/null | head -1 | tr -d '\r')
+  echo "$rect ${cnt:-0}"
+}
+
+open_account() { # serial, prefix -> 0 when the account panel is on screen
+  local s=$1 p=$2 pos hit
+  dump "$s" "$p-0"
+  chat_open "$p-0" || { block "5c avatar: no chat open on $s to reach the account panel"; return 1; }
+  pos=$(fx "$p-0" "More options"); [ "$pos" = "0 0" ] && pos=$(fx "$p-0" "More")
+  if [ -z "$pos" ] || [ "$pos" = "0 0" ]; then block "5c avatar: no More options on $s"; return 1; fi
+  adb -s "$s" shell input tap $pos; sleep 3
+  dump "$s" "$p-menu"
+  hit=$(tapany "$s" "$p-menu" "Account" "My account" "Profile")
+  if [ -z "$hit" ]; then block "5c avatar: no Account entry on $s ($p-menu-texts.txt)"; return 1; fi
+  sleep 2; dump "$s" "$p-panel"; shot "$s" "$p-panel"
+  return 0
+}
+
+avatar_restore_section() { # A serial, B serial
+  local A=$1 B=$2 out rect cnt
+  echo "===== 5c: the picture on a device that never had it ====="
+
+  # HALF 1 - B sets a picture, A must draw it. The ordinary peer fetch.
+  if ! set_photo "$B" "ar-b"; then
+    say "5c avatar half 1 skipped: the picture could not be set on $B"
+    return 1
+  fi
+  if ! to_chat "$A" "$PH_CI_USER" "$PH_CI_PASS" "ar-a1"; then
+    block "5c avatar half 1: $A could not reach the chat to read its header"
+  else
+    sleep 8
+    out=$(avatar_pixels "$A" "ar-a1-hdr"); rect=${out% *}; cnt=${out##* }
+    echo "half 1: A's header rect=$rect magenta=$cnt ($W/ar-a1-hdr.png)"
+    if [ "$rect" = "0 0 0 0" ]; then
+      block "5c avatar half 1: no avatar disc on $A's chat header to measure ($W/ar-a1-hdr.xml)"
+    elif [ "${cnt:-0}" -ge 200 ]; then
+      pass "5c avatar half 1: A draws B's picture in its chat header ($cnt magenta pixels inside $rect; $W/ar-a1-hdr.png)"
+    else
+      fail "5c avatar half 1: A does not draw B's picture ($cnt magenta pixels inside $rect; $W/ar-a1-hdr.png)"
+    fi
+  fi
+
+  # HALF 2 - A sets its own picture. The row that only existed on the device it was chosen on.
+  if ! set_photo "$A" "ar-a"; then
+    say "5c avatar half 2 skipped: the picture could not be set on $A"
+    return 1
+  fi
+  out=$(avatar_pixels "$A" "ar-a-set"); rect=${out% *}; cnt=${out##* }
+  echo "half 2: A's own picture after setting it - rect=$rect magenta=$cnt ($W/ar-a-set.png)"
+  if [ "$rect" = "0 0 0 0" ]; then
+    block "5c avatar half 2: no avatar disc on the screen after the picture was set ($W/ar-a-set.xml)"
+  elif [ "${cnt:-0}" -ge 200 ]; then
+    pass "5c avatar half 2: the phone that set the picture draws it ($cnt magenta pixels inside $rect; $W/ar-a-set.png)"
+  else
+    fail "5c avatar half 2: the phone that set the picture does not draw it ($cnt magenta pixels inside $rect; $W/ar-a-set.png)"
+  fi
+
+  # HALF 3 - the wipe and the fresh sign-in. Both pictures, with nothing set on the device.
+  echo "5c: pm clear on $A, then sign in with nothing set up"
+  sh "$A" pm clear com.devicehealth.app >/dev/null 2>&1
+  sleep 5
+  if ! to_chat "$A" "$PH_CI_USER" "$PH_CI_PASS" "ar-a2"; then
+    block "5c avatar half 3: $A could not sign in again after the wipe"
+    return 1
+  fi
+  sleep 20
+  out=$(avatar_pixels "$A" "ar-a2-peer"); rect=${out% *}; cnt=${out##* }
+  echo "half 3 peer: A's header rect=$rect magenta=$cnt ($W/ar-a2-peer.png)"
+  if [ "$rect" = "0 0 0 0" ]; then
+    block "5c avatar half 3a: no avatar disc on the header after the fresh sign-in ($W/ar-a2-peer.xml)"
+  elif [ "${cnt:-0}" -ge 200 ]; then
+    pass "5c avatar half 3a: the peer's picture comes back after a wipe and a fresh sign-in ($cnt magenta pixels inside $rect; $W/ar-a2-peer.png)"
+  else
+    fail "5c avatar half 3a: the peer's picture does NOT come back after a wipe and a fresh sign-in ($cnt magenta pixels inside $rect; $W/ar-a2-peer.png)"
+  fi
+  if open_account "$A" "ar-a2-acc"; then
+    out=$(avatar_pixels "$A" "ar-a2-own"); rect=${out% *}; cnt=${out##* }
+    echo "half 3 own: A's account panel rect=$rect magenta=$cnt ($W/ar-a2-own.png)"
+    if [ "$rect" = "0 0 0 0" ]; then
+      block "5c avatar half 3b: no avatar disc on the account panel to measure ($W/ar-a2-own.xml)"
+    elif [ "${cnt:-0}" -ge 200 ]; then
+      pass "5c avatar half 3b: his own picture comes back on the freshly signed-in device ($cnt magenta pixels inside $rect; $W/ar-a2-own.png)"
+    else
+      fail "5c avatar half 3b: his own picture does NOT come back on the freshly signed-in device - only the peer's did ($cnt magenta pixels inside $rect; $W/ar-a2-own.png)"
+    fi
+  else
+    block "5c avatar half 3b: the account panel could not be opened after the fresh sign-in"
+  fi
+}
+
 if want avatar; then
   if [ "$S" = "$A" ]; then
     avatar_section "$A" "$PH_CI_USER" "$PH_CI_PASS" "$B" "$PH_CI_USER_2" "$PH_CI_PASS_2" a-av
@@ -2227,6 +2374,13 @@ if want avatar; then
   fi
 else
   say "5b avatar skipped: this run's sections are [$SECTIONS]"
+fi
+
+# 5c THE PICTURE ON A DEVICE THAT NEVER HAD IT. Its own section because it wipes a phone's data.
+if want avatarrestore; then
+  avatar_restore_section "$A" "$B"
+else
+  say "5c avatarrestore skipped: this run's sections are [$SECTIONS]"
 fi
 
 fi

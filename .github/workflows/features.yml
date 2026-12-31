@@ -18,7 +18,7 @@ on:
         required: true
         type: string
       sections:
-        description: 'which sections to run: all (default), or a comma list of d,e,key,text,media,nine,avatar. d and e do not need the message key; avatar proves the profile picture on the other phone'
+        description: 'which sections to run: all (default), or a comma list of d,e,key,text,media,nine,avatar,avatarrestore. d and e do not need the message key; avatar proves the profile picture on the other phone'
         required: false
         type: string
         default: 'all'
