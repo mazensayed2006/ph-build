@@ -226,6 +226,16 @@ echo "--- stored text on screen before going offline:"; sed -n '1,12p' $W/online
 # store - chat.entry.local - before the phone is allowed to go offline.
 SEED="online seed $(date +%s)"
 sendmsg online-chat "$SEED" || true
+# THE FIRST OPEN HAS NO THREAD TO READ, AND THAT IS THE APP WORKING. On 31/12 14:49 the chat opened on
+# a fresh account, the seed was sent, and the ring had no chat.entry.local: the store was empty when
+# the chat was opened, so there was nothing to read from it and the route came from the server. The
+# seed is what puts a thread in the store, so the app is stopped and the chat opened again - the
+# second open is the state this proof is about, and that one has to come from the phone.
+sleep 4
+start
+for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
+sleep 12
+step online-reopen 6
 ring online
 if grep -qs "chat.entry.local" $W/trace-online.txt; then
   pass "the thread was read from the store: chat.entry.local"
