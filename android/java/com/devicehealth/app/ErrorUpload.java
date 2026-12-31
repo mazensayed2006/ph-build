@@ -257,12 +257,22 @@ final class ErrorUpload {
                 .putLong(LAST, System.currentTimeMillis()).apply();
     }
 
-    private static boolean post(Context c, String body) {
+    /* package-visible so the guard can be held by a test: see DiagUploadRefusalTest */
+    static boolean post(Context c, String body) {
         HttpURLConnection conn = null;
         try {
+            /* THE ADDRESS IS A DECISION, NOT A CONSTANT. `Endpoints.diagBase()` answers null when this
+               process is a harness - the JVM suite, an instrumentation, an emulator - because a CI run
+               driving the release APK must not put rows into the feed the send delay is read from. A
+               refused upload leaves the ring log on the device, which is where a proof reads it. */
+            String base = Endpoints.diagBase();
+            if (base == null) {
+                Trace.mark("diag.upload.refused");
+                return false;
+            }
             /* the errors go to the one address that is known to work, not to whatever pref a page
                wrote: a log sent to the wrong host is a log nobody reads */
-            conn = (HttpURLConnection) new URL(Endpoints.base() + "api/errors").openConnection();
+            conn = (HttpURLConnection) new URL(base + "api/errors").openConnection();
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(15000);

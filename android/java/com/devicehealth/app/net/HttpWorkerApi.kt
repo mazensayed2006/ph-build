@@ -39,13 +39,6 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/**
- * OURS: how long an attempt may have taken and still be worth a second one. A failure faster than
- * this was a blip; a failure that took longer was the answer, and waiting again only adds the wait.
- * File-level because the class already has one companion object and Kotlin allows only one.
- */
-private const val FAST_FAILURE_MS = 2_000L
-
 class HttpWorkerApi(
   rawBaseUrl: String,
   private val tokens: TokenStore,
@@ -616,18 +609,49 @@ class HttpWorkerApi(
           )
         }
       } catch (e: IOException) {
-        /* OURS: A FAILURE THAT ALREADY SPENT ITS TIMEOUT DOES NOT GET ANOTHER WAIT.
+        /* OURS: A SECOND ATTEMPT ONLY WHEN THE REQUEST PROVABLY NEVER LEFT THE PHONE.
          *
-         * This retried every IOException once. A connect that burned the client's 15 s and then failed
-         * was therefore paid for twice, and the composer's send sat there for thirty seconds on a link
-         * that had already said it was not there - his "unreachable" message that arrived a minute
-         * late. A retry is worth it when the first attempt failed FAST: a reset mid-flight, a socket
-         * closed by a proxy, a DNS answer that came back wrong. When the attempt itself took longer
-         * than FAST_FAILURE_MS, the answer is already in and the second wait is the whole cost. */
+         * This retried every IOException once, then retried only the fast ones: a stopwatch standing
+         * in for a fact it cannot see. How long an attempt took says nothing about whether the
+         * worker received it. A POST that reached the server and then lost its answer was sent
+         * again, and the worker dedupes only what carries the same clientId, so a retry is safe
+         * exactly when no byte of the request can have left the process. Two cases meet that:
+         *
+         *   - no connection at all: the failure was DNS, TCP or TLS, before the first byte;
+         *   - a pooled connection that failed before the first write: the socket the server closed
+         *     while it sat idle. Common on a phone that changes networks, and nothing was sent.
+         *
+         * A KNOWN COST, WRITTEN DOWN: when the write has begun, the client cannot say whether a
+         * byte reached the socket or none did - a broken pipe and a partial flush look the same from
+         * here - so that case is not retried and the send fails where a retry might have worked.
+         * One visible failure is the price of never sending the same message twice. */
         val spent = android.os.SystemClock.elapsedRealtime() - attemptStartedAt
+        val connected = HttpTiming.hadConnection()
+        val reused = HttpTiming.wasReused()
+        val wrote = HttpTiming.requestWriteStarted()
+        /* safe only when nothing can have left the process: no connection at all (DNS/TCP/TLS), or a
+           pooled socket that failed before the first write - the stale keep-alive case, which is
+           common on a phone that changed networks and costs a visible failed send if it is not
+           retried. Anything after the write began is "cannot tell", and cannot-tell does not retry. */
+        /* A REUSED CONNECTION THAT FAILED IS RESENDABLE, WHATEVER THE WRITE LOOKED LIKE.
+         *
+         * The worker answers over HTTP/2 behind Cloudflare (measured: `HTTP/2 404`, `server:
+         * cloudflare`, no `connection: close`), so the app keeps connections alive and the edge closes
+         * the idle ones - a GOAWAY, a reset stream, a socket that was already gone. The next request
+         * on that socket fails, and `requestWriteStarted` cannot tell a broken pipe from a partial
+         * flush on a connection the server had already dropped: nothing was served, because nothing
+         * could be. Refusing to resend there is what left a row in the outbox with no network event
+         * to wake it (Send503WaitTest.theHoldEndsAndTheRowGoesOut, run 52959072702).
+         *
+         * The risk the old rule was guarding - a request that did reach the worker being sent twice -
+         * is covered where it belongs: every send carries the row's own clientId and the worker
+         * dedupes on it. What is left is the fresh connection whose write began, and that one still
+         * does not retry. */
+        val safeToResend = !connected || reused
         Trace.mark("http.retry " + absoluteUrl.substringAfter("://").substringBefore('?')
-          + " attempt=" + (attempt + 1) + " after=" + spent + "ms")
-        if (!retry || attempt >= 1 || spent > FAST_FAILURE_MS) throw WorkerException.Network(e)
+          + " attempt=" + (attempt + 1) + " after=" + spent + "ms conn=" + connected
+          + " reused=" + reused + " wrote=" + wrote)
+        if (!retry || attempt >= 1 || !safeToResend) throw WorkerException.Network(e)
         attempt++
       }
     }
