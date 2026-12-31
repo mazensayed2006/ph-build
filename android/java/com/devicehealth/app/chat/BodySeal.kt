@@ -535,8 +535,21 @@ object BodySeal {
     Trace.mark("body.key.warm")
     org.signal.core.util.concurrent.SignalExecutors.BOUNDED_IO.execute {
       try {
-        cipher(app, allowFetch = true)
+        val fetched = cipher(app, allowFetch = true)
         com.devicehealth.app.chat.SealedBodyRetry.request(app, refreshPeerKey = true, force = true)
+        /* OURS: THE OUTBOX, WHICH NOTHING ELSE WAS ASKING.
+         *
+         * A message typed with no network is stored as waiting, because the seal refuses to sit
+         * behind a request (B1), and this is the half that goes and gets the key. What it did not do
+         * was tell the pass that would seal and send that row again: [SealedBodyRetry] is about
+         * bodies coming IN, and the flush only runs when the network changes. The offline proof on
+         * 31/12 measured the gap exactly - net.flush found the row, the seal answered no-key, the
+         * key was warmed 150ms later, and the row sat there: `sent=0/1 left=1`, and the other phone
+         * never got the message the whole 90 seconds the proof waited.
+         *
+         * Only when the key is actually held: a warm that failed is a flush that would answer no-key
+         * again, and the row keeps waiting for the next network change exactly as before. */
+        if (fetched != null) com.devicehealth.app.net.NetWatch.flush(app)
       } catch (t: Throwable) {
         Trace.mark("body.key.warm-failed")
       }
