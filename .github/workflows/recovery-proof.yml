@@ -133,6 +133,9 @@ jobs:
           PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
           PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
           PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
+          # the pair is linked with the admin route before a phone is driven: two fresh accounts are
+          # not owners and cannot pair themselves (CI-ACCOUNTS.md)
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
         run: bash ci/recovery-proof.sh
 
       # THE ACCOUNT PAGE, COMMAND BY COMMAND, WITH THE OTHER PHONE AS THE WITNESS.

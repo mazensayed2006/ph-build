@@ -23,6 +23,13 @@ PH_CI_USER_2=$PH_CI_USER; PH_CI_PASS_2=$PH_CI_PASS
 PH_CI_USER=$PH_CI_USER_A; PH_CI_PASS=$PH_CI_PASS_A
 export PH_CI_USER PH_CI_PASS PH_CI_USER_2 PH_CI_PASS_2
 echo "accounts: two made by this run (A=$PH_CI_USER, B=$PH_CI_USER_2)"
+# linked first, for the reason written in CI-ACCOUNTS.md: two fresh accounts are not owners and
+# cannot pair themselves, and a hand-over between two phones that are not linked measures nothing.
+if ci_link_pair "$PH_CI_USER" "$PH_CI_USER_2"; then
+  echo "link: the pair is linked (ci-pair)"
+else
+  echo "link: the pair could NOT be linked - nothing below is a verdict on the app"
+fi
 dump(){ adb -s $1 shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb -s $1 pull /sdcard/ui.xml $W/$2.xml >/dev/null 2>&1; python3 $W/where.py $W/$2.xml texts > $W/$2-texts.txt 2>/dev/null; }
 shot(){ adb -s $1 shell screencap -p /sdcard/$2.png >/dev/null 2>&1; adb -s $1 pull /sdcard/$2.png $W/$2.png >/dev/null 2>&1; }
 has(){ grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }

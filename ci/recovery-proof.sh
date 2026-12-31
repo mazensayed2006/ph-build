@@ -22,6 +22,16 @@ U=$PH_CI_USER; P=$PH_CI_PASS
 ci_account_fresh || { echo "FAIL no second account could be registered for B"; exit 1; }
 U2=$PH_CI_USER; P2=$PH_CI_PASS
 echo "accounts: two made by this run (A=$U, B=$U2)"
+# THE TWO PHONES HAVE TO BE LINKED. CI-ACCOUNTS.md, written on 30/12 after a run spent a pair
+# learning it: a freshly registered account is not an owner, so a two-phone proof cannot pair itself,
+# and the only routes that write users.peer_id are the owner's invite and the admin one. The run makes
+# the link here and says so if it cannot - "No one is linked yet" is then a fact about the gate, not
+# about the app.
+if ci_link_pair "$U" "$U2"; then
+  echo "link: the pair is linked (ci-pair)"
+else
+  echo "link: the pair could NOT be linked - the chat will read 'No one is linked yet' and that is the gate, not the app"
+fi
 MESSAGE="recovery-$(date +%s)"
 FAILS=0
 pass(){ echo "PASS $*"; }
