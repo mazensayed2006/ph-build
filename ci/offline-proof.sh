@@ -26,6 +26,10 @@ shot(){ adb shell screencap -p /sdcard/$1.png >/dev/null 2>&1; adb pull /sdcard/
 dump(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml $W/$1.xml >/dev/null 2>&1; python3 $W/where.py $W/$1.xml texts > $W/$1-texts.txt 2>/dev/null; }
 step(){ n=$1; d=${2:-3}; sleep "$d"; dump "$n"; if grep -qi "isn't responding" "$W/$n-texts.txt" 2>/dev/null; then adb shell input tap 540 1339; sleep 4; dump "$n"; fi; shot "$n"; echo "===== $n"; sed -n '1,50p' "$W/$n-texts.txt"; }
 has(){ grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
+# THE KEYBOARD IS A CURTAIN. The sign-in card's last line is the app's error, and the IME sits on top
+# of it: the dump after the button was pressed showed the form and not one word of why. Back closes the
+# IME - but only when it is actually shown, because Back with no IME leaves the screen.
+closeime(){ if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then adb shell input keyevent 4; sleep 2; echo "NOTE the keyboard was closed"; fi; }
 fx(){ python3 $W/where.py "$W/$1.xml" find "$2" 2>/dev/null; }
 press(){ python3 $W/where.py "$W/$1.xml" press "$2" 2>/dev/null; }
 tapf(){ p=$(press "$1" "$2"); [ -z "$p" ] || [ "$p" = "0 0" ] && p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb shell input tap $p; echo "TAP [$2] at $p"; sleep 2; }
@@ -95,6 +99,30 @@ fail(){ echo "FAIL $*"; FAILS=$((FAILS + 1)); }
 pass(){ echo "PASS $*"; }
 done_verdict(){ if [ "$FAILS" -eq 0 ]; then echo "OFFLINE_PROOF=PASS"; exit 0; else echo "OFFLINE_PROOF=FAIL ($FAILS failed)"; exit 1; fi }
 
+# THE ACCOUNT, BEFORE THE PHONE. Two runs died on the sign-in screen and neither said why: the stored
+# secrets are throwaways that an admin cleanup deletes (30/12: the media proof's sign-in answered 401
+# and the run carried on to photograph a screen nobody was signed in to), and the app's own error line
+# is under the keyboard. So the two accounts are asked over HTTP first - one call, seconds - and a run
+# whose stored account no longer signs in registers a fresh LINKED pair instead of driving a phone
+# nobody is signed in to. The pair is linked because this proof reads the other side from the worker's
+# API: a message that arrives for an unlinked account never arrives.
+source "$HERE/ci-account.sh"
+echo "##### 0a. the accounts, over HTTP, before a phone is driven"
+A_USER="${PH_CI_USER:-}"; A_PASS="${PH_CI_PASS:-}"
+if ci_account_login_ok "$A_USER" "$A_PASS" && ci_account_login_ok "${PH_CI_USER_2:-}" "${PH_CI_PASS_2:-}"; then
+  echo "account: the stored pair signs in"
+else
+  echo "account: a stored account does not sign in - registering a fresh pair for this run"
+  ci_account_fresh || { fail "no fresh account for this run"; done_verdict; }
+  A_USER="$PH_CI_USER"; A_PASS="$PH_CI_PASS"
+  PH_CI_USER=""; PH_CI_PASS=""
+  ci_account || { fail "no fresh second account for this run"; done_verdict; }
+  PH_CI_USER_2="$PH_CI_USER"; PH_CI_PASS_2="$PH_CI_PASS"
+  PH_CI_USER="$A_USER"; PH_CI_PASS="$A_PASS"
+  echo "account: fresh A=$A_USER B=$PH_CI_USER_2"
+  ci_link_pair "$A_USER" "$PH_CI_USER_2" || fail "the fresh pair could not be linked"
+fi
+
 echo "##### 0. sign in WITH the network, put a row on the device, and prove the thread is local"
 start
 for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
@@ -107,15 +135,18 @@ if has s1 "Username" || has s1 "Sign in"; then
   # THE FORM HAS A BUTTON, AND ENTER IS NOT IT. The run on 31/12 typed the right account and pressed
   # Enter: the form stayed, and every check after it measured a sign-in screen. The button is tapped,
   # and then the screen is read again to see whether it worked.
+  closeime
   xy=$(press s1 "Sign in"); [ -z "$xy" ] || [ "$xy" = "0 0" ] && xy=$(fx s1 "Sign in")
   if [ -n "$xy" ] && [ "$xy" != "0 0" ]; then adb shell input tap $xy; echo "TAP [Sign in] at $xy"; else
     echo "NOTE no Sign in button in the dump; falling back to Enter"
     adb shell input keyevent 66
   fi
   sleep 10
+  closeime
 fi
 dump after-signin 4
 if has after-signin "Username" && has after-signin "Sign in"; then
+  echo "--- the card, as the app wrote it:"; sed -n '1,40p' $W/after-signin-texts.txt
   fail "the sign-in form is still on screen after the account was typed and the button pressed - nothing below can be measured"
   shot signin-stuck
   done_verdict

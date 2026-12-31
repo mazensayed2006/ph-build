@@ -121,6 +121,10 @@ jobs:
           PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
           PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
           PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
+          # the run links its own fresh pair when the stored accounts no longer sign in: without the
+          # key that call answers "ADMIN_KEY is not set" and the proof stops with two live accounts
+          # and no link between them.
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
         run: bash ci/offline-proof.sh
 
       - name: keep the screens
