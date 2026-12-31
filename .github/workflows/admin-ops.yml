@@ -246,7 +246,9 @@ jobs:
             printf '  %s  http %s  %s\n' "$i" "$C" "$(jq -c '.head' /tmp/p$i.json 2>/dev/null)"
             sleep 10
           done
-          echo "refusals: $(for i in 1 2 3 4 5 6; do jq -r '.head.ok // false' /tmp/p$i.json 2>/dev/null; done | grep -c false) of 6"
+          # grep -c exits 1 when it counts nothing, and under pipefail that failed the whole step on the
+          # best possible result. A count of zero refusals is the answer, not an error.
+          echo "refusals: $(for i in 1 2 3 4 5 6; do jq -r '.head.ok // false' /tmp/p$i.json 2>/dev/null; done | { grep -c false || true; }) of 6"
           # THE SAME QUESTION TO THE OTHER HOST. Same code, its own environment: if the standby's probe
           # answers while this one refuses, the signing code is fine and the primary's B2 keys are not.
           SCODE=$(curl -sS -o /tmp/store2.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "https://standby-murex.vercel.app/api/admin/update")
