@@ -286,6 +286,28 @@ else
 fi
 adb shell am force-stop com.devicehealth.app
 sleep 3
+# B, ASKED THE WAY THE WORKER ACTUALLY ANSWERS. This check used /api/messages, which does not exist on
+# this worker: every poll was a 404 and the FAIL said "the message never reached the worker" whatever
+# the phone did. The thread is /api/thread, and its rows carry the SEALED body - the sentence typed on
+# the phone is not in the answer and never can be, because the server cannot read it. So the question
+# is not "are the words there" but "is there a row B did not have": B's newest id is read now, before
+# the network goes away, and the offline message has to arrive above it.
+BTOK=$(PH_BU="${PH_CI_USER_2:?}" PH_BP="${PH_CI_PASS_2:?}" jq -n '{username: env.PH_BU, password: env.PH_BP}' | \
+  curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null | jq -r '.token // empty')
+BEFORE=0
+bmax(){ curl -fsS "$BASE/api/thread?tail=1&limit=1" -H "Authorization: Bearer $BTOK" 2>/dev/null | jq -r '[.messages[].id] | max // 0'; }
+if [ -z "$BTOK" ]; then
+  fail "could not sign in as B to ask the worker"
+else
+  for i in $(seq 1 12); do
+    sleep 5
+    BEFORE=$(bmax)
+    case "$BEFORE" in ''|*[!0-9]*) BEFORE=0;; esac
+    [ "$BEFORE" -gt 0 ] && break
+  done
+  if [ "$BEFORE" -gt 0 ]; then pass "the seed sent with the network up reached B: newest id $BEFORE"
+  else fail "the seed sent with the network up never reached B, so the offline send has nothing to be above"; fi
+fi
 echo "--- the app is stopped, not minimised (force-stop), before the network is taken away"
 
 echo "##### 1. AIRPLANE ON, then the chat opened cold"
@@ -367,18 +389,19 @@ if [ "$SENT" != "1" ]; then
   grep -aE "net\.(available|validated|flush)|body\.key|text\.resend" $W/trace-flush.txt | tail -20
   fail "the outbox was never sent: no 'net.flush sent=1/' in the ring"
 fi
-echo "--- did B get it? (the worker is asked as B, not read from the screen)"
-BTOK=$(PH_BU="${PH_CI_USER_2:?}" PH_BP="${PH_CI_PASS_2:?}" jq -n '{username: env.PH_BU, password: env.PH_BP}' | \
-  curl -fsS -X POST "$BASE/api/login" -H 'content-type: application/json' --data @- 2>/dev/null | jq -r '.token // empty')
+echo "--- did B get it? (B's own thread, asked of the worker)"
 if [ -z "$BTOK" ]; then fail "could not sign in as B to ask the worker"; else
   GOT=0
   for i in $(seq 1 12); do
     sleep 5
-    if curl -fsS "$BASE/api/messages?limit=50" -H "Authorization: Bearer $BTOK" 2>/dev/null | grep -qF "$STAMP"; then
-      pass "B received the message that was typed with no network: [$MSG] after $((i*5))s"; GOT=1; break
+    NOW=$(bmax)
+    case "$NOW" in ''|*[!0-9]*) NOW=0;; esac
+    if [ "$NOW" -gt "$BEFORE" ]; then
+      pass "B received a row that was not there before: id $NOW (was $BEFORE) after $((i*5))s - the message typed with no network left by itself"
+      GOT=1; break
     fi
   done
-  [ "$GOT" = "1" ] || fail "the message never reached the worker: [$MSG]"
+  [ "$GOT" = "1" ] || fail "B's thread has no new row: newest is still $BEFORE (the offline row was [$MSG])"
 fi
 step final 3
 adb logcat -d > $W/logcat-full.txt 2>/dev/null || true
