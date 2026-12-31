@@ -30,6 +30,41 @@ has(){ grep -qiF -- "$2" "$W/$1-texts.txt" 2>/dev/null; }
 # of it: the dump after the button was pressed showed the form and not one word of why. Back closes the
 # IME - but only when it is actually shown, because Back with no IME leaves the screen.
 closeime(){ if adb shell dumpsys input_method 2>/dev/null | grep -q "mInputShown=true"; then adb shell input keyevent 4; sleep 2; echo "NOTE the keyboard was closed"; fi; }
+# A FIELD THAT TOOK THE TEXT, OR THE TAP THAT MISSED. On 31/12 15:08 the account landed in the username
+# field and the password field was empty: the coordinates were read from the dump taken BEFORE the
+# keyboard opened, the card scrolled up when it did, and the second tap went to the wrong place. The
+# form then answered "empty password" and the proof called it a sign-in failure. The field is read
+# again after every attempt, and typed into again if it is still empty.
+fieldhas(){ # prefix one-based-index
+  local n=0 line mid
+  while IFS= read -r line; do
+    case "$line" in *EditText*)
+      n=$((n + 1))
+      if [ "$n" -eq "$2" ]; then
+        mid=$(printf '%s' "$line" | awk -F'|' '{print $2}' | tr -d ' ')
+        [ -n "$mid" ]
+        return $?
+      fi
+      ;;
+    esac
+  done < "$W/$1-texts.txt"
+  return 1
+}
+typein(){ # prefix zero-based-index text
+  local p=$1 idx=$2 txt=$3 i xy
+  for i in 1 2 3; do
+    dump $p-t$i 1
+    xy=$(python3 $W/where.py $W/$p-t$i.xml class "android.widget.EditText#$idx")
+    if [ -z "$xy" ] || [ "$xy" = "0 0" ]; then echo "NOTE no field $idx in $p-t$i"; sleep 2; continue; fi
+    adb shell input tap $xy; sleep 1
+    adb shell input text "$txt"; sleep 1
+    dump $p-t$i-b 1
+    if fieldhas "$p-t$i-b" $((idx + 1)); then echo "typed field $idx (try $i)"; return 0; fi
+    echo "NOTE field $idx is still empty after typing (try $i) - tapping it again"
+    sleep 2
+  done
+  return 1
+}
 fx(){ python3 $W/where.py "$W/$1.xml" find "$2" 2>/dev/null; }
 press(){ python3 $W/where.py "$W/$1.xml" press "$2" 2>/dev/null; }
 tapf(){ p=$(press "$1" "$2"); [ -z "$p" ] || [ "$p" = "0 0" ] && p=$(fx "$1" "$2"); if [ -z "$p" ] || [ "$p" = "0 0" ]; then echo "MISS [$2] on $1"; return 1; fi; adb shell input tap $p; echo "TAP [$2] at $p"; sleep 2; }
@@ -134,11 +169,11 @@ start
 for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
 step b01 8
 if has b01 "Username" || has b01 "Sign in"; then
-  BU=$(python3 $W/where.py $W/b01.xml class 'android.widget.EditText#0'); BP=$(python3 $W/where.py $W/b01.xml class 'android.widget.EditText#1')
-  adb shell input tap $BU; sleep 1; adb shell input text "$PH_CI_USER_2"; sleep 1
-  adb shell input tap $BP; sleep 1; adb shell input text "$PH_CI_PASS_2"; sleep 1
+  typein b-user 0 "$PH_CI_USER_2" || fail "the username field would not take B"
+  typein b-pass 1 "$PH_CI_PASS_2" || fail "the password field would not take B's password"
   closeime
-  bxy=$(press b01 "Sign in"); [ -z "$bxy" ] || [ "$bxy" = "0 0" ] && bxy=$(fx b01 "Sign in")
+  dump b-form 1
+  bxy=$(press b-form "Sign in"); [ -z "$bxy" ] || [ "$bxy" = "0 0" ] && bxy=$(fx b-form "Sign in")
   if [ -n "$bxy" ] && [ "$bxy" != "0 0" ]; then adb shell input tap $bxy; echo "TAP [Sign in] at $bxy"; else adb shell input keyevent 66; fi
   sleep 12; closeime
 fi
@@ -164,14 +199,14 @@ for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
 step m01 8
 dump s1
 if has s1 "Username" || has s1 "Sign in"; then
-  U=$(python3 $W/where.py $W/s1.xml class 'android.widget.EditText#0'); P=$(python3 $W/where.py $W/s1.xml class 'android.widget.EditText#1')
-  adb shell input tap $U; sleep 1; adb shell input text "$PH_CI_USER"; sleep 1
-  adb shell input tap $P; sleep 1; adb shell input text "$PH_CI_PASS"; sleep 1
+  typein a-user 0 "$PH_CI_USER" || fail "the username field would not take the account"
+  typein a-pass 1 "$PH_CI_PASS" || fail "the password field would not take the password"
   # THE FORM HAS A BUTTON, AND ENTER IS NOT IT. The run on 31/12 typed the right account and pressed
   # Enter: the form stayed, and every check after it measured a sign-in screen. The button is tapped,
   # and then the screen is read again to see whether it worked.
   closeime
-  xy=$(press s1 "Sign in"); [ -z "$xy" ] || [ "$xy" = "0 0" ] && xy=$(fx s1 "Sign in")
+  dump a-form 1
+  xy=$(press a-form "Sign in"); [ -z "$xy" ] || [ "$xy" = "0 0" ] && xy=$(fx a-form "Sign in")
   if [ -n "$xy" ] && [ "$xy" != "0 0" ]; then adb shell input tap $xy; echo "TAP [Sign in] at $xy"; else
     echo "NOTE no Sign in button in the dump; falling back to Enter"
     adb shell input keyevent 66
