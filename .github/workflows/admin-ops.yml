@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store | parity | parity2 | envtable | ci-cleanup'
+        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store | parity | parity2 | envtable | ci-cleanup | diagsearch'
         required: true
         default: 'list'
         type: choice
@@ -28,6 +28,7 @@ on:
           - parity2
           - envtable
           - ci-cleanup
+          - diagsearch
           - commit
           - devices
           - diag
@@ -119,6 +120,31 @@ jobs:
           echo "skipped:"
           jq -c '.skipped[]?' /tmp/cic.json
           [ "$CODE" = "200" ] || exit 1
+
+      # PAGE THE FEED AND REPORT WHICH BUILD EACH ROW CAME FROM. "Was this number measured on
+      # versionCode 167 or on something older" has an answer on the row, and the feed answers a page
+      # at a time. The needle is the field name to look for in raw.
+      - name: diagsearch
+        if: ${{ inputs.mode == 'diagsearch' }}
+        env:
+          DIAG_KEY: ${{ secrets.DIAG_KEY }}
+          NEEDLE: ${{ inputs.include }}
+        run: |
+          set -uo pipefail
+          [ -n "${DIAG_KEY:-}" ] || { echo "DIAG_KEY is not set on this repo; nothing was called."; exit 1; }
+          before=""
+          : > /tmp/hits.txt
+          for i in $(seq 1 12); do
+            U="$BASE/api/errors?limit=100"
+            [ -n "$before" ] && U="$U&before_id=$before"
+            CODE=$(curl -sS -o /tmp/pg.json -w '%{http_code}' -H "x-key: $DIAG_KEY" "$U")
+            [ "$CODE" = "200" ] || { echo "GET -> HTTP $CODE"; head -c 300 /tmp/pg.json; echo; exit 1; }
+            jq -r --arg n "${NEEDLE:-chat.open}" '.rows[] | select((.raw|tostring)|test($n)) | "\(.id) ver=\(.app_version) \(.device) ts=\(.ts)"' /tmp/pg.json >> /tmp/hits.txt
+            before=$(jq -r '.next_before_id // empty' /tmp/pg.json)
+            [ -z "$before" ] && break
+          done
+          echo "matching ${NEEDLE:-chat.open}: $(wc -l < /tmp/hits.txt) rows"
+          sort -u /tmp/hits.txt | head -40
 
       - name: commit
         if: ${{ inputs.mode == 'commit' }}
