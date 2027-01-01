@@ -431,6 +431,30 @@ esac
 other=$(echo " $got_abis " | sed "s/ $ABI / /" | tr -s ' ' | sed 's/^ *//; s/ *$//')
 if [ -n "$other" ]; then fail "the apk carries more than one abi: [$got_abis]"; fi
 
+# THE SHIPPED MANIFEST MUST NOT CARRY THE CI TRUST (Main, 1/1 17:45). A CI build merges
+# ../AndroidManifestCi.xml and trusts the user certificate store for the worker's host, so the
+# emulator can trust the stub's CA without a framework restart. `-PciRun=false` on a publishing build
+# is how that is meant to stay out of the delivered app; this reads the artifact back so it cannot be
+# got wrong by accident. The verdict is printed on every build, and only a publishing build stops on
+# it - a build that will not publish is supposed to carry it.
+bash "$REPO/ci/check-shipped-manifest.sh" "$APK"
+MANIFEST_VERDICT=$?
+case "$MANIFEST_VERDICT" in
+  0) echo "shipped manifest: clean - the apk does not carry the CI trust" ;;
+  1)
+    if [ "${PH_PUBLISH:-0}" = "1" ]; then
+      fail "the apk about to be published carries the CI network security config - a shipped build must trust the system store only"
+    fi
+    echo "shipped manifest: REFUSED, and allowed only because this build does not publish (PH_PUBLISH=${PH_PUBLISH:-0})"
+    ;;
+  *)
+    if [ "${PH_PUBLISH:-0}" = "1" ]; then
+      fail "the shipped manifest could not be read (verdict $MANIFEST_VERDICT) - a publish does not proceed on an unread artifact"
+    fi
+    echo "shipped manifest: UNKNOWN (verdict $MANIFEST_VERDICT) - allowed only because this build does not publish"
+    ;;
+esac
+
 {
   echo "$APK"
   echo "$(wc -c < "$APK" | tr -d ' ') bytes"
