@@ -155,8 +155,20 @@ jobs:
           echo "versions for account $WHO: $(jq -r "select(.user_id==$WHO) | .app_version" /tmp/rows.jsonl | sort | uniq -c | tr '\n' ' ')"
           echo "--- the shape of one entry, for account $WHO ---"
           jq -r "select(.user_id==$WHO) | (.entries|fromjson) | .[0] | keys_unsorted | join(\",\")" /tmp/rows.jsonl | head -2
-          echo "--- the overview rows, verbatim ---"
-          jq -r 'select((tostring)|test("overview")) | "ROW \(.id) user=\(.user_id) ver=\(.app_version) dev=\(.device) ts=\(.ts)\n\((.entries|fromjson)[] | "  type=\(.type)\n  message=\(.message)")\n"' /tmp/rows.jsonl | head -40
+          echo "--- perf marks from account $WHO, newest first, ten per key ---"
+          jq -r --argjson who "$WHO" '
+            select(.user_id==$who) | .id as $id | .app_version as $v
+            | (.raw // "") | split(" ; ") | .[]
+            | capture("(?<k>perf[.][a-z0-9.]+)=(?<ms>[0-9]+)ms")?
+            | "\(.k) \(.ms) row=\($id) ver=\($v)"
+          ' /tmp/rows.jsonl | awk '{c[$1]++; if(c[$1]<=10) print}' | head -120
+          echo "--- key and identity marks from account $WHO, newest first ---"
+          jq -r --argjson who "$WHO" '
+            select(.user_id==$who) | .id as $id
+            | (.raw // "") | split(" ; ") | .[]
+            | select(test("keys\\.|identity\\.jwk|republish|key\\.published"))
+            | "\(.) | row=\($id)"
+          ' /tmp/rows.jsonl | head -20
       - name: diagsearch
         if: ${{ inputs.mode == 'diagsearch' }}
         env:
