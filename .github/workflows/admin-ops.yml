@@ -140,7 +140,7 @@ jobs:
           WHO=${WHO:-5}
           STEPS=${STEPS:-overview.store|overview.store.total|overview.load}
           before=""; : > /tmp/rows.jsonl
-          for i in $(seq 1 40); do
+          for i in $(seq 1 60); do
             U="$BASE/api/errors?limit=100&includeTest=1"
             [ -n "$before" ] && U="$U&before_id=$before"
             CODE=$(curl -sS -o /tmp/pg.json -w '%{http_code}' -H "x-key: $DIAG_KEY" "$U")
@@ -155,15 +155,13 @@ jobs:
           echo "versions for account $WHO: $(jq -r "select(.user_id==$WHO) | .app_version" /tmp/rows.jsonl | sort | uniq -c | tr '\n' ' ')"
           echo "--- the shape of one entry, for account $WHO ---"
           jq -r "select(.user_id==$WHO) | (.entries|fromjson) | .[0] | keys_unsorted | join(\",\")" /tmp/rows.jsonl | head -2
-          echo "--- rows matching the steps (verbatim) ---"
-          jq -r --argjson who "$WHO" --arg re "$STEPS" '
+          echo "--- every row for account $WHO, verbatim ---"
+          jq -r --argjson who "$WHO" '
             select(.user_id==$who)
-            | .id as $id | .app_version as $v | .device as $dev
-            | (.entries|fromjson) as $e
-            | $e[]
-            | select(((.step // .type // .name // "")|tostring) | test($re))
-            | "ROW \($id) ver=\($v) dev=\($dev)\n  step=\(.step // .type // .name // \"-\")\n  detail=\(.detail // .message // \"-\")\n  frames=\((.topFrames // [])|join(\" | \"))"
-          ' /tmp/rows.jsonl | head -80
+            | "ROW \(.id) ver=\(.app_version) dev=\(.device) ts=\(.ts)\nENTRIES:\n\((.entries|fromjson)[] | "  type=\(.type)\n  message=\(.message)\n  frames=\(((.frames // .topFrames // [])|join(" | ")))")\nRAW:\n\((.raw // "")[0:1200])\n"
+          ' /tmp/rows.jsonl | head -200
+          echo "--- any row anywhere mentioning overview ---"
+          jq -r 'select(((.entries // "")|tostring|test("overview")) or ((.raw // "")|test("overview"))) | "\(.id) user=\(.user_id) ver=\(.app_version) dev=\(.device)"' /tmp/rows.jsonl | head -20
       - name: diagsearch
         if: ${{ inputs.mode == 'diagsearch' }}
         env:
