@@ -404,7 +404,20 @@ echo "abi: $ABI"
 CI_RUN=${PH_CI_RUN:-0}
 if [ "$CI_RUN" = "1" ]; then GRADLE_CI_RUN=true; else GRADLE_CI_RUN=false; fi
 echo "ci run: $GRADLE_CI_RUN (diag upload $([ "$GRADLE_CI_RUN" = "true" ] && echo off || echo on))"
-gradle :app:assembleRelease -Pabi=$ABI -PciRun=$GRADLE_CI_RUN --no-daemon --console=plain \
+# THE CI BUILD IS ITS OWN VARIANT (Main, 1/1 17:42, corrected 18:45). A CI build trusts the user
+# certificate store for the worker's host so the emulator can trust the stub's CA without a framework
+# restart; that manifest lives in android/app/src/ci and only the ci build type picks it up. A
+# publishing build stays on release, so the apk that reaches a phone cannot carry it - and
+# ci/check-shipped-manifest.sh refuses the publish path if one ever does.
+if [ "$GRADLE_CI_RUN" = "true" ]; then
+  ASSEMBLE=:app:assembleCi
+  APK="$REPO/android/app/build/outputs/apk/ci/app-ci.apk"
+  echo "variant: ci (the apk is $APK)"
+else
+  ASSEMBLE=:app:assembleRelease
+  echo "variant: release (the apk is $APK)"
+fi
+gradle $ASSEMBLE -Pabi=$ABI -PciRun=$GRADLE_CI_RUN --no-daemon --console=plain \
   -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 2>&1 | tee -a "$LOG"
 status=${PIPESTATUS[0]}
 

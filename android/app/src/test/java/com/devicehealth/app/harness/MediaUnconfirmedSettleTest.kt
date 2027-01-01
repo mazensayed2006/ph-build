@@ -145,4 +145,34 @@ class MediaUnconfirmedSettleTest {
       baseType(local)
     )
   }
+
+  /** the raw TYPE column, unmasked - what the store actually holds. */
+  private fun rawType(localId: Long): Long =
+    SignalDatabase.readableDatabase.rawQuery(
+      "SELECT " + MessageTable.TYPE + " FROM " + MessageTable.TABLE_NAME + " WHERE " + MessageTable.ID + " = ?",
+      arrayOf(localId.toString())
+    ).use { c -> if (c.moveToFirst()) c.getLong(0) else -999L }
+
+  /**
+   * CAN THIS HARNESS MOVE A ROW TYPE AT ALL? (Main, 1/1 18:18)
+   *
+   * Two cases above assert the row type after markSent/markAsSentFailed and the type did not move. That
+   * is either the production call failing silently (MediaOutbox catches Throwable and logs) or the
+   * harness not writing. This prints the row before and after each call, the exception if one is thrown,
+   * and the raw TYPE both times, so the next step is decided by a number and not by a guess.
+   */
+  @Test
+  fun `diagnostic - the harness moves a row type`() {
+    val local = insertUnconfirmed(9100L)
+    println("DIAG id=" + local + " before=" + rawType(local) + " sending=" + MessageTypes.BASE_SENDING_TYPE)
+    val one = try {
+      SignalDatabase.messages.markAsSent(local); null
+    } catch (t: Throwable) { t }
+    println("DIAG after markAsSent type=" + rawType(local) + " threw=" + (one?.let { it.javaClass.name + ": " + it.message } ?: "none"))
+    val two = try {
+      SignalDatabase.messages.markAsSentFailed(local); null
+    } catch (t: Throwable) { t }
+    println("DIAG after markAsSentFailed type=" + rawType(local) + " threw=" + (two?.let { it.javaClass.name + ": " + it.message } ?: "none"))
+    println("DIAG sent=" + MessageTypes.BASE_SENT_TYPE + " failed=" + MessageTypes.BASE_SENT_FAILED_TYPE + " mask=" + MessageTypes.BASE_TYPE_MASK)
+  }
 }
