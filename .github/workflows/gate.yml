@@ -353,6 +353,120 @@ jobs:
           path: /tmp/unit.log
           if-no-files-found: warn
 
+  # THE UPDATER, RUN BY THE GATE ITSELF (Main, 1/1 12:26).
+  #
+  # It was written as its own workflow (update-proof.yml) and this file never called it, so the
+  # journey that proves the update path - the download happens inside the app, no GitHub login on a
+  # private repo, no notification when an update exists, an interrupted download ends byte for byte,
+  # a manifest whose checksum does not match installs nothing - could be green in its own file while
+  # every tree the gate blessed had never run it.
+  #
+  # AFTER THE UNIT, AND WITH NO continue-on-error: ci/journey-update.sh counts its own FAILs and exits
+  # 1 on them, so a FAIL here is a red gate rather than a note. It needs an emulator booted with
+  # -writable-system (the stub's CA goes into the system trust store, which a Play image cannot do)
+  # and the x86_64 build, which is why it follows the unit suite and the apk job instead of sharing
+  # their runner.
+  journey-update:
+    needs: [unit-tests, apk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: the x86_64 build the journey installs
+        uses: actions/download-artifact@v4
+        with:
+          name: apk-x86_64
+          path: apk
+
+      - name: name the apk and its hash
+        run: |
+          set -euo pipefail
+          ls -l apk
+          APK=$(ls -1 apk/*.apk | head -1)
+          echo "APK=$GITHUB_WORKSPACE/$APK" >> "$GITHUB_ENV"
+          sha256sum "$APK"
+
+      - name: KVM for the emulator
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Android SDK and emulator cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/android-sdk
+            ~/.android/avd
+          key: emu-${{ runner.os }}-cmdline-17093898-api34-googleapis-x86_64
+
+      - name: Android SDK and the emulator image
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          mkdir -p "$SDK/cmdline-tools"
+          if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fsSL -o /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+            unzip -q /tmp/tools.zip -d /tmp/cmdline
+            mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo "PATH=$SDK/platform-tools:$SDK/emulator:$PATH" >> "$GITHUB_ENV"
+
+      - name: the device, booted with a writable system
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n phu -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
+          echo "avds: $("$SDK/emulator/emulator" -list-avds | tr '\n' ' ')"
+          nohup "$SDK/emulator/emulator" -avd phu -port 5554 -no-window -no-audio -no-boot-anim \
+            -gpu swiftshader_indirect -no-snapshot -writable-system -wipe-data > /tmp/emulator.log 2>&1 &
+          if ! timeout 180 adb -s emulator-5554 wait-for-device; then
+            echo "::error::no device came up in 180s"; adb devices; tail -60 /tmp/emulator.log; exit 1
+          fi
+          BOOT=""
+          for i in $(seq 1 90); do
+            BOOT=$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            [ "$BOOT" = "1" ] && { echo "booted after $((i*4))s"; break; }
+            sleep 4
+          done
+          if [ "$BOOT" != "1" ]; then
+            echo "::error::the emulator did not finish booting"; adb devices; tail -60 /tmp/emulator.log; exit 1
+          fi
+          adb -s emulator-5554 shell settings put global window_animation_scale 0.0 || true
+          adb -s emulator-5554 shell input keyevent 82 || true
+
+      # NO continue-on-error, ON PURPOSE: the script exits 1 when it counted a FAIL, and this step
+      # carrying that exit code is the whole point of wiring it into the gate.
+      - name: the updater journey
+        env:
+          PH_CI_USER: ${{ secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+          OUT: update-artifacts
+        run: bash ci/journey-update.sh
+
+      - name: keep the screens, the stub's log and the dumps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journey-update-artifacts
+          path: |
+            update-artifacts
+            /tmp/update-stub.log
+            /tmp/update-stub.out
+            /tmp/emulator.log
+          if-no-files-found: warn
+
   plan:
     # A gate run on a fix/** branch compiles and tests; it does not plan a build, so nothing below it
     # can publish an apk for a branch that is not a tree.

@@ -44,7 +44,17 @@ def all_compiled():
 
 
 def compiled_classes():
-    return {n for n in all_compiled() if n.endswith('Test') or n.endswith('Tests')}
+    """The test classes a valid run has to report: compiled, and not on the exclusion registry.
+
+    QA (1/1): a class that is registered in `ci/excluded-tests.txt` is a class the suite does not run
+    on purpose, so it cannot produce a result file - and counting it in `expected` made every run
+    TRUNCATED for a reason that was already written down. The registry is the one place that says a
+    class does not run; `expected` subtracts it here so the TRUNCATED verdict means "a class that
+    should have run did not", which is the only reading that can act on.
+    """
+    registered = registered_exclusions()
+    return {n for n in all_compiled()
+            if (n.endswith('Test') or n.endswith('Tests')) and n not in registered}
 
 
 def results():
