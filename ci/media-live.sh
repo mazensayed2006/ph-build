@@ -114,12 +114,29 @@ MID=$(printf '%s' "$SEND" | jq -r '.message.id // empty')
 echo "SENT=id $MID mediaKey=$KEY"
 
 step "5. B receives it - the app polls, so the phone is opened until the row is there"
+# THE APP OPENS ON THE HEALTH SCREEN, NOT ON THE CHAT. The first run of this script (53139813994) opened
+# and closed the app eight times and photographed "Device care" every time: the message was sent
+# (SENT=id 2979) and the screen it was looked for on was the wrong one. So each pass does what
+# ci/receive-proof.sh does - the taps - and then, if the dump is still not a chat, finds the chat's own
+# words with uiautomator and taps those. Coordinates alone are not trusted, and the text alone is not
+# the only way in either (Main, 1/1 14:51).
+in_chat(){ grep -q 'android.widget.EditText' "$W/$1.xml" 2>/dev/null || has "$1" "Opening the chat"; }
+tap_xy(){ case "$1" in ''|'0 0'|MISS*) echo "MISS - nothing tapped"; return 1;; esac; adb shell input tap $1; echo "TAP at $1"; return 0; }
 ARRIVED=no
 for i in $(seq 1 8); do
   adb shell am force-stop "$PKG" >/dev/null 2>&1
   adb shell am start -n "$PKG/.NativeHealthActivity" >/dev/null 2>&1
-  sleep 12
+  sleep 8
+  for t in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
+  sleep 6
   dump arrive$i
+  if ! in_chat arrive$i; then
+    echo "pass $i: the dump is not a chat, looking for the chat's words"
+    P=$(python3 "$HERE/ui.py" find "$W/arrive$i.xml" 'Chat|المحادثة|الشات|Continue your chat|Open the chat' 2>/dev/null)
+    if tap_xy "$P"; then sleep 8; dump arrive$i; fi
+  fi
+  # a sign-in or a key prompt can stand in front of the chat once; answer it and look again
+  if has arrive$i "Opening the chat"; then sleep 10; dump arrive$i; fi
   if has arrive$i "$BODY"; then ARRIVED=yes; echo "the picture's message is on the phone (pass $i)"; break; fi
   echo "pass $i: not on the screen yet"
 done
