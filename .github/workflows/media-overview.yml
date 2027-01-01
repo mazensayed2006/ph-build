@@ -127,15 +127,18 @@ jobs:
       # store and opens the same screen. The app is not touched, and nothing here is on the release
       # path: it is a CI script that installs the shipped build and reads what it draws.
       #
-      # EMULATOR ONLY, BY THE SCRIPT'S OWN GATE: ci/seed-media.sh refuses unless ro.kernel.qemu is 1,
+      # EMULATOR ONLY, BY THE SCRIPT'S OWN GATE: ci/media-live.sh refuses unless ro.kernel.qemu is 1,
       # and there is no variable that turns that off. No bypass is added here.
-      - name: the media overview, seeded from the store
+      - name: the media overview, on a picture that came through the worker
         env:
+          # A SENDS, B IS ON THE PHONE (Main, 1/1 14:31, decision (b)). The store seeder is not used:
+          # the store is SQLCipher and sqlite3 cannot open it. This proves receive + store + list, and
+          # says in the log that the composer's attach path is not what it proves.
           PH_CI_USER: ${{ secrets.PH_CI_USER }}
           PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
-          # FOR THE WAY OUT: the trap in ci/seed-media.sh hands back the ids this run registered, and
-          # the route wants the admin key. Absent, the cleanup says so in one line and the proof keeps
-          # its own verdict.
+          PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
+          PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
+          # the pair, and the way out: the trap hands back the ids this run registered
           ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
           APK: ${{ github.workspace }}/apk/final.apk
           OUT: media-seed-artifacts
@@ -146,12 +149,12 @@ jobs:
           # with the attach diagnostics runs on his phone.
           echo "READ PATH ONLY: the media overview's query over real rows, drawn by the real screen."
           echo "NOT PROVEN HERE: the attach path (pick a picture in the composer and upload it), which stays unproven until 1.4.38 (167) runs on his phone."
-          bash ci/seed-media.sh 2>&1 | tee /tmp/seed-media.log
+          bash ci/media-live.sh 2>&1 | tee /tmp/seed-media.log
           exit "${PIPESTATUS[0]}"
 
       # THE ANSWER IS THE SCREEN, NOT THE SCRIPT'S EXIT CODE (Main, 1/1). Green means all four at
       # once: the page is in front, its title is on it, the empty line is not, and rows is above zero.
-      # ci/seed-media.sh already exits 1 unless they hold; this reads the number back, so a log that
+      # ci/media-live.sh already exits 1 unless they hold; this reads the number back, so a log that
       # says rows=0 can never be a green run.
       - name: the screen listed media, or this run is red
         if: always()
