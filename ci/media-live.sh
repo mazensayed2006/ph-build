@@ -122,21 +122,29 @@ step "5. B receives it - the app polls, so the phone is opened until the row is 
 # the only way in either (Main, 1/1 14:51).
 in_chat(){ grep -q 'android.widget.EditText' "$W/$1.xml" 2>/dev/null || has "$1" "Opening the chat"; }
 tap_xy(){ case "$1" in ''|'0 0'|MISS*) echo "MISS - nothing tapped"; return 1;; esac; adb shell input tap $1; echo "TAP at $1"; return 0; }
-ARRIVED=no
-for i in $(seq 1 8); do
+# THE APP OPENS ON THE HEALTH SCREEN, NOT ON THE CHAT. Run 53139813994 opened and closed it eight times
+# and photographed "Device care" every time. So the taps first (what ci/receive-proof.sh does), and if
+# the dump is still not a chat, the chat's own words found with uiautomator (Main, 1/1 14:51).
+open_chat(){ # open_chat <prefix>
+  local p=$1 t
   adb shell am force-stop "$PKG" >/dev/null 2>&1
   adb shell am start -n "$PKG/.NativeHealthActivity" >/dev/null 2>&1
   sleep 8
   for t in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
   sleep 6
-  dump arrive$i
-  if ! in_chat arrive$i; then
-    echo "pass $i: the dump is not a chat, looking for the chat's words"
-    P=$(python3 "$HERE/ui.py" find "$W/arrive$i.xml" 'Chat|المحادثة|الشات|Continue your chat|Open the chat' 2>/dev/null)
-    if tap_xy "$P"; then sleep 8; dump arrive$i; fi
+  dump "$p"
+  if ! in_chat "$p"; then
+    echo "$p: the dump is not a chat, looking for the chat's words"
+    local pos
+    pos=$(python3 "$HERE/ui.py" find "$W/$p.xml" 'Chat|المحادثة|الشات|Continue your chat|Open the chat' 2>/dev/null)
+    if tap_xy "$pos"; then sleep 8; dump "$p"; fi
   fi
-  # a sign-in or a key prompt can stand in front of the chat once; answer it and look again
-  if has arrive$i "Opening the chat"; then sleep 10; dump arrive$i; fi
+  # a key prompt or an "Opening the chat" splash can stand in front of it once; wait it out and look again
+  if has "$p" "Opening the chat"; then sleep 10; dump "$p"; fi
+}
+ARRIVED=no
+for i in $(seq 1 8); do
+  open_chat arrive$i
   if has arrive$i "$BODY"; then ARRIVED=yes; echo "the picture's message is on the phone (pass $i)"; break; fi
   echo "pass $i: not on the screen yet"
 done
@@ -147,10 +155,28 @@ if [ "$ARRIVED" != "yes" ]; then
   exit 1
 fi
 
-step "6. the media overview"
+step "6. the media overview, through the app's own door"
+# THE ACTIVITY IS NOT EXPORTED. android/AndroidManifest.xml:78 is android:exported="false", so
+# `am start` prints the intent and leaves the app where it was - run 53141041032 asked for it and
+# photographed Device care, with topResumedActivity still NativeHealthActivity. The one door is the
+# conversation's menu: ConversationFragment.kt:5137 handleViewMedia(), whose item is "All media"
+# (ported-res/values/strings.xml:1702). So the chat is opened, its menu is opened, and the entry is
+# tapped - and if the entry is not in the menu this run says so and fails rather than doing anything
+# else (Main, 1/1 14:58).
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
-adb shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
-adb shell am start -n "$MEDIA_ACT" 2>&1 | tee "$W/start.txt"
+open_chat premedia
+if ! in_chat premedia; then
+  echo "FAIL the chat did not open, so its menu cannot be reached and the media page cannot be asked"
+  exit 1
+fi
+MENU_BTN=$(python3 "$HERE/ui.py" find "$W/premedia.xml" 'Options|More options|⋮' 2>/dev/null)
+tap_xy "$MENU_BTN" || { echo "FAIL the chat's menu button was not on the screen"; exit 1; }
+sleep 3; dump menu
+MEDIA_ITEM=$(python3 "$HERE/ui.py" find "$W/menu.xml" 'All media|الوسائط|View media' 2>/dev/null)
+if ! tap_xy "$MEDIA_ITEM"; then
+  echo "FAIL the media entry ('All media') is not in the chat's menu - the screens are $W/menu-texts.txt and $W/premedia-texts.txt"
+  exit 1
+fi
 sleep 12
 shot media-overview
 dump media
