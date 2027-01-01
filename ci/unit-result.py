@@ -23,6 +23,11 @@ import xml.etree.ElementTree as ET
 
 RESULT_GLOB = 'app/build/test-results/**/*.xml'
 CLASS_ROOTS = (
+    # AGP 9.4's built-in Kotlin, measured on run 53160380344 rather than guessed: the diag step found
+    # app/build/intermediates/built_in_kotlinc/debugUnitTest and app/build/kotlin/compileDebugUnitTestKotlin,
+    # and NO kotlin-classes directory anywhere. The two roots below were the AGP 8 layout; they are kept
+    # after it so a tree that still writes them is not missed.
+    'app/build/intermediates/built_in_kotlinc/debugUnitTest',
     'app/build/tmp/kotlin-classes/debugUnitTest',
     'app/build/intermediates/javac/debugUnitTest/classes',
 )
@@ -137,6 +142,20 @@ def changed_sources():
 
 def main(attempt):
     ran, failed, errors, per, reported = results()
+    # AN EMPTY COMPILED SET IS NOT A GREEN (Main, 1/1 17:30). This script used to fall back to
+    # `len(reported)` when `expected` was empty, so a run where the class roots matched nothing printed
+    # CLASSES=49 REPORTED=49 MISSING=0 and a GREEN verdict - the compiled-versus-reported check was
+    # empty and the colour came from the result files alone. On run 53157497090 that is exactly what
+    # happened. If nothing is found where the roots point, the verdict is UNKNOWN and the job is red,
+    # because "nothing was expected" and "everything was reported" are not the same statement.
+    compiled_all = all_compiled()
+    if not compiled_all:
+        print('COMPILED_CLASSES=0 - no .class file under any of these roots:')
+        for root in CLASS_ROOTS:
+            print('  ' + root)
+        print('UNIT_VERDICT=UNKNOWN (the build put no class files where this script looks, so the'
+              ' compiled-versus-reported check cannot be made)')
+        return 3
     expected = compiled_classes()
     missing = sorted(expected - reported)
     total = len(expected) if expected else len(reported)
@@ -157,14 +176,14 @@ def main(attempt):
     # WHAT WAS COMPILED AND IS NOT A TEST CLASS, COUNTED. It used to be the literal "EXCLUDED: none",
     # which is a sentence that cannot be wrong and therefore says nothing (QA, 30/12).
     registered = registered_exclusions()
-    excluded = sorted(set(n for n in all_compiled() if not (n.endswith('Test') or n.endswith('Tests'))) | set(registered))
+    excluded = sorted(set(n for n in compiled_all if not (n.endswith('Test') or n.endswith('Tests'))) | set(registered))
     print('EXCLUDED: %d%s' % (len(excluded), (': ' + ', '.join(excluded[:10])) if excluded else ' (none)'))
     # EVERY EXCLUSION WITH ITS REASON, ON ITS OWN LINE. A count without a reason is a number a reader
     # cannot act on: the class is not run, and nothing says why or until when.
     for name in excluded:
         print('EXCLUDED  %-64s %s' % (name, registered.get(name, 'not a test class')))
     # AND A LINE THAT NO LONGER MATCHES ANYTHING IS SAID OUT LOUD, so the file cannot rot.
-    compiled = all_compiled()
+    compiled = compiled_all
     for name in sorted(registered):
         if name not in compiled:
             print('EXCLUDED-STALE  %-60s (registered, but not compiled)' % name)

@@ -1,13 +1,13 @@
 package com.devicehealth.app.harness
 
 import android.content.ContentValues
-import androidx.test.core.app.ApplicationProvider
 import com.devicehealth.app.chat.MediaOutbox
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.thoughtcrime.securesms.database.MessageTable
 import org.thoughtcrime.securesms.database.MessageTypes
 import org.thoughtcrime.securesms.database.SignalDatabase
@@ -35,7 +35,10 @@ class MediaUnconfirmedSettleTest {
   @get:Rule
   val tearDown = HarnessTearDown()
 
-  private val context get() = ApplicationProvider.getApplicationContext<android.content.Context>()
+  /* RuntimeEnvironment, not androidx.test.core: that library is not on this module's test
+     classpath, and the first CI run of this test died on `Unresolved reference 'core'` before any
+     assertion ran. Every other harness test reaches the Application the same way. */
+  private val context get() = RuntimeEnvironment.getApplication() as android.content.Context
 
   private val threadId = 4242L
 
