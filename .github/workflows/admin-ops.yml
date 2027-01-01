@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store | parity | parity2 | envtable'
+        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store | parity | parity2 | envtable | ci-cleanup'
         required: true
         default: 'list'
         type: choice
@@ -27,6 +27,7 @@ on:
           - parity
           - parity2
           - envtable
+          - ci-cleanup
           - commit
           - devices
           - diag
@@ -44,6 +45,14 @@ on:
         default: ''
       vn:
         description: 'commit: versionName of that build'
+        required: false
+        default: ''
+      include:
+        description: 'ci-cleanup: which name patterns (ci, or ci,parity,cand)'
+        required: false
+        default: 'ci'
+      execute:
+        description: 'ci-cleanup: type owner-approved to actually delete; anything else keeps it a dry run'
         required: false
         default: ''
       sha:
@@ -82,6 +91,30 @@ jobs:
       # megabytes to prove the same point is what this mode exists to avoid. It carries the four
       # numbers the build itself printed, and it prints the status, the keys and the code - never a
       # body, because this repository is public.
+      # DRY UNLESS THE OWNER SAID OTHERWISE, AND THE SWITCH IS NOT THE ONE YOU WOULD GUESS. dry=1 is the
+      # default and the only mode a dispatch gets for free; a real delete needs the word owner-approved
+      # typed into its own input, so a dispatch that meant to look cannot be one field away from deleting.
+      - name: ci-cleanup
+        if: ${{ inputs.mode == 'ci-cleanup' }}
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          INCLUDE: ${{ inputs.include }}
+          EXECUTE: ${{ inputs.execute }}
+        run: |
+          set -uo pipefail
+          DRY=1
+          if [ "${EXECUTE:-}" = "owner-approved" ]; then DRY=0; fi
+          echo "patterns: ${INCLUDE:-ci}  dry: $DRY"
+          CODE=$(curl -sS -o /tmp/cic.json -w '%{http_code}' -X POST -H "x-key: $ADMIN_KEY" -H 'content-type: application/json' \
+            -d "{\"dry\":$DRY,\"include\":\"${INCLUDE:-ci}\"}" "$BASE/api/admin/ci-cleanup")
+          echo "POST /api/admin/ci-cleanup -> HTTP $CODE"
+          jq -c '{ok,dry,patterns,before,after,cap,deleteCount,deleted}' /tmp/cic.json
+          echo "would delete:"
+          jq -c '.wouldDelete[]?' /tmp/cic.json
+          echo "skipped:"
+          jq -c '.skipped[]?' /tmp/cic.json
+          [ "$CODE" = "200" ] || exit 1
+
       - name: commit
         if: ${{ inputs.mode == 'commit' }}
         env:
