@@ -194,7 +194,8 @@ except Exception as e:
     print('rows=0'); print('nodes=0'); print('parse_failed=%s' % e); sys.exit(0)
 for node in root.iter('node'):
     txt = (node.get('text') or '').strip()
-    desc = (node.get('desc') or '').strip()
+    # uiautomator's attribute is content-desc, not desc: reading 'desc' counted zero of eight
+    desc = (node.get('content-desc') or '').strip()
     if txt:
         texts.append(txt)
     # ONE TILE CAN BE SEVERAL NODES: the grid's cell repeats its description on the wrapper and on the
