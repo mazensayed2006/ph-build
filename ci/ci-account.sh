@@ -41,6 +41,17 @@ ci_account(){
       -d "$(U="$name" P="$pass" python3 -c 'import json,os;print(json.dumps({"username":os.environ["U"],"password":os.environ["P"],"displayName":"ci"}))')" \
       "$base/api/register" 2>/dev/null)
     [ "$code" = "200" ] && break
+    # A FULL SERVER IS NOT A BURST (Main, 1/1 13:53). Both answer 403, and they mean opposite things:
+    # a burst is worth waiting 45 seconds for, a full account cap is worth waiting for never. The
+    # worker's own words separate them - /api/register answers
+    #   {"error":"اكتمل عدد الحسابات على هذا الخادم"} when COUNT(users) >= MAX_ACCOUNTS
+    # - and on 1/1 this script waited out two 45-second rounds against a cap and then reported "no
+    # account for this run", which reads like a network hiccup. It is said as CAP, and it stops.
+    if [ "$code" = "403" ] && grep -q "اكتمل عدد الحسابات" /tmp/ci-register.json 2>/dev/null; then
+      echo "account: CAP - the server is at its account limit (MAX_ACCOUNTS); registering another one cannot succeed until accounts are deleted"
+      echo "account: CAP answer: $(head -c 200 /tmp/ci-register.json 2>/dev/null)"
+      return 1
+    fi
     if [ "$code" = "403" ] && [ "$tries" -lt 3 ]; then
       echo "account: registration answered HTTP 403 - the worker is rate-limiting; waiting 45s (attempt $tries of 3)"
       sleep 45
