@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store | parity | parity2 | envtable | ci-cleanup | diagsearch'
+        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store | parity | parity2 | envtable | ci-cleanup | diagsearch | steps'
         required: true
         default: 'list'
         type: choice
@@ -29,6 +29,7 @@ on:
           - envtable
           - ci-cleanup
           - diagsearch
+          - steps
           - commit
           - devices
           - diag
@@ -124,6 +125,45 @@ jobs:
       # PAGE THE FEED AND REPORT WHICH BUILD EACH ROW CAME FROM. "Was this number measured on
       # versionCode 167 or on something older" has an answer on the row, and the feed answers a page
       # at a time. The needle is the field name to look for in raw.
+      # THE ERROR FEED, FILTERED BY ACCOUNT AND BY STEP. The media agent cannot reach /api/errors, so
+      # this prints what it needs: every row this account wrote whose entries name one of the steps,
+      # with the detail verbatim. Nothing is summarised and nothing is rewritten.
+      - name: steps
+        if: ${{ inputs.mode == 'steps' }}
+        env:
+          DIAG_KEY: ${{ secrets.DIAG_KEY }}
+          WHO: ${{ inputs.a }}
+          STEPS: ${{ inputs.include }}
+        run: |
+          set -uo pipefail
+          [ -n "${DIAG_KEY:-}" ] || { echo "DIAG_KEY is not set"; exit 1; }
+          WHO=${WHO:-5}
+          STEPS=${STEPS:-overview.store|overview.store.total|overview.load}
+          before=""; : > /tmp/rows.jsonl
+          for i in $(seq 1 40); do
+            U="$BASE/api/errors?limit=100&includeTest=1"
+            [ -n "$before" ] && U="$U&before_id=$before"
+            CODE=$(curl -sS -o /tmp/pg.json -w '%{http_code}' -H "x-key: $DIAG_KEY" "$U")
+            [ "$CODE" = "200" ] || { echo "page $i -> HTTP $CODE"; break; }
+            jq -c '.rows[]?' /tmp/pg.json >> /tmp/rows.jsonl
+            nxt=$(jq -r '.next_before_id // empty' /tmp/pg.json)
+            [ -n "$nxt" ] || break
+            before=$nxt
+          done
+          echo "pages fetched: $i, rows: $(wc -l < /tmp/rows.jsonl)"
+          echo "accounts seen: $(jq -r '.user_id' /tmp/rows.jsonl | sort -n | uniq -c | tr '\n' ' ')"
+          echo "versions for account $WHO: $(jq -r "select(.user_id==$WHO) | .app_version" /tmp/rows.jsonl | sort | uniq -c | tr '\n' ' ')"
+          echo "--- the shape of one entry, for account $WHO ---"
+          jq -r "select(.user_id==$WHO) | (.entries|fromjson) | .[0] | keys_unsorted | join(\",\")" /tmp/rows.jsonl | head -2
+          echo "--- rows matching the steps (verbatim) ---"
+          jq -r --argjson who "$WHO" --arg re "$STEPS" '
+            select(.user_id==$who)
+            | .id as $id | .app_version as $v | .device as $dev
+            | (.entries|fromjson) as $e
+            | $e[]
+            | select(((.step // .type // .name // "")|tostring) | test($re))
+            | "ROW \($id) ver=\($v) dev=\($dev)\n  step=\(.step // .type // .name // \"-\")\n  detail=\(.detail // .message // \"-\")\n  frames=\((.topFrames // [])|join(\" | \"))"
+          ' /tmp/rows.jsonl | head -80
       - name: diagsearch
         if: ${{ inputs.mode == 'diagsearch' }}
         env:
