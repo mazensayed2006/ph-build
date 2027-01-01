@@ -345,6 +345,27 @@ jobs:
           fi
           exit "$unit_verdict"
 
+      # DIAG, THROWAWAY BRANCH (1/1): WHERE THE TEST CLASSES ACTUALLY LAND.
+      # ci/unit-result.py looks for them under app/build/tmp/kotlin-classes/debugUnitTest and
+      # app/build/intermediates/javac/debugUnitTest/classes, and on this run both matched nothing:
+      # CLASSES printed 49 through its `len(expected) if expected else len(reported)` fallback while
+      # EXCLUDED-STALE said the registered class was "not compiled". This step prints gradle's own
+      # layout so the roots are measured instead of guessed. It asserts nothing and changes nothing.
+      - name: where the unit test classes landed (diag)
+        if: always()
+        run: |
+          cd android
+          echo "== directories named *UnitTest* under app/build =="
+          find app/build -maxdepth 4 -type d -name '*UnitTest*' 2>/dev/null | sort | head -40
+          echo "== the directories that hold *Test*.class, by count =="
+          find app/build -name '*Test*.class' 2>/dev/null | sed 's#/[^/]*$##' | sort | uniq -c | sort -rn | head -20
+          echo "== any kotlin-classes tree at all =="
+          find app/build -maxdepth 3 -type d -name 'kotlin-classes' 2>/dev/null | head
+          echo "== ten class files, full paths =="
+          find app/build -name '*Test*.class' 2>/dev/null | head -10
+          echo "== count of .class files with Test in the name =="
+          find app/build -name '*Test*.class' 2>/dev/null | wc -l
+
       - name: keep the log
         if: always()
         uses: actions/upload-artifact@v4
