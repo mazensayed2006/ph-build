@@ -155,13 +155,14 @@ jobs:
           echo "versions for account $WHO: $(jq -r "select(.user_id==$WHO) | .app_version" /tmp/rows.jsonl | sort | uniq -c | tr '\n' ' ')"
           echo "--- the shape of one entry, for account $WHO ---"
           jq -r "select(.user_id==$WHO) | (.entries|fromjson) | .[0] | keys_unsorted | join(\",\")" /tmp/rows.jsonl | head -2
-          echo "--- every row for account $WHO, verbatim ---"
-          jq -r --argjson who "$WHO" '
-            select(.user_id==$who)
-            | "ROW \(.id) ver=\(.app_version) dev=\(.device) ts=\(.ts)\nENTRIES:\n\((.entries|fromjson)[] | "  type=\(.type)\n  message=\(.message)\n  frames=\(((.frames // .topFrames // [])|join(" | ")))")\nRAW:\n\((.raw // "")[0:1200])\n"
-          ' /tmp/rows.jsonl | head -200
-          echo "--- any row anywhere mentioning overview ---"
-          jq -r 'select(((.entries // "")|tostring|test("overview")) or ((.raw // "")|test("overview"))) | "\(.id) user=\(.user_id) ver=\(.app_version) dev=\(.device)"' /tmp/rows.jsonl | head -20
+          echo "--- rows by version, whole table ---"
+          jq -r '.app_version' /tmp/rows.jsonl | sort | uniq -c | sort -rn | head -12
+          echo "--- any row whose text mentions overview ---"
+          jq -r 'select((tostring)|test("overview")) | "\(.id) user=\(.user_id) ver=\(.app_version) dev=\(.device)"' /tmp/rows.jsonl | head -20
+          echo "--- count ---"
+          jq -s 'map(select((tostring)|test("overview"))) | length' /tmp/rows.jsonl
+          echo "--- the steps a row would have to carry, and what the feed actually has ---"
+          jq -r 'select(.user_id==($who|tonumber)) | (.entries|fromjson) | .[] | .type' /tmp/rows.jsonl 2>/dev/null | head -20
       - name: diagsearch
         if: ${{ inputs.mode == 'diagsearch' }}
         env:
