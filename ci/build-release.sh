@@ -396,7 +396,15 @@ echo "building: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HE
 # PH_ABI=x86_64 so the emulator runs real native code; a delivery build leaves it alone.
 ABI=${PH_ABI:-arm64-v8a}
 echo "abi: $ABI"
-gradle :app:assembleRelease -Pabi=$ABI --no-daemon --console=plain \
+# A CI BUILD DOES NOT UPLOAD ITS DIAGNOSTICS (Main, 1/1 15:38). -PciRun=true reaches the app's
+# BuildConfig.DIAG_UPLOAD, which gates /api/diag/client: the emulator runs were writing rows to the
+# live worker and every row is metered against the allowance the app's users live on. The workflow sets
+# PH_CI_RUN=1 for a build that will not publish; with it unset the app uploads exactly as it always has,
+# which is what a delivery build must keep doing.
+CI_RUN=${PH_CI_RUN:-0}
+if [ "$CI_RUN" = "1" ]; then GRADLE_CI_RUN=true; else GRADLE_CI_RUN=false; fi
+echo "ci run: $GRADLE_CI_RUN (diag upload $([ "$GRADLE_CI_RUN" = "true" ] && echo off || echo on))"
+gradle :app:assembleRelease -Pabi=$ABI -PciRun=$GRADLE_CI_RUN --no-daemon --console=plain \
   -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 2>&1 | tee -a "$LOG"
 status=${PIPESTATUS[0]}
 

@@ -502,7 +502,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      SOURCE_SHA: e6281162174aa075581c47f90e53f88ea5eb80cc
+      SOURCE_SHA: 1ed32f68e57692b5638c1cb86377c96ceed74c60
     steps:
       - uses: actions/checkout@v4
 
@@ -651,6 +651,9 @@ jobs:
           # source. A build that will publish may not, and says so with the same words it always
           # did. The number only has to be new when it is about to be published.
           PH_PUBLISH: ${{ inputs.publish == true && '1' || '0' }}
+          # A BUILD THAT WILL NOT PUBLISH IS A CI BUILD: it says so, and the app stops uploading its
+          # diagnostics to the live worker (Main, 1/1 15:38). A publishing build keeps them.
+          PH_CI_RUN: ${{ inputs.publish == true && '0' || '1' }}
         run: |
           set -uo pipefail
           bash ci/build-release.sh || { echo "=== BUILD-FAIL ==="; cat /tmp/BUILD-FAIL || true; echo "=== last 200 log lines ==="; tail -n 200 /tmp/build.log || true; exit 1; }

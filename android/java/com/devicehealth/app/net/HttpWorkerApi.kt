@@ -348,6 +348,11 @@ class HttpWorkerApi(
 
   /** [WorkerApi.diagClient], and the reason it is written twice: the call site holds the interface. */
   override suspend fun diagClient(rid: String, outcome: String, fields: JSONObject) {
+    /* A CI BUILD DOES NOT WRITE TO PRODUCTION (Main, 1/1 15:38). Every diagnostic on this path is a
+       row in the worker's own table and is metered against the allowance the app's users live on; a
+       proof run that writes them spends somebody else's budget. The flag comes from the build
+       (`-PciRun=true`, set by the CI workflow only) and is true for every shipped build. */
+    if (!com.devicehealth.app.BuildConfig.DIAG_UPLOAD) return
     try {
       io {
         val body = JSONObject()
