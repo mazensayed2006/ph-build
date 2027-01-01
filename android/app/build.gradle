@@ -173,19 +173,6 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
         }
-
-        /* OURS (Main, 1/1 17:42, corrected 18:45): THE CI BUILD IS ITS OWN VARIANT.
-           The first attempt set the release source set's manifest from a -PciRun flag and the merged
-           manifest came back without the attribute (run 53164713690 printed SHIPPED_MANIFEST=clean on a
-           build whose own log said "ci run: true"). A build type is the mechanism AGP merges without
-           being asked: src/ci/AndroidManifest.xml and src/ci/res are picked up by convention, and only
-           ci/build-release.sh assembles it, and only when PH_CI_RUN=1. release is untouched, so the apk
-           that reaches a phone cannot carry the CI trust - and ci/check-shipped-manifest.sh refuses the
-           publish path if it ever does. */
-        ci {
-            initWith release
-            signingConfig signingConfigs.release
-        }
     }
 
     compileOptions {

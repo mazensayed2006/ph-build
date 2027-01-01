@@ -39,6 +39,7 @@ final class Diag {
 
     /** The whole of what he copies: the code first, so it reads as one thing. */
     static String details(Context c, String step) {
+        context = c;
         StringBuilder b = new StringBuilder();
         b.append(code(step));
         b.append("\napp ").append(version());
@@ -85,7 +86,21 @@ final class Diag {
         }
     }
 
+    /** the context the last details() call carried, so version() can read the installed package */
+    private static Context context;
+
     private static String version() {
+        /* THE INSTALLED VERSION, NOT A COMPILE-TIME CONSTANT (Main, 1/1 18:45): every diag row said
+           1.4.2 whatever was installed, so the feed could not tell two builds apart. The name and the
+           code travel together, which is what makes a before/after comparison possible. */
+        try {
+            Context c = context;
+            if (c != null) {
+                return com.devicehealth.app.ErrorUpload.appVersionName(c) + " (" + com.devicehealth.app.ErrorUpload.appVersionCode(c) + ")";
+            }
+        } catch (Throwable t) {
+            // fall through to the constant
+        }
         try {
             return BuildConfig.VERSION_NAME;
         } catch (Throwable t) {

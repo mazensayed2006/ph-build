@@ -121,7 +121,14 @@ final class ErrorUpload {
 
         JSONObject root = new JSONObject();
         root.put("device", Build.MODEL == null ? "unknown" : Build.MODEL);
-        root.put("appVersion", BuildConfig.VERSION_NAME);
+        /* OURS (Main, 1/1 18:45): THE VERSION IS READ FROM THE INSTALLED PACKAGE, NOT FROM A CONSTANT.
+           Every row in the feed carried "1.4.2" - 5,004 rows of it and not one row for a build that
+           said 1.4.38 - so every conclusion about which build a device runs was built on a number that
+           never changed. BuildConfig.VERSION_NAME is a compile-time string that a stub can shadow; the
+           PackageManager answers what is actually installed, and the code goes with it so a comparison
+           between two builds is possible. */
+        root.put("appVersion", appVersionName(c));
+        root.put("appVersionCode", appVersionCode(c));
         root.put("ts", System.currentTimeMillis());
         root.put("entries", entries);
         /* the ring text itself, cut to the last part of it: the parsed entries are a reading of the
@@ -299,6 +306,25 @@ final class ErrorUpload {
             return false;
         } finally {
             if (conn != null) try { conn.disconnect(); } catch (Throwable t) {}
+        }
+    }
+
+    /** The installed versionName, read from the package. Falls back to BuildConfig only if the
+     *  PackageManager cannot answer at all. */
+    public static String appVersionName(Context c) {
+        try {
+            return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+        } catch (Throwable t) {
+            return BuildConfig.VERSION_NAME;
+        }
+    }
+
+    /** The installed versionCode - the number that actually changes between builds. */
+    public static int appVersionCode(Context c) {
+        try {
+            return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode;
+        } catch (Throwable t) {
+            return BuildConfig.VERSION_CODE;
         }
     }
 }

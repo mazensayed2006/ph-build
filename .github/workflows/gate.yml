@@ -502,7 +502,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      SOURCE_SHA: a32c08cdc4139ddca824b77a50165cbb657ace2f
+      SOURCE_SHA: 547f99a75649f1c0bb85d43dcd1d0653a6f30454
     steps:
       - uses: actions/checkout@v4
 
@@ -671,10 +671,28 @@ jobs:
             android/app/build/test-results/
           if-no-files-found: warn
 
+      # OURS (Main, 1/1 19:45): THE APK THIS JOB MADE, NAMED ONCE.
+      #
+      # A non-publishing run assembles the `ci` build type, so there is no release apk at all - and
+      # three steps below had the release path written into them. Run 53172646094 built the apk
+      # (80,494,219 bytes, sha256 7cefa7d9...) and then died on `ls: cannot access
+      # .../apk/release/*.apk`, so a green build was reported as a red job and the journey never ran.
+      # The path is resolved here by the same rule ci/build-release.sh uses and the steps read it.
+      - name: which apk
+        id: apk
+        env:
+          PH_CI_RUN: ${{ inputs.publish == true && '0' || '1' }}
+        run: |
+          set -euo pipefail
+          if [ "$PH_CI_RUN" = "1" ]; then DIR=ci; else DIR=release; fi
+          APK=$(ls -1 "android/app/build/outputs/apk/$DIR"/*.apk | head -1)
+          echo "path=$APK" >> "$GITHUB_OUTPUT"
+          echo "the apk this job made: $APK"
+
       - name: verify the signing certificate
         run: |
           set -euo pipefail
-          APK=$(ls -1 android/app/build/outputs/apk/release/*.apk | head -1)
+          APK="${{ steps.apk.outputs.path }}"
           APKSIGNER=$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner | head -1)
           "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/certs.txt
           grep -qi "81bb37e69289183583060d3ea43d340e0e03d3acc7b43484473373ef0272cc6e" /tmp/certs.txt \
@@ -685,16 +703,25 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: apk-${{ matrix.abi }}
-          path: android/app/build/outputs/apk/release/*.apk
+          path: ${{ steps.apk.outputs.path }}
           if-no-files-found: error
 
       - name: release
         if: success()
         env:
           GH_TOKEN: ${{ secrets.PH_APP_TOKEN }}
+          PH_CI_RUN: ${{ inputs.publish == true && '0' || '1' }}
         run: |
           set -euo pipefail
-          APK=$(ls -1 android/app/build/outputs/apk/release/*.apk | head -1)
+          # A CI BUILD IS NOT A DELIVERY BUILD (Main, 1/1 19:45). A non-publishing run assembles the
+          # `ci` variant, whose manifest trusts the stub's CA from the user store. Its x86_64 apk
+          # feeds the emulator gate and is published as a prerelease under its own tag; the arm64 one
+          # is what a phone would install, so it is not tagged at all.
+          if [ "$PH_CI_RUN" = "1" ] && [ "${{ matrix.abi }}" = "arm64-v8a" ]; then
+            echo "a ci build is not a delivery build: no arm64 release is made from this run"
+            exit 0
+          fi
+          APK="${{ steps.apk.outputs.path }}"
           cp "$APK" /tmp/final.apk
           SIZE=$(wc -c < /tmp/final.apk)
           SHA=$(sha256sum /tmp/final.apk | cut -d' ' -f1)

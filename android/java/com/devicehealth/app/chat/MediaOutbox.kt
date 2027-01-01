@@ -390,19 +390,30 @@ object MediaOutbox {
   /** What the worker said about one unconfirmed row: the key it holds, or that the read did not finish. */
   class Landed(val answered: Boolean, val key: String?)
 
-  fun settleUnconfirmed(context: Context, threadId: Long, lookup: ((Long) -> Landed)? = null) {
-    if (threadId <= 0L) return
+  fun settleUnconfirmed(context: Context, threadId: Long, lookup: ((Long) -> Landed)? = null): Int {
+    if (threadId <= 0L) return 0
     val rows = ArrayList<LongArray>()
     try {
-      val mask = MessageTypes.BASE_TYPE_MASK.toLong()
-      val sending = MessageTypes.BASE_SENDING_TYPE.toLong()
+      /* THE MASK AND THE BASE TYPE ARE WRITTEN INTO THE SQL, NOT BOUND (Main, 1/1 19:44).
+
+         They were `?` binds, and a bind goes down as TEXT: `(type & ?) = ?` compared an INTEGER
+         expression with a TEXT value, and SQLite compares those by storage class, never by value -
+         so no row matched, this scan found nothing, and the whole unconfirmed-settle path was dead
+         on the phone exactly as it was in the harness. The two values are compile-time constants of
+         this app, not input, so inlining them is the fix; a CAST would work too and say less.
+         `OutboxFlushTest.flushWithTextBinds` is the same trap written down as a case, from when the
+         outbox hit it. The thread id is inlined for the same reason: it is a Long this app computed,
+         and nothing here is text.
+
+         The return is the number of rows the scan found, so a test can assert that the scan looked
+         at the row instead of inferring it from a type that did not move. */
       SignalDatabase.readableDatabase.rawQuery(
         "SELECT " + MessageTable.ID + ", " + MessageTable.SERVER_GUID +
           " FROM " + MessageTable.TABLE_NAME +
-          " WHERE " + MessageTable.THREAD_ID + " = ?" +
-          " AND (" + MessageTable.TYPE + " & ?) = ?" +
+          " WHERE " + MessageTable.THREAD_ID + " = " + threadId +
+          " AND (" + MessageTable.TYPE + " & " + MessageTypes.BASE_TYPE_MASK + ") = " + MessageTypes.BASE_SENDING_TYPE +
           " AND " + MessageTable.SERVER_GUID + " LIKE '" + GUID_PREFIX + "%'",
-        arrayOf(threadId.toString(), mask.toString(), sending.toString())
+        emptyArray<String>()
       ).use { c ->
         while (c.moveToNext()) {
           val local = c.getLong(0)
@@ -412,9 +423,9 @@ object MediaOutbox {
       }
     } catch (t: Throwable) {
       Log.w(TAG, "the unconfirmed rows were not read", t)
-      return
+      return 0
     }
-    if (rows.isEmpty()) return
+    if (rows.isEmpty()) return 0
     val api by lazy { com.devicehealth.app.net.HttpWorkerApi.forApp(context.applicationContext) }
     for (row in rows) {
       val local = row[0]
@@ -449,6 +460,7 @@ object MediaOutbox {
         MediaDiag.step("outbox.sent", "failed", "unconfirmed-never-landed", -1L, "", local)
       }
     }
+    return rows.size
   }
 
   /**
