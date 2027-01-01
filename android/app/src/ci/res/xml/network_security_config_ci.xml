@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- OURS: the worker's host only, and only in a CI build (see AndroidManifestCi.xml).
+
+     The system anchors stay, so the real worker is still reached over public TLS exactly as a shipped
+     build reaches it; the user store is added so the stub's CA - installed with `adb root` into
+     /data/misc/user/0/cacerts-added - is trusted for that one host. Every other host keeps the
+     default (system anchors only). -->
+<network-security-config>
+    <domain-config>
+        <domain includeSubdomains="true">phone-health-preview.studentmailmail28.workers.dev</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>
