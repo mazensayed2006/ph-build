@@ -182,50 +182,54 @@ shot media-overview
 dump media
 adb shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" | head -3 | tee "$W/top.txt"
 
-python3 - "$W/media.xml" "$W/top.txt" > "$W/screen.txt" 2>&1 <<'PY'
+python3 - "$W/media.xml" "$W/top.txt" "${PEER_NAME:-ci fixed}" > "$W/screen.txt" 2>&1 <<'PYEOF'
 import sys, xml.etree.ElementTree as ET
-xml, top = sys.argv[1], sys.argv[2]
-tiles = 0
+xml, top, peer = sys.argv[1], sys.argv[2], sys.argv[3]
+nodes = 0
+boxes = set()
 texts = []
 try:
     root = ET.parse(xml).getroot()
 except Exception as e:
-    print('rows=0'); print('parse_failed=%s' % e); sys.exit(0)
+    print('rows=0'); print('nodes=0'); print('parse_failed=%s' % e); sys.exit(0)
 for node in root.iter('node'):
-    cls = node.get('class', '')
     txt = (node.get('text') or '').strip()
+    desc = (node.get('desc') or '').strip()
     if txt:
         texts.append(txt)
-    if cls.endswith('ImageView'):
-        b = node.get('bounds', '')
-        try:
-            l, t = b.split('][')[0].strip('[').split(',')
-            r, bo = b.split('][')[1].strip(']').split(',')
-            w, h = int(r) - int(l), int(bo) - int(t)
-        except Exception:
-            continue
-        # a tile, not an icon: the media grid's cells are far bigger than the toolbar's glyphs
-        if w > 120 and h > 120:
-            tiles += 1
+    # ONE TILE CAN BE SEVERAL NODES: the grid's cell repeats its description on the wrapper and on the
+    # picture. The number that means "media messages on this screen" is the number of DISTINCT bounds,
+    # and both numbers are printed so the gap is documented rather than explained later (Main, 1/1 15:12).
+    if 'media message' in desc.lower():
+        nodes += 1
+        boxes.add(node.get('bounds', ''))
 joined = ' | '.join(texts)
-titled = 'yes' if 'All storage use' in joined else 'no'
+tabs = all(t in texts for t in ('Media', 'Files', 'Audio', 'Links'))
+# THE TITLE IS THE CONVERSATION'S NAME IN THE TOOLBAR, next to the page's four tabs (Main, 1/1 15:12).
+titled = 'yes' if (tabs and peer in texts) else 'no'
 empty_line = 'yes' if 'Nothing here yet' in joined else 'no'
 try:
-    front = 'yes' if 'MediaOverview' in open(top, encoding='utf-8', errors='replace').read() else 'no'
+    front = 'yes' if 'MediaOverviewActivity' in open(top, encoding='utf-8', errors='replace').read() else 'no'
 except Exception:
     front = 'unknown'
-print('rows=%d' % tiles)
+print('rows=%d' % len(boxes))
+print('nodes=%d' % nodes)
+print('tabs=%s' % ('yes' if tabs else 'no'))
+print('title=%s' % ('yes' if peer in texts else 'no'))
 print('in_front=%s' % front)
 print('titled=%s' % titled)
 print('empty_line=%s' % empty_line)
 print('texts=%s' % joined[:400])
-PY
+PYEOF
 cat "$W/screen.txt"
 ROWS=$(sed -n 's/^rows=\([0-9]*\)$/\1/p' "$W/screen.txt" | head -1)
+NODES=$(sed -n 's/^nodes=\([0-9]*\)$/\1/p' "$W/screen.txt" | head -1)
 IN_FRONT=$(sed -n 's/^in_front=//p' "$W/screen.txt" | head -1)
 TITLED=$(sed -n 's/^titled=//p' "$W/screen.txt" | head -1)
 EMPTY=$(sed -n 's/^empty_line=//p' "$W/screen.txt" | head -1)
-echo "in_front=$IN_FRONT titled=$TITLED empty_line=$EMPTY tiles=$ROWS"
+# BOTH NUMBERS, ALWAYS: nodes is what the dump holds, rows is how many media messages those are.
+echo "nodes=${NODES:-0} distinct=${ROWS:-0}"
+echo "in_front=$IN_FRONT titled=$TITLED empty_line=$EMPTY tiles=${ROWS:-0}"
 
 # THE ANSWER IS THE SCREEN, ALL FOUR AT ONCE: the page in front, its title on it, the empty line gone,
 # and rows above zero. Any one of them missing is red, and the line says which.
