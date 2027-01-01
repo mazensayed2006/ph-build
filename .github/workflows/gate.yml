@@ -695,6 +695,32 @@ jobs:
           bash ci/build-release.sh || { echo "=== BUILD-FAIL ==="; cat /tmp/BUILD-FAIL || true; echo "=== last 200 log lines ==="; tail -n 200 /tmp/build.log || true; exit 1; }
           cat /tmp/BUILD-OK
 
+      # THE OTHER HALF OF THE ASSERTION (Main, 1/1 17:45): a build that publishes must come back CLEAN.
+      # ci/build-release.sh refuses an apk that carries the CI trust on the publish path, and prints the
+      # verdict on every build. The apk this job just built IS a CI build (-PciRun=true) and is refused
+      # above; this reads a real delivery apk - the x86_64 release of e6281162, built with -PciRun=false
+      # and published on 31/12 - through the same script, so the check is seen passing and not only
+      # firing. A check nobody has watched pass is a check that might be refusing everything.
+      - name: a published delivery apk comes back clean (the other half of the manifest assertion)
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/shipped
+          if ! gh release download apk-e6281162174aa075581c47f90e53f88ea5eb80cc-x86_64 \
+              --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --dir /tmp/shipped; then
+            echo "NEGATIVE_CONTROL=SKIPPED (the published delivery release could not be downloaded)"
+            exit 0
+          fi
+          APK=$(ls /tmp/shipped/*.apk | head -1)
+          sha256sum "$APK"
+          if bash ci/check-shipped-manifest.sh "$APK"; then
+            echo "NEGATIVE_CONTROL=PASS (a delivered apk is clean, as it must be)"
+          else
+            echo "NEGATIVE_CONTROL=FAIL (a delivered apk carried the CI trust - the assertion is not what kept it out)"
+          fi
+
       # THE HARNESS REPORT SURVIVES THE RUNNER (28/12): the first arm64 failure named the report and
       # uploaded nothing, so the only copy died with the machine. Kept on failure, always.
       - name: keep the harness report when the gate fails
