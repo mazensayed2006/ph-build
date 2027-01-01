@@ -129,7 +129,8 @@ jobs:
           ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
         run: |
           set -uo pipefail
-          CODE=$(curl -sS -o /tmp/usage.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "$BASE/api/admin/usage")
+          # routes=1 so the same call carries the counter buckets: which route, and who is polling
+          CODE=$(curl -sS -o /tmp/usage.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "$BASE/api/admin/usage?routes=1")
           echo "GET /api/admin/usage -> HTTP $CODE"
           jq -c . /tmp/usage.json
           [ "$CODE" = "200" ] || exit 1
