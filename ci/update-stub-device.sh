@@ -67,6 +67,36 @@ if ! "$ADB" shell "grep -q ' $HOST' /system/etc/hosts"; then
 fi
 "$ADB" shell "cat /system/etc/hosts" | tail -3
 
+# THE CA GOES IN THE USER STORE, AND THE FRAMEWORK DOES NOT RESTART (Main, 1/1 17:42).
+#
+# Everything below this point used to be the way: the cert into /system/etc/security/cacerts, a
+# reboot, and then - because android-34 reads its system roots from the Conscrypt APEX - a tmpfs
+# overlay on /apex/com.android.conscrypt/cacerts plus a framework restart so zygote would see it.
+# Run 53157497090 did every one of those steps successfully and then died on the restart: three
+# bounded attempts, `pidof system_server` empty in all three while `init.svc.zygote` said running, the
+# package manager never answered, and the updater journey never started.
+#
+# A user-installed CA needs none of it. It is read by each app process when it starts, so the device
+# change is `adb root` (already done above) and one file in /data/misc/user/0/cacerts-added. The CI
+# build asks for it: -PciRun=true merges ../AndroidManifestCi.xml, which points at a network security
+# config that trusts the user store for the worker's host only. A publishing build gets
+# -PciRun=false and keeps the shipped manifest, so the apk that reaches a phone is untouched.
+#
+# THE OLD PATH IS KEPT, NOT DELETED (Main, 1/1 17:42): it is the fallback while this one has not yet
+# passed a run. CA_MODE=system runs it exactly as it was.
+CA_MODE="${CA_MODE:-user}"
+if [ "$CA_MODE" = "user" ]; then
+  "$ADB" shell "mkdir -p /data/misc/user/0/cacerts-added" || { echo "FAIL the user store could not be made"; exit 1; }
+  "$ADB" push "$HASHED" "/data/misc/user/0/cacerts-added/$(basename "$HASHED")" >/dev/null || { echo "FAIL the CA did not push to the user store"; exit 1; }
+  "$ADB" shell "chmod 644 /data/misc/user/0/cacerts-added/$(basename "$HASHED"); chown system:system /data/misc/user/0/cacerts-added/$(basename "$HASHED")" 2>&1 | sed 's/^/  user: /'
+  "$ADB" shell "ls -l /data/misc/user/0/cacerts-added/" | sed 's/^/  user: /'
+  "$ADB" shell "ls /data/misc/user/0/cacerts-added/$(basename "$HASHED")" 2>/dev/null | grep -q "$(basename "$HASHED")" \
+    || { echo "FAIL the CA is not in the user store"; exit 1; }
+  echo "device wired from the user store: $(basename "$HASHED") is trusted by a CI build, $HOST -> 10.0.2.2, stub on 443; no /system write for the CA, no reboot for it, no framework restart"
+  exit 0
+fi
+echo "CA_MODE=system: the old path, which needs the APEX overlay and the framework restart"
+
 "$ADB" push "$HASHED" "/system/etc/security/cacerts/$(basename "$HASHED")" >/dev/null || { echo "the CA did not push"; exit 1; }
 "$ADB" shell "chmod 644 /system/etc/security/cacerts/$(basename "$HASHED")"
 "$ADB" shell "ls -l /system/etc/security/cacerts/$(basename "$HASHED")"

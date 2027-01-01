@@ -138,6 +138,18 @@ android {
             res.srcDirs = ['../res', '../avatar-res', '../bubble-res', '../donations-res', '../emoji-res', '../ported-res', '../share-res', '../stories-res', '../mediakeyboard-res', '../passwordmanager-res']
             assets.srcDirs = ['../assets', '../emoji-assets']
         }
+        release {
+            /* OURS (Main, 1/1 17:42): A CI BUILD TRUSTS THE STUB'S CA FROM THE USER STORE.
+               `-PciRun=true` is what ci/build-release.sh passes for a build that will not publish;
+               a publishing build gets false, so the arm64 apk that reaches a phone keeps the shipped
+               manifest and the system-only trust. The reason the user store is needed at all is
+               written in ../AndroidManifestCi.xml. */
+            def ciManifest = (project.findProperty('ciRun') ?: 'false').toString().trim().equalsIgnoreCase('true')
+            if (ciManifest) {
+                manifest.srcFile '../AndroidManifestCi.xml'
+                res.srcDirs += ['src/ci/res']
+            }
+        }
     }
 
     signingConfigs {
