@@ -162,15 +162,32 @@ if "$ADB" shell "[ -d $APEXCACERTS ] && echo yes" | grep -q yes; then
   # And the restart has to be WAITED FOR PROPERLY. Two runs died on "Can't find service: package"
   # because `service check package` answers "found" before the package manager can be called. The
   # readiness gate is `pm path android` answering, which is the package manager doing work.
-  "$ADB" shell "stop; sleep 2; start" >/dev/null 2>&1
+  # THREE BOUNDED ATTEMPTS, NOT ONE LONG WAIT (Main, 1/1 16:57, on QA's proposal). The old shape was
+  # one `stop; start` and then 60 x 5s of waiting: when the framework came up half-dead the log said
+  # only "never answered", which names the symptom and not the device. Each attempt now restarts the
+  # framework, prints where the device actually is (system_server's pid and zygote's init state), and
+  # gives the package manager 90 seconds; if it still will not answer, `start` is thrown again.
+  #
+  # IT IS NOT `adb reboot`. The CA is in a tmpfs on /apex/com.android.conscrypt/cacerts, and a reboot
+  # takes the tmpfs with it - the proof would then run on a phone that does not trust the stub and
+  # fail (or worse, pass) for a reason that is not the one it exists to measure. The framework restart
+  # is the only way to make zygote see the overlay without destroying it.
   READY=no
-  for i in $(seq 1 60); do
-    sleep 5
-    if "$ADB" shell "pm path android" 2>/dev/null | grep -q "package:"; then
-      READY=yes; echo "  apex: the package manager answers again after $((i * 5))s"; break
-    fi
+  for attempt in 1 2 3; do
+    echo "  apex: framework restart, attempt $attempt of 3"
+    "$ADB" shell "stop; sleep 2; start" >/dev/null 2>&1
+    echo "  apex: after the restart system_server pid=$("$ADB" shell pidof system_server 2>/dev/null | tr -d '\r') zygote=$("$ADB" shell getprop init.svc.zygote 2>/dev/null | tr -d '\r')"
+    for i in $(seq 1 18); do
+      sleep 5
+      if "$ADB" shell "pm path android" 2>/dev/null | grep -q "package:"; then
+        READY=yes; echo "  apex: the package manager answers again after $((i * 5))s (attempt $attempt)"; break
+      fi
+    done
+    [ "$READY" = "yes" ] && break
+    echo "  apex: attempt $attempt: the package manager did not answer in 90s; system_server pid=$("$ADB" shell pidof system_server 2>/dev/null | tr -d '\r') zygote=$("$ADB" shell getprop init.svc.zygote 2>/dev/null | tr -d '\r')"
+    "$ADB" shell "start" >/dev/null 2>&1
   done
-  [ "$READY" = "yes" ] || { echo "FAIL the package manager never answered after the framework restart"; exit 1; }
+  [ "$READY" = "yes" ] || { echo "FAIL the package manager never answered after three framework restarts (90s each; system_server pid and zygote state are printed above for each attempt)"; exit 1; }
   sleep 10
   "$ADB" shell "ls $APEXCACERTS/$(basename "$HASHED")" 2>/dev/null | grep -q "$(basename "$HASHED")" \
     || { echo "FAIL the overlay did not survive the framework restart"; exit 1; }
