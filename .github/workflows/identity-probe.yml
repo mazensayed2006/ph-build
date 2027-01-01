@@ -11,6 +11,11 @@ on:
         description: 'source sha; the -x86_64 gate release of it is opened (suffix optional)'
         required: true
         type: string
+      script:
+        description: 'which probe to run on the one phone (default identity-probe.sh)'
+        required: false
+        type: string
+        default: 'identity-probe.sh'
 
 permissions:
   contents: read
@@ -101,7 +106,10 @@ jobs:
           PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
           PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
           PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
-        run: bash ci/identity-probe.sh
+        # WHICH PROBE, NOT WHICH WORKFLOW (1/1). GitHub only dispatches a workflow that exists on the
+        # default branch, so a new file cannot be run before it is merged. The one-phone job is the
+        # same job either way; the script is what differs.
+        run: bash "ci/${{ inputs.script }}"
 
       - name: keep the screens
         if: always()
