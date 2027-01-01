@@ -135,6 +135,40 @@ class MediaUnconfirmedSettleTest {
   }
 
   /**
+   * CAN THIS STORE WRITE A ROW IT IS ASKED TO WRITE? (Main, 1/1 19:44)
+   *
+   * The scan fix worked - run 53175478686 shows "the scan finds the unconfirmed row" green - and the
+   * two behaviour cases are still red at the same place: the row reads 22 (sending) where 23 or 24
+   * was expected. So the scan finds the row, the lookup is called, markSent/markFailed run, and the
+   * write does not arrive. That is either an exception inside `updateMailboxBitmask` (MediaOutbox
+   * catches Throwable and logs, so a test would never see it) or an UPDATE that matched no row.
+   *
+   * This case answers which, with a throwable or a number and no catch in the way: first the store's
+   * own `update` on one row, which reports how many rows it changed, then `markAsSent` on another
+   * with nothing swallowing what it throws.
+   */
+  @Test
+  fun `the store writes a row it is asked to write`() {
+    val a = insertUnconfirmed(9110L)
+    val changed = SignalDatabase.writableDatabase.update(
+      MessageTable.TABLE_NAME,
+      ContentValues().apply { put(MessageTable.TYPE, MessageTypes.BASE_SENT_TYPE) },
+      MessageTable.ID + " = ?",
+      arrayOf(a.toString())
+    )
+    assertEquals("update() on this store changed no row at all", 1, changed)
+
+    val b = insertUnconfirmed(9111L)
+    /* no catch on purpose: an exception here is the answer, and gradle prints it */
+    SignalDatabase.messages.markAsSent(b)
+    assertEquals(
+      "markAsSent ran without throwing and the row still reads sending: updateMailboxBitmask matched nothing",
+      MessageTypes.BASE_SENT_TYPE.toLong(),
+      baseType(b)
+    )
+  }
+
+  /**
    * THE SCAN ITSELF FINDS THE ROW (Main, 1/1 19:44).
    *
    * The three cases above assert the row's type after a settle, and they were red for a day because
