@@ -99,16 +99,6 @@ android {
         /* the tree this APK was assembled from, printed next to the source sha so a crash report
            names both halves of "which build is this" */
         buildConfigField 'String', 'TREE_SHA', "\"${treeSha}\""
-        /* WHETHER THIS BUILD UPLOADS ITS DIAGNOSTICS (Main, 1/1 15:38).
-           The CI runs write /api/diag/client rows to the production worker - 46 of the first 54 rows
-           came from the emulators - and every row is metered against the worker's daily read
-           allowance, so a proof run spends the same budget the people using the app live on. The flag
-           is set by the CI workflow only (`-PciRun=true`); with no property it is absent and uploads
-           stay on, which is the behaviour every shipped build has. It is deliberately NOT derived
-           from the abi: a person building x86_64 by hand must keep the diagnostics, and a CI build of
-           arm64 must not write to production. */
-        def ciRun = (project.findProperty('ciRun') ?: 'false').toString().trim().equalsIgnoreCase('true')
-        buildConfigField 'boolean', 'DIAG_UPLOAD', ciRun ? 'false' : 'true'
 
     }
 

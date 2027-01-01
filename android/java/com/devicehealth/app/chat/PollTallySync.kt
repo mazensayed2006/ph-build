@@ -26,6 +26,11 @@ import org.thoughtcrime.securesms.recipients.Recipient
  * poll's own message by id - `since=<id-1>&limit=1` returns that one row, tally included - and
  * writes what comes back. One small request per poll per pass, at most once every [MIN_INTERVAL_MS],
  * and only for polls this phone actually holds.
+ *
+ * IT SENDS THE PASS'S OWN `t` (Main, 1/1 19:43). It used to send a literal 0, and `t=0` makes the
+ * worker answer as if this were the first poll of a session: the whole hidden list, every message
+ * whose `upd_at` moved, every deletion. Only `messages` is read out of the answer here, so the `t`
+ * costs nothing to carry and the answer shrinks to the row that was asked about.
  */
 object PollTallySync {
 
@@ -40,7 +45,7 @@ object PollTallySync {
   @Volatile
   private var lastAt = 0L
 
-  suspend fun refresh(api: WorkerApi, threadId: Long) {
+  suspend fun refresh(api: WorkerApi, threadId: Long, changesSince: Long) {
     val now = System.currentTimeMillis()
     if (now - lastAt < MIN_INTERVAL_MS) return
     lastAt = now
@@ -51,7 +56,7 @@ object PollTallySync {
     var changed = false
     for (poll in polls) {
       val tally = try {
-        api.thread(since = poll.workerId - 1L, changesSince = 0L, limit = 1)
+        api.thread(since = poll.workerId - 1L, changesSince = changesSince, limit = 1)
           .messages
           .firstOrNull { it.id == poll.workerId }
           ?.poll

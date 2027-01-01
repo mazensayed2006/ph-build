@@ -355,112 +355,12 @@ object MediaOutbox {
   fun markUnconfirmed(localId: Long) {
     if (localId <= 0L) return
     try {
-      /* THE ROW IS NOT MARKED SENT ANY MORE (Main, 1/1 17:17). It used to call markAsSent here, so a
-         send whose attach was never answered was stored as a sent message with one tick and nothing
-         ever asked again: if the bytes had not landed, the message stayed "sent" for ever with no
-         retry - a message-loss path with a green bubble on it. The row keeps the type it was inserted
-         with (BASE_SENDING_TYPE), and [settleUnconfirmed] asks the worker which of these rows really
-         landed on every pass that succeeded. */
+      SignalDatabase.messages.markAsSent(localId)
       Trace.mark("media.outbox.unconfirmed+" + localId)
       MediaDiag.step("outbox.sent", "unknown", "media-key-unconfirmed", -1L, "", localId)
     } catch (t: Throwable) {
       Log.w(TAG, "The media row could not be marked unconfirmed", t)
     }
-  }
-
-  /* HOW MANY ANSWERED PASSES AN UNCONFIRMED SEND GETS BEFORE IT IS CALLED FAILED (Main, 1/1 17:17).
-     In memory, keyed by the local row: a restart starts the count again, which errs towards "still
-     sending" rather than towards a red bubble on a message that may be fine. */
-  private const val UNCONFIRMED_MISS_LIMIT = 3
-  private val unconfirmedMisses = HashMap<Long, Int>()
-
-  /**
-   * ASKS THE WORKER WHICH OF THE UNCONFIRMED ROWS ACTUALLY LANDED.
-   *
-   * Called from `ChatSync.once` after a pass that finished, for the thread that pass was about. The
-   * row of an unconfirmed send is still BASE_SENDING_TYPE with its `ph:<id>` guid, so it is found by
-   * one local query; each one then costs one GET (the same call the send path already uses to read a
-   * row's media key), and only while it is unconfirmed.
-   *
-   * A MISS IS ONLY COUNTED WHEN THE WORKER ANSWERED. A read that threw - no network, a 401, a
-   * timeout - is not evidence about the file, and counting it would turn three failed passes on a
-   * phone that is offline into a red bubble on a message that is fine. That is the same class of bug
-   * this whole path exists to close, so the answer and the silence are handled apart.
-   */
-  /** What the worker said about one unconfirmed row: the key it holds, or that the read did not finish. */
-  class Landed(val answered: Boolean, val key: String?)
-
-  fun settleUnconfirmed(context: Context, threadId: Long, lookup: ((Long) -> Landed)? = null): Int {
-    if (threadId <= 0L) return 0
-    val rows = ArrayList<LongArray>()
-    try {
-      /* THE MASK AND THE BASE TYPE ARE WRITTEN INTO THE SQL, NOT BOUND (Main, 1/1 19:44).
-
-         They were `?` binds, and a bind goes down as TEXT: `(type & ?) = ?` compared an INTEGER
-         expression with a TEXT value, and SQLite compares those by storage class, never by value -
-         so no row matched, this scan found nothing, and the whole unconfirmed-settle path was dead
-         on the phone exactly as it was in the harness. The two values are compile-time constants of
-         this app, not input, so inlining them is the fix; a CAST would work too and say less.
-         `OutboxFlushTest.flushWithTextBinds` is the same trap written down as a case, from when the
-         outbox hit it. The thread id is inlined for the same reason: it is a Long this app computed,
-         and nothing here is text.
-
-         The return is the number of rows the scan found, so a test can assert that the scan looked
-         at the row instead of inferring it from a type that did not move. */
-      SignalDatabase.readableDatabase.rawQuery(
-        "SELECT " + MessageTable.ID + ", " + MessageTable.SERVER_GUID +
-          " FROM " + MessageTable.TABLE_NAME +
-          " WHERE " + MessageTable.THREAD_ID + " = " + threadId +
-          " AND (" + MessageTable.TYPE + " & " + MessageTypes.BASE_TYPE_MASK + ") = " + MessageTypes.BASE_SENDING_TYPE +
-          " AND " + MessageTable.SERVER_GUID + " LIKE '" + GUID_PREFIX + "%'",
-        emptyArray<String>()
-      ).use { c ->
-        while (c.moveToNext()) {
-          val local = c.getLong(0)
-          val worker = c.getString(1)?.removePrefix(GUID_PREFIX)?.toLongOrNull() ?: continue
-          if (worker > 0L) rows.add(longArrayOf(local, worker))
-        }
-      }
-    } catch (t: Throwable) {
-      Log.w(TAG, "the unconfirmed rows were not read", t)
-      return 0
-    }
-    if (rows.isEmpty()) return 0
-    val api by lazy { com.devicehealth.app.net.HttpWorkerApi.forApp(context.applicationContext) }
-    for (row in rows) {
-      val local = row[0]
-      val worker = row[1]
-      val landed = if (lookup != null) {
-        lookup(worker)
-      } else {
-        try {
-          Landed(true, kotlinx.coroutines.runBlocking { api.rowMediaKey(worker) })
-        } catch (t: Throwable) {
-          Landed(false, null)
-        }
-      }
-      val key = landed.key
-      if (!landed.answered) {
-        Trace.mark("media.unconfirmed.silent+" + local)
-        continue
-      }
-      if (!key.isNullOrEmpty()) {
-        unconfirmedMisses.remove(local)
-        markSent(local)
-        Trace.mark("media.unconfirmed.confirmed+" + local)
-        continue
-      }
-      val misses = (unconfirmedMisses[local] ?: 0) + 1
-      unconfirmedMisses[local] = misses
-      Trace.mark("media.unconfirmed.miss+" + local + "=" + misses)
-      if (misses >= UNCONFIRMED_MISS_LIMIT) {
-        unconfirmedMisses.remove(local)
-        markFailed(local)
-        Trace.mark("media.unconfirmed.failed+" + local)
-        MediaDiag.step("outbox.sent", "failed", "unconfirmed-never-landed", -1L, "", local)
-      }
-    }
-    return rows.size
   }
 
   /**

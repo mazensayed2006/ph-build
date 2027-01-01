@@ -104,15 +104,6 @@ object ChatSync {
         val source = StoreSource(api)
         val report = MessageSync(source, store).sync(threadId, changesSince)
 
-        /* THE SENDS WHOSE ATTACH WAS NEVER ANSWERED, ASKED ABOUT ON A PASS THAT FINISHED (Main, 1/1
-           17:17). A pass that threw never reaches this line, so a phone that is offline or refused
-           cannot spend an unconfirmed row's three answers - the count only moves on evidence. */
-        try {
-          MediaOutbox.settleUnconfirmed(context, threadId)
-        } catch (t: Throwable) {
-          com.devicehealth.app.Trace.mark("media.unconfirmed.settle-failed " + t.javaClass.simpleName)
-        }
-
         /* OURS, AND AFTER THE PAGE: the outbox of a process that started already online.
 
            The network callback answers a network that CHANGES. His case is the other one - typed
@@ -183,7 +174,7 @@ object ChatSync {
            the message's upd_at, so a tally change never shows up in the updates page. One small
            request per poll, rate limited; see PollTallySync. A failure here must not fail the pass. */
         try {
-            PollTallySync.refresh(api, threadId)
+            PollTallySync.refresh(api, threadId, changesSince)
         } catch (t: Throwable) {
             Log.w(TAG, "the poll tallies were not refreshed", t)
         }
@@ -311,10 +302,13 @@ object ChatSync {
         Trace.mark("sync.start")
 
         /* the other phone's marks are read from where the last pass stopped, so a poll asks for what
-           moved rather than for every mark the worker holds. The first pass asks from 0 on purpose:
-           the rows written while the app was closed carry the marks they were written with, and the
-           ticks have to catch up before the screen shows them. */
-        var changesAt = 0L
+           moved rather than for every mark the worker holds. WHERE THAT IS COMES OFF THE DISK (Main,
+           1/1 19:43): it used to be a local that started at 0, so every open of the conversation and
+           every return from the background bought the same first page again - ~220 rows a poll,
+           7.6 polls a minute, measured on the worker. A cold store has no cursor and answers 0, which
+           is the old behaviour and the right one for a store with nothing to skip. */
+        var changesAt = PollCursor.load(context, threadId)
+        PollCursor.note(context, threadId, changesAt)
         /* the newest row this phone has read: what the long poll asks from */
         var lastId = 0L
         val api = HttpWorkerApi.forApp(context.applicationContext)
@@ -332,6 +326,9 @@ object ChatSync {
                 }
                 if (report != null) {
                     changesAt = report.changesAt
+                    /* the cursor the worker just gave us, kept for the next process as well as the
+                       next pass: this is the whole fix, and it costs one Long per conversation */
+                    PollCursor.save(context, threadId, changesAt)
                     /* THE WAIT ASKS THE FETCH QUESTION. cursorAfter is the high-water of every id
                        the store holds, including this phone's own sends, so after a send the wait
                        was asking for rows above an id it had never fetched and held its full 25 s
