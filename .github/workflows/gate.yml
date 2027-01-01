@@ -357,14 +357,24 @@ jobs:
           cd android
           echo "== directories named *UnitTest* under app/build =="
           find app/build -maxdepth 4 -type d -name '*UnitTest*' 2>/dev/null | sort | head -40
-          echo "== the directories that hold *Test*.class, by count =="
-          find app/build -name '*Test*.class' 2>/dev/null | sed 's#/[^/]*$##' | sort | uniq -c | sort -rn | head -20
+          echo "== the shape: the top directory holding *Test*.class, and how many =="
+          find app/build -name '*Test*.class' 2>/dev/null | awk -F/ '{print $1"/"$2"/"$3"/"$4}' | sort | uniq -c | sort -rn | head -20
           echo "== any kotlin-classes tree at all =="
           find app/build -maxdepth 3 -type d -name 'kotlin-classes' 2>/dev/null | head
-          echo "== ten class files, full paths =="
-          find app/build -name '*Test*.class' 2>/dev/null | head -10
           echo "== count of .class files with Test in the name =="
           find app/build -name '*Test*.class' 2>/dev/null | wc -l
+          echo "== the registered class, wherever it is =="
+          find app/build -name '*MediaOverviewEmptyDiagTest*' 2>/dev/null | head -10
+          XML=$(find app/build -name '*MediaOverviewEmptyDiagTest*.xml' 2>/dev/null | head -1)
+          if [ -n "$XML" ]; then
+            echo "== its result file: $XML =="
+            echo "testcase count: $(grep -c '<testcase' "$XML" || true)"
+            echo "skipped count: $(grep -c '<skipped' "$XML" || true)"
+            echo "--- first 25 lines ---"
+            head -25 "$XML"
+          else
+            echo "== no result XML for MediaOverviewEmptyDiagTest under app/build =="
+          fi
 
       - name: keep the log
         if: always()
