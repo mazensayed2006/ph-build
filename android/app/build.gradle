@@ -138,6 +138,19 @@ android {
             res.srcDirs = ['../res', '../avatar-res', '../bubble-res', '../donations-res', '../emoji-res', '../ported-res', '../share-res', '../stories-res', '../mediakeyboard-res', '../passwordmanager-res']
             assets.srcDirs = ['../assets', '../emoji-assets']
         }
+
+        /* OURS (Main, 1/1 20:18): THE CI BUILD'S OWN MANIFEST AND RES, ON THE SOURCE SET.
+
+           Not on the build type: AGP 9's `BuildType` has no `manifest` property, and run 53177286046
+           died at configuration with "Could not get unknown property 'manifest' for BuildType" -
+           `manifest.srcFile` and `res.srcDirs` belong to the source set, which is what this is.
+           The `ci` build type above is what makes AGP look at `src/ci` at all; this is what puts
+           the CI trust inside it. release is untouched, so the apk that reaches a phone cannot
+           carry the user-store CA, and ci/check-shipped-manifest.sh refuses a publish that does. */
+        ci {
+            manifest.srcFile 'src/ci/AndroidManifest.xml'
+            res.srcDirs = ['src/ci/res']
+        }
     }
 
     signingConfigs {
@@ -174,27 +187,18 @@ android {
             signingConfig signingConfigs.release
         }
 
-        /* OURS (Main, 1/1 17:42, corrected 18:45): THE CI BUILD IS ITS OWN VARIANT.
+        /* OURS (Main, 1/1 17:42, corrected 20:18): THE CI BUILD IS ITS OWN VARIANT.
            The first attempt set the release source set's manifest from a -PciRun flag and the merged
-           manifest came back without the attribute (run 53164713690 printed SHIPPED_MANIFEST=clean on a
-           build whose own log said "ci run: true"). A build type is the mechanism AGP merges without
-           being asked: src/ci/AndroidManifest.xml and src/ci/res are picked up by convention, and only
-           ci/build-release.sh assembles it, and only when PH_CI_RUN=1. release is untouched, so the apk
-           that reaches a phone cannot carry the CI trust - and ci/check-shipped-manifest.sh refuses the
-           publish path if it ever does. */
+           manifest came back without the attribute (run 53164713690 printed SHIPPED_MANIFEST=clean on
+           a build whose own log said "ci run: true"). A build type is what makes AGP look at
+           `src/ci` at all - the manifest and res themselves are declared on the source set above,
+           because AGP 9's BuildType has no `manifest` property (run 53177286046 died at
+           configuration saying exactly that). Only ci/build-release.sh assembles this variant, and
+           only when PH_CI_RUN=1, so release is untouched and the apk that reaches a phone cannot
+           carry the CI trust. */
         ci {
             initWith release
             signingConfig signingConfigs.release
-            /* AND THE TWO SOURCE SETS ARE NAMED, BECAUSE `initWith` IS NOT ENOUGH (1/1 19:45).
-               Run 53172646094 built this variant and ci/check-shipped-manifest.sh read its manifest
-               back: no networkSecurityConfig, and no res/xml/network_security_config_ci.xml in the
-               zip - a build whose own log said "variant: ci". `initWith` copies the release build
-               type's properties onto this one, and the manifest and res source directories are
-               properties; naming them here means the merge does not depend on what `initWith` chose
-               to copy. Without these two lines the CI build has no CI trust and every CA proof in
-               the gate is a proof about a build that could not trust the stub. */
-            manifest.srcFile 'src/ci/AndroidManifest.xml'
-            res.srcDirs = ['src/ci/res']
         }
     }
 
