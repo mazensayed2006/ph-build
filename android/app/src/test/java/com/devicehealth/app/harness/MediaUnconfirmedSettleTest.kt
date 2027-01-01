@@ -3,6 +3,7 @@ package com.devicehealth.app.harness
 import android.content.ContentValues
 import com.devicehealth.app.chat.MediaOutbox
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,6 +40,15 @@ class MediaUnconfirmedSettleTest {
      classpath, and the first CI run of this test died on `Unresolved reference 'core'` before any
      assertion ran. Every other harness test reaches the Application the same way. */
   private val context get() = RuntimeEnvironment.getApplication() as android.content.Context
+
+  /* THE STORE IS INSTALLED, NOT ASSUMED. The first CI run of this test died with a
+     NullPointerException on the insert: `SignalDatabase.writableDatabase` answers nothing until the
+     harness has put its own engine and its own store in place, which is what HarnessStore.install
+     does (see HarnessStoreSeamTest). HarnessTearDown closes it afterwards. */
+  @Before
+  fun installTheStore() {
+    HarnessStore.install(RuntimeEnvironment.getApplication())
+  }
 
   private val threadId = 4242L
 
