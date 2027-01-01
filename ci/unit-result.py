@@ -27,7 +27,7 @@ CLASS_ROOTS = (
     # app/build/intermediates/built_in_kotlinc/debugUnitTest and app/build/kotlin/compileDebugUnitTestKotlin,
     # and NO kotlin-classes directory anywhere. The two roots below were the AGP 8 layout; they are kept
     # after it so a tree that still writes them is not missed.
-    'app/build/intermediates/built_in_kotlinc/debugUnitTest',
+    'app/build/intermediates/built_in_kotlinc/debugUnitTest/compileDebugUnitTestKotlin/classes',
     'app/build/tmp/kotlin-classes/debugUnitTest',
     'app/build/intermediates/javac/debugUnitTest/classes',
 )
