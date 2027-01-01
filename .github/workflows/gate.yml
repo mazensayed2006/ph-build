@@ -363,6 +363,11 @@ jobs:
           find app/build -maxdepth 3 -type d -name 'kotlin-classes' 2>/dev/null | head
           echo "== count of .class files with Test in the name =="
           find app/build -name '*Test*.class' 2>/dev/null | wc -l
+          echo "== count of every .class file, and one sample by name =="
+          find app/build -name '*.class' 2>/dev/null | wc -l
+          echo "sample class: $(find app/build -name '*.class' 2>/dev/null | head -1)"
+          echo "known class ChatPresenceTest.class: $(find app/build -name 'ChatPresenceTest.class' 2>/dev/null | head -1)"
+          echo "known class MediaOverviewEmptyDiagTest.class: $(find app/build -name 'MediaOverviewEmptyDiagTest.class' 2>/dev/null | head -1)"
           echo "== the registered class, wherever it is =="
           find app/build -name '*MediaOverviewEmptyDiagTest*' 2>/dev/null | head -10
           XML=$(find app/build -name '*MediaOverviewEmptyDiagTest*.xml' 2>/dev/null | head -1)
