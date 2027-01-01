@@ -145,6 +145,16 @@ jobs:
           done
           echo "matching ${NEEDLE:-chat.open}: $(wc -l < /tmp/hits.txt) rows"
           sort -u /tmp/hits.txt | head -40
+          echo "--- raw of the matching rows (2000 chars each) ---"
+          before=""
+          for i in $(seq 1 12); do
+            U="$BASE/api/errors?limit=100"
+            [ -n "$before" ] && U="$U&before_id=$before"
+            curl -sS -o /tmp/pg2.json -H "x-key: $DIAG_KEY" "$U"
+            jq -r --arg n "${NEEDLE:-chat.open}" '.rows[] | select((.raw|tostring)|test($n)) | "id=\(.id) ver=\(.app_version) dev=\(.device) raw=\((.raw|tostring)[0:2000])"' /tmp/pg2.json
+            before=$(jq -r '.next_before_id // empty' /tmp/pg2.json)
+            [ -z "$before" ] && break
+          done
 
       - name: commit
         if: ${{ inputs.mode == 'commit' }}
