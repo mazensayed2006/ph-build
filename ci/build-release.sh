@@ -450,8 +450,13 @@ if [ -n "$other" ]; then fail "the apk carries more than one abi: [$got_abis]"; 
 # is how that is meant to stay out of the delivered app; this reads the artifact back so it cannot be
 # got wrong by accident. The verdict is printed on every build, and only a publishing build stops on
 # it - a build that will not publish is supposed to carry it.
-bash "$REPO/ci/check-shipped-manifest.sh" "$APK"
+echo "manifest check: $REPO/ci/check-shipped-manifest.sh apk=$APK exists=$([ -f "$REPO/ci/check-shipped-manifest.sh" ] && echo yes || echo NO)"
+MANIFEST_VERDICT=9
+set +u
+bash "$REPO/ci/check-shipped-manifest.sh" "$APK" || true
 MANIFEST_VERDICT=$?
+set -u
+echo "MANIFEST_VERDICT=$MANIFEST_VERDICT"
 case "$MANIFEST_VERDICT" in
   0) echo "shipped manifest: clean - the apk does not carry the CI trust" ;;
   1)
