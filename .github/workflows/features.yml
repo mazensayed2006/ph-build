@@ -156,7 +156,6 @@ jobs:
           PH_NEW_PASS_2: ${{ secrets.PH_NEW_PASS_2 }}
           # 1 = use the stored pair and register nothing (ci/features.sh prints which it did)
           PH_USE_STORED: ${{ inputs.use_stored }}
-          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
         run: bash ci/features.sh
 
       - name: keep the screens
