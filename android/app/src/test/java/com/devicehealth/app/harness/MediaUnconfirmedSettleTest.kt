@@ -1,0 +1,121 @@
+package com.devicehealth.app.harness
+
+import android.content.ContentValues
+import androidx.test.core.app.ApplicationProvider
+import com.devicehealth.app.chat.MediaOutbox
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.thoughtcrime.securesms.database.MessageTable
+import org.thoughtcrime.securesms.database.MessageTypes
+import org.thoughtcrime.securesms.database.SignalDatabase
+
+/**
+ * A SEND WHOSE ATTACH WAS NEVER ANSWERED MUST STOP BEING "SENT" (Main, 1/1 17:17).
+ *
+ * The bug this closes: `markUnconfirmed` called `markAsSent`, so a picture whose `/api/attach` never
+ * came back was stored as a sent message with one tick, and nothing ever asked again. If the bytes
+ * had not landed, the message stayed "sent" for ever with no retry - a message-loss path wearing a
+ * green bubble.
+ *
+ * Now the row keeps BASE_SENDING_TYPE and `MediaOutbox.settleUnconfirmed` asks the worker about it on
+ * every pass that finished. Three answers that say "no media key" make it a failed row (the state the
+ * retry button reads). An answer with a key makes it sent. **A read that did not complete is not an
+ * answer**: a phone that is offline must not spend the three on a message that is fine.
+ *
+ * The lookup is injected - that is the whole reason `settleUnconfirmed` takes one - so the sequence of
+ * answers is produced every time, where a device produces it once in a hundred sends.
+ */
+@RunWith(RobolectricTestRunner::class)
+class MediaUnconfirmedSettleTest {
+
+  /** closes the store and sweeps the data dir: see HarnessTearDown for why */
+  @get:Rule
+  val tearDown = HarnessTearDown()
+
+  private val context get() = ApplicationProvider.getApplicationContext<android.content.Context>()
+
+  private val threadId = 4242L
+
+  /** one row the way MediaOutbox leaves an unconfirmed send: sending type, and its worker id in the guid. */
+  private fun insertUnconfirmed(workerId: Long): Long {
+    val values = ContentValues().apply {
+      put(MessageTable.THREAD_ID, threadId)
+      put(MessageTable.DATE_SENT, 0L)
+      put(MessageTable.DATE_RECEIVED, 0L)
+      put(MessageTable.FROM_RECIPIENT_ID, 1L)
+      put(MessageTable.TO_RECIPIENT_ID, 2L)
+      put(MessageTable.TYPE, MessageTypes.BASE_SENDING_TYPE)
+      put(MessageTable.BODY, "the picture")
+      put(MessageTable.SERVER_GUID, "ph:" + workerId)
+    }
+    return SignalDatabase.writableDatabase.insertOrThrow(MessageTable.TABLE_NAME, null, values)
+  }
+
+  /** the base type the store holds for one row - the thing the bubble and the retry button read. */
+  private fun baseType(localId: Long): Long {
+    val mask = MessageTypes.BASE_TYPE_MASK.toLong()
+    SignalDatabase.readableDatabase.rawQuery(
+      "SELECT (" + MessageTable.TYPE + " & ?) FROM " + MessageTable.TABLE_NAME + " WHERE " + MessageTable.ID + " = ?",
+      arrayOf(mask.toString(), localId.toString())
+    ).use { c ->
+      c.moveToFirst()
+      return c.getLong(0)
+    }
+  }
+
+  private fun settle(lookup: (Long) -> MediaOutbox.Landed) =
+    MediaOutbox.settleUnconfirmed(context, threadId, lookup)
+
+  @Test
+  fun `three answers without a key make the row failed`() {
+    val local = insertUnconfirmed(9001L)
+    assertEquals(MessageTypes.BASE_SENDING_TYPE.toLong(), baseType(local))
+
+    repeat(2) { settle { MediaOutbox.Landed(true, null) } }
+    assertEquals(
+      "two answers are not enough - the third is what makes it failed",
+      MessageTypes.BASE_SENDING_TYPE.toLong(),
+      baseType(local)
+    )
+
+    settle { MediaOutbox.Landed(true, null) }
+    assertEquals(
+      "after three answers without a media key the row must be failed, so the bubble offers the retry",
+      MessageTypes.BASE_SENT_FAILED_TYPE.toLong(),
+      baseType(local)
+    )
+  }
+
+  @Test
+  fun `an answer with a key makes the row sent`() {
+    val local = insertUnconfirmed(9002L)
+    settle { MediaOutbox.Landed(true, "m/landed.png") }
+    assertEquals(
+      "the worker holds a key, so the send is confirmed and the row is sent",
+      MessageTypes.BASE_SENT_TYPE.toLong(),
+      baseType(local)
+    )
+  }
+
+  @Test
+  fun `a read that did not complete never counts as a miss`() {
+    val local = insertUnconfirmed(9003L)
+    repeat(6) { settle { MediaOutbox.Landed(false, null) } }
+    assertEquals(
+      "six silent reads are not six misses - an offline phone must not fail a message that is fine",
+      MessageTypes.BASE_SENDING_TYPE.toLong(),
+      baseType(local)
+    )
+
+    /* and the count starts from where it was: two real answers after the silence are still not three */
+    repeat(2) { settle { MediaOutbox.Landed(true, null) } }
+    assertEquals(
+      "the silence did not pre-spend the answers",
+      MessageTypes.BASE_SENDING_TYPE.toLong(),
+      baseType(local)
+    )
+  }
+}

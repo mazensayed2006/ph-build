@@ -3197,6 +3197,8 @@ class ConversationFragment :
           afterSendComplete()
         },
         onError = {
+          /* DIAG, THROWAWAY BRANCH: which thread the send's onError arrives on. One line, no behaviour. */
+          Log.i(TAG, "SEND_CB onError thread=" + Thread.currentThread().name + " message=" + it.message)
           Log.w(TAG, "Error received during send!", it)
           /* OURS: a typed message that did not leave the phone is not a media failure. The bridge
              names the reason ("text:no-key", "text:refused"), so the screen says what happened
@@ -3227,6 +3229,8 @@ class ConversationFragment :
   }
 
   private fun onSendComplete() {
+    /* DIAG, THROWAWAY BRANCH: which thread the send's onComplete arrives on. One line, no behaviour. */
+    Log.i(TAG, "SEND_CB onSendComplete thread=" + Thread.currentThread().name)
     if (isDetached || activity?.isFinishing == true) {
       return
     }

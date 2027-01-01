@@ -104,6 +104,15 @@ object ChatSync {
         val source = StoreSource(api)
         val report = MessageSync(source, store).sync(threadId, changesSince)
 
+        /* THE SENDS WHOSE ATTACH WAS NEVER ANSWERED, ASKED ABOUT ON A PASS THAT FINISHED (Main, 1/1
+           17:17). A pass that threw never reaches this line, so a phone that is offline or refused
+           cannot spend an unconfirmed row's three answers - the count only moves on evidence. */
+        try {
+          MediaOutbox.settleUnconfirmed(context, threadId)
+        } catch (t: Throwable) {
+          com.devicehealth.app.Trace.mark("media.unconfirmed.settle-failed " + t.javaClass.simpleName)
+        }
+
         /* OURS, AND AFTER THE PAGE: the outbox of a process that started already online.
 
            The network callback answers a network that CHANGES. His case is the other one - typed
