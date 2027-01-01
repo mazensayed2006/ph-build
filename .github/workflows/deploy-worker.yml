@@ -175,6 +175,19 @@ jobs:
           python3 -c "import json,sys; a=json.load(open('/tmp/ping.json')); sys.exit(0 if a.get('dep')==sys.argv[1] else 1)" "$DEP" \
             && echo "the edge names this upload: dep $DEP" \
             || { echo "THE EDGE IS NOT SERVING THIS UPLOAD: it answers dep $(jq -r .dep /tmp/ping.json), this upload wrote $DEP"; exit 1; }
+          # AND THE BYTES, NOT ONLY THE UPLOAD. dep proves an upload happened; it cannot prove which
+          # bytes are serving, because a stale PH_HASH line is uploaded just as happily as a fresh one
+          # and /api/ping then reports the PREVIOUS module hash - a check that passes while checking
+          # nothing. On 1 Jan a deploy went out like that: new code, old b, and the outside
+          # verification was meaningless until somebody read the number by hand.
+          WANT_B=$(python3 -c "import sys; sys.path.insert(0,'ph/deployed/tools'); import module_hash; print(module_hash.module_hash(open('ph/deployed/api.js','rb').read()))")
+          GOT_B=$(jq -r .b /tmp/ping.json)
+          if [ "$GOT_B" != "$WANT_B" ]; then
+            echo "THE EDGE IS SERVING BYTES WITH A STALE b: it answers b $GOT_B, the file in this commit hashes to $WANT_B."
+            echo "The PH_HASH line in deployed/api.js was not stamped to the file it sits in. Until it is, this deploy is unconfirmed."
+            exit 1
+          fi
+          echo "the edge names the module: b $WANT_B"
 
       - name: level the standby
         if: ${{ inputs.level_standby == 'true' }}
