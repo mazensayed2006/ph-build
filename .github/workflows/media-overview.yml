@@ -119,6 +119,49 @@ jobs:
           OUT: media-artifacts
         run: bash ci/media-overview.sh
 
+      # THE STORE-SEEDED QUESTION (the media track's script, via Main, 1/1). The step above seeds by
+      # picking a picture in the composer, and a CI account is a throwaway with no peer: no
+      # conversation, no composer, `SEED=failed:no-attach-control`. This one writes the four rows the
+      # app itself would have written - recipient, thread, message, attachment - into the app's own
+      # store and opens the same screen. The app is not touched, and nothing here is on the release
+      # path: it is a CI script that installs the shipped build and reads what it draws.
+      #
+      # EMULATOR ONLY, BY THE SCRIPT'S OWN GATE: ci/seed-media.sh refuses unless ro.kernel.qemu is 1,
+      # and there is no variable that turns that off. No bypass is added here.
+      - name: the media overview, seeded from the store
+        env:
+          PH_CI_USER: ${{ secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+          APK: ${{ github.workspace }}/apk/final.apk
+          OUT: media-seed-artifacts
+        run: |
+          set -uo pipefail
+          # SAID OUT LOUD IN THE LOG, because a green here is easy to over-read: this is the READ
+          # path. Picking a picture in the composer and uploading it is still unproven until a build
+          # with the attach diagnostics runs on his phone.
+          echo "READ PATH ONLY: the media overview's query over real rows, drawn by the real screen."
+          echo "NOT PROVEN HERE: the attach path (pick a picture in the composer and upload it), which stays unproven until 1.4.38 (167) runs on his phone."
+          bash ci/seed-media.sh 2>&1 | tee /tmp/seed-media.log
+          exit "${PIPESTATUS[0]}"
+
+      # THE ANSWER IS THE SCREEN, NOT THE SCRIPT'S EXIT CODE (Main, 1/1). Green means all four at
+      # once: the page is in front, its title is on it, the empty line is not, and rows is above zero.
+      # ci/seed-media.sh already exits 1 unless they hold; this reads the number back, so a log that
+      # says rows=0 can never be a green run.
+      - name: the screen listed media, or this run is red
+        if: always()
+        run: |
+          set -uo pipefail
+          LINE=$(grep -E '^SCREEN=listing rows=[0-9]+$' /tmp/seed-media.log 2>/dev/null | tail -1 || true)
+          if [ -z "$LINE" ]; then
+            echo "::error::the media overview did not list media - no 'SCREEN=listing rows=<n>' line"
+            grep -E '^(SEED|SCREEN)=|in_front=|empty_line=' /tmp/seed-media.log 2>/dev/null | tail -10 || true
+            exit 1
+          fi
+          N=${LINE##*rows=}
+          if [ "$N" -le 0 ]; then echo "::error::rows=$N is not above zero"; exit 1; fi
+          echo "$LINE"
+
       - name: Keep the screen and the dumps
         if: always()
         uses: actions/upload-artifact@v4
@@ -126,5 +169,7 @@ jobs:
           name: media-overview-artifacts
           path: |
             media-artifacts
+            media-seed-artifacts
+            /tmp/seed-media.log
             /tmp/emulator.log
           if-no-files-found: warn
