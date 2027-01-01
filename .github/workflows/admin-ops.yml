@@ -55,6 +55,10 @@ on:
         description: 'ci-cleanup: type owner-approved to actually delete; anything else keeps it a dry run'
         required: false
         default: ''
+      keep:
+        description: 'ci-cleanup: ids never to delete, comma separated'
+        required: false
+        default: ''
       sha:
         description: 'commit: sha256 of that build'
         required: false
@@ -100,15 +104,16 @@ jobs:
           ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
           INCLUDE: ${{ inputs.include }}
           EXECUTE: ${{ inputs.execute }}
+          KEEP: ${{ inputs.keep }}
         run: |
           set -uo pipefail
           DRY=1
           if [ "${EXECUTE:-}" = "owner-approved" ]; then DRY=0; fi
-          echo "patterns: ${INCLUDE:-ci}  dry: $DRY"
+          echo "patterns: ${INCLUDE:-ci}  dry: $DRY  keep: ${KEEP:-none}"
           CODE=$(curl -sS -o /tmp/cic.json -w '%{http_code}' -X POST -H "x-key: $ADMIN_KEY" -H 'content-type: application/json' \
-            -d "{\"dry\":$DRY,\"include\":\"${INCLUDE:-ci}\"}" "$BASE/api/admin/ci-cleanup")
+            -d "{\"dry\":$DRY,\"include\":\"${INCLUDE:-ci}\",\"keep\":\"${KEEP:-}\"}" "$BASE/api/admin/ci-cleanup")
           echo "POST /api/admin/ci-cleanup -> HTTP $CODE"
-          jq -c '{ok,dry,patterns,before,after,cap,deleteCount,deleted}' /tmp/cic.json
+          jq -c '{ok,dry,patterns,keep,before,after,afterProjected,cap,deleteCount,deleted}' /tmp/cic.json
           echo "would delete:"
           jq -c '.wouldDelete[]?' /tmp/cic.json
           echo "skipped:"
