@@ -111,14 +111,15 @@ jobs:
           adb -s emulator-5554 shell settings put global window_animation_scale 0.0 || true
           adb -s emulator-5554 shell input keyevent 82 || true
 
-      - name: The media question
-        env:
-          PH_CI_USER: ${{ secrets.PH_CI_USER }}
-          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
-          APK: ${{ github.workspace }}/apk/final.apk
-          OUT: media-artifacts
-        run: bash ci/media-overview.sh
-
+      # THE COMPOSER-SEEDED STEP IS GONE FROM THIS WORKFLOW, AND IT IS NOT A LOST CHECK.
+      #
+      # ci/media-overview.sh seeds by opening the chat and picking a picture in the composer. A CI
+      # account is a throwaway with no peer: no conversation opens, there is no composer, and the step
+      # ends at SEED=failed:no-attach-control every single time - it cannot pass on this runner, so
+      # leaving it here made the run red no matter what the screen did, and the screen is the answer
+      # (Main, 1/1 13:37: the confirmation is SCREEN=listing rows=<n> with n > 0, or the run is red).
+      # The script stays in the tree untouched for the day a paired emulator makes it possible.
+      #
       # THE STORE-SEEDED QUESTION (the media track's script, via Main, 1/1). The step above seeds by
       # picking a picture in the composer, and a CI account is a throwaway with no peer: no
       # conversation, no composer, `SEED=failed:no-attach-control`. This one writes the four rows the
