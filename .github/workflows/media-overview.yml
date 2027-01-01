@@ -133,6 +133,10 @@ jobs:
         env:
           PH_CI_USER: ${{ secrets.PH_CI_USER }}
           PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+          # FOR THE WAY OUT: the trap in ci/seed-media.sh hands back the ids this run registered, and
+          # the route wants the admin key. Absent, the cleanup says so in one line and the proof keeps
+          # its own verdict.
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
           APK: ${{ github.workspace }}/apk/final.apk
           OUT: media-seed-artifacts
         run: |

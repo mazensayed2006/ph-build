@@ -110,6 +110,12 @@ step "2. install and sign in"
 # account, after the emulator and the stub had both come up).
 # shellcheck source=ci-account.sh
 . "$HERE/ci-account.sh"
+
+# TAKE BACK WHAT THIS RUN MADE (Main, 1/1 13:56). ci_account records the id of every account it
+# registers; this hands exactly those ids back to POST /api/admin/ci-cleanup on the way out, whether
+# the proof passed or failed. rc is captured first so a cleanup that cannot reach the route never
+# turns a green proof red - the cleanup prints its own line and the verdict stays the proof's.
+trap 'rc=$?; ci_cleanup_registered || true; exit $rc' EXIT
 ci_account || { echo "FAIL no account could sign in over HTTP"; exit 1; }
 # THE INSTALL SPEAKS AND RETRIES. RUN 52818465186: the CA landed in the APEX for the first time, the
 # framework restarted, and the very next line said "FAIL the APK did not install" with the installer's

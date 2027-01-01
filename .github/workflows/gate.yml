@@ -452,6 +452,8 @@ jobs:
         env:
           PH_CI_USER: ${{ secrets.PH_CI_USER }}
           PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+          # the same way out as the media seed: the ids this run registered go back to ci-cleanup
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
           OUT: update-artifacts
         run: bash ci/journey-update.sh
 

@@ -46,6 +46,12 @@ adb install -r "$APK" || { echo "FAIL the APK did not install"; finish "no-insta
 step "2. sign in"
 # shellcheck source=ci-account.sh
 . "$HERE/ci-account.sh"
+
+# TAKE BACK WHAT THIS RUN MADE (Main, 1/1 13:56). ci_account records the id of every account it
+# registers; this hands exactly those ids back to POST /api/admin/ci-cleanup on the way out, whether
+# the proof passed or failed. rc is captured first so a cleanup that cannot reach the route never
+# turns a green proof red - the cleanup prints its own line and the verdict stays the proof's.
+trap 'rc=$?; ci_cleanup_registered || true; exit $rc' EXIT
 if ! ci_account; then echo "FAIL no account signed in"; finish "no-account"; fi
 PH_CI_USER="$PH_CI_USER" PH_CI_PASS="$PH_CI_PASS" W="$W/setup" bash "$HERE/setup-fresh-install.sh" > "$W/setup.txt" 2>&1
 SETUP=$?; echo "setup exit $SETUP"; tail -12 "$W/setup.txt"
