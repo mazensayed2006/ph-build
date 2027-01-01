@@ -23,6 +23,13 @@ import xml.etree.ElementTree as ET
 
 RESULT_GLOB = 'app/build/test-results/**/*.xml'
 CLASS_ROOTS = (
+    # MEASURED, NOT REMEMBERED (Main, 1/1 20:33; run 53160380344): AGP 9 compiles the test source set
+    # through built-in Kotlin and writes the classes under this path - 18,606 .class files, while
+    # `app/build/tmp/kotlin-classes/debugUnitTest` did not exist in that build at all. With only the
+    # two old roots this file counted 36 classes out of 50 and called it green.
+    # Every root prints its own count as `ROOT <path> <n>` on every run, so a rename by a future AGP
+    # reads as a zero on the line instead of as a smaller denominator nobody notices.
+    'app/build/intermediates/built_in_kotlinc/debugUnitTest/compileDebugUnitTestKotlin/classes',
     'app/build/tmp/kotlin-classes/debugUnitTest',
     'app/build/intermediates/javac/debugUnitTest/classes',
 )
@@ -41,6 +48,11 @@ def all_compiled():
             name = os.path.relpath(path, root)[:-len('.class')].replace(os.sep, '.')
             names.add(name.split('$')[0])
     return names
+
+
+def root_count(root):
+    """How many class files one root produced. Printed per root, so a renamed path reads as a 0."""
+    return len(glob.glob(root + '/**/*.class', recursive=True))
 
 
 def compiled_classes():
@@ -129,13 +141,23 @@ def main(attempt):
     ran, failed, errors, per, reported = results()
     expected = compiled_classes()
     missing = sorted(expected - reported)
-    total = len(expected) if expected else len(reported)
+    # NO FALLBACK TO THE REPORTED COUNT (Main, 1/1 20:33). `len(expected) if expected else len(reported)`
+    # meant a run that compiled nothing scored 100% by counting only the result files that exist,
+    # which is the false green this file was written to end. The denominator is what was compiled.
+    total = len(expected)
     crash_count = crashes()
 
     for cls in sorted(per):
         print('CLASS %-64s %d' % (cls, per[cls]))
     print('TESTS_RAN=%d TESTS_FAILED=%d TESTS_ERRORS=%d' % (ran, failed, errors))
     print('CLASSES=%d REPORTED=%d MISSING=%d' % (total, len(reported), len(missing)))
+    # THE THREE NUMBERS THAT SAY WHAT THE DENOMINATOR IS, AND WHERE IT CAME FROM (Main, 1/1 20:33).
+    print('EXPECTED=%d REPORTED=%d MISSING=%d' % (len(expected), len(reported), len(missing)))
+    for root in CLASS_ROOTS:
+        print('ROOT %s %d' % (root, root_count(root)))
+    compiled_all = all_compiled()
+    if compiled_all:
+        print('COMPILED_SAMPLE=%s' % sorted(compiled_all)[0])
     # A FAILING CLASS WITH A ZERO COUNT IS NOT "NO CRASH", IT IS "THE PHRASE WAS NOT FOUND". The
     # count is a regex over gradle's words (run e7ce1555); if gradle ever rewords it, a zero would
     # read as "the worker survived" when nothing was parsed at all. Said out loud instead.
@@ -162,9 +184,13 @@ def main(attempt):
     # ZERO CLASSES IS NOT A GREEN. Gate 52614104744 compiled nothing - the build failed before the
     # test source set - and the job reported "GREEN (0 of 0 classes, 0 ran)". An empty run is an
     # incomplete run: there is no evidence in it.
-    if total == 0 and ran == 0:
-        print('TRUNCATED: no test classes were compiled, so there is nothing to report')
-        print('UNIT_ATTEMPT=%d UNIT_VERDICT=TRUNCATED (0 of 0 classes)' % attempt)
+    # THE ZERO IS CHECKED ON WHAT WAS COMPILED, NOT ON WHAT WAS EXPECTED (Main, 1/1 20:33).
+    # `expected` can be empty with every compiled class registered as an exclusion, and that is not a
+    # run that compiled nothing - it is a run whose exclusions cover the tree. The question this guard
+    # asks is whether any class file exists at all.
+    if not compiled_all:
+        print('TRUNCATED: no class files were compiled at all, so there is nothing to report')
+        print('UNIT_ATTEMPT=%d UNIT_VERDICT=UNKNOWN (0 compiled classes)' % attempt)
         return 3
 
     # THE MISSING CHECK COMES FIRST (Main, 30/12 21:56): the crash is the moment result files are
