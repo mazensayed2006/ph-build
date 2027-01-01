@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store | parity | parity2 | envtable | ci-cleanup'
+        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store | parity | parity2 | envtable | ci-cleanup | usage'
         required: true
         default: 'list'
         type: choice
@@ -28,6 +28,7 @@ on:
           - parity2
           - envtable
           - ci-cleanup
+          - usage
           - commit
           - devices
           - diag
@@ -118,6 +119,19 @@ jobs:
           jq -c '.wouldDelete[]?' /tmp/cic.json
           echo "skipped:"
           jq -c '.skipped[]?' /tmp/cic.json
+          [ "$CODE" = "200" ] || exit 1
+
+      # THE LEDGER ROW, READ ONLY. Requests, statements, rows read and rows written for the day, and
+      # when the row was last written - the numbers /api/ping only summarises. Nothing is written.
+      - name: usage
+        if: ${{ inputs.mode == 'usage' }}
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+        run: |
+          set -uo pipefail
+          CODE=$(curl -sS -o /tmp/usage.json -w '%{http_code}' -H "x-key: $ADMIN_KEY" "$BASE/api/admin/usage")
+          echo "GET /api/admin/usage -> HTTP $CODE"
+          jq -c . /tmp/usage.json
           [ "$CODE" = "200" ] || exit 1
 
       - name: commit
