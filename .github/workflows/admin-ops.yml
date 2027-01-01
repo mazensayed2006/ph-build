@@ -151,7 +151,7 @@ jobs:
             U="$BASE/api/errors?limit=100"
             [ -n "$before" ] && U="$U&before_id=$before"
             curl -sS -o /tmp/pg2.json -H "x-key: $DIAG_KEY" "$U"
-            jq -r --arg n "${NEEDLE:-chat.open}" '.rows[] | select((.raw|tostring)|test($n)) | "id=\(.id) ver=\(.app_version) dev=\(.device) raw=\((.raw|tostring)[0:2000])"' /tmp/pg2.json
+            jq -r --arg n "${NEEDLE:-chat.open}" '.rows[] | select((.raw|tostring)|test($n)) | "id=\(.id) ver=\(.app_version) dev=\(.device) :: \((.raw|tostring)|[scan("chat\\.open[^;|]{0,60}"), scan("nav\\.chat[^;|]{0,60}")]|join(" | "))"' /tmp/pg2.json
             before=$(jq -r '.next_before_id // empty' /tmp/pg2.json)
             [ -z "$before" ] && break
           done
