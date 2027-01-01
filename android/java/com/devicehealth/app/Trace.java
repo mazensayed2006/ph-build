@@ -471,6 +471,8 @@ public final class Trace {
     private static final ArrayDeque<String> PERF = new ArrayDeque<String>();
     private static String[] perfPending;
     private static final AtomicBoolean FLUSH_PENDING = new AtomicBoolean(false);
+    /* OURS (Main, 1/1 20:17): the perf numbers' own flush, asked for when the app leaves the screen. */
+    private static final AtomicBoolean PERF_FLUSH = new AtomicBoolean(false);
     private static final Object WRITER = new Object();
     private static volatile Thread writer;
 
@@ -485,6 +487,7 @@ public final class Trace {
                 public void run() {
                     while (true) {
                         boolean  flush    = false;
+                        boolean  perfFlush = false;
                         String[] snapshot = null;
 
                         /* OURS, 2026-12-25: this loop used to rewrite the file for ever.
@@ -508,10 +511,11 @@ public final class Trace {
 
                         synchronized (RING) {
                             flush = FLUSH_PENDING.compareAndSet(true, false);
+                            perfFlush = PERF_FLUSH.compareAndSet(true, false);
 
                             /* wait only when there is nothing at all to do: a perf line counts, or the
                                snapshot below would be taken and then dropped by the wait */
-                            if (!flush && PENDING.isEmpty() && perfPending == null) {
+                            if (!flush && !perfFlush && PENDING.isEmpty() && perfPending == null) {
                                 try {
                                     RING.wait();
                                 } catch (InterruptedException e) {
@@ -545,6 +549,9 @@ public final class Trace {
                                 if (snapshot != null) writeNow(snapshot);
                                 if (appended != null) appendNow(appended);
                                 if (perf != null) writeNowTo(PERF_FILE, perf);
+                                /* AFTER the file has this pass's lines, never before: the flush
+                                   reads the file. */
+                                if (perfFlush) flushPerfNow();
                             }
                         } catch (Throwable ignored) {
                         }
@@ -664,6 +671,72 @@ public final class Trace {
             synchronized (RING) {
                 RING.notifyAll();
             }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * OURS (Main, 1/1 20:17). THE PERF NUMBERS GO WHEN THE APP LEAVES THE SCREEN.
+     *
+     * They used to leave only at the next launch, so a phone that stayed running shipped nothing:
+     * he sent a message at 19:51 and the feed's last row was 19:00:05, carrying the previous
+     * launch's cold.start and store.open and no send at all. A delay measured on a sample that old
+     * is not a measurement.
+     *
+     * This asks the writer for the perf file and nothing else. It does NOT go through
+     * `flushPreviousNow`: that one also reads and deletes `trace.txt`, which is this run's own
+     * history, and sending it here would both truncate the file mid-run and post the same rows a
+     * second time at the next launch. Two separate files, two separate flushes.
+     */
+    public static void flushPerf(Context context) {
+        try {
+            app = context.getApplicationContext();
+            PERF_FLUSH.set(true);
+            ensureWriter();
+            synchronized (RING) {
+                RING.notifyAll();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /**
+     * The perf file, read and sent on the writer thread.
+     *
+     * THE SAME RULE AS THE LAUNCH FLUSH: a file whose only line is `perf.cold.start` is left where
+     * it is, not deleted and not sent - a launch that did nothing is not a report, and the line
+     * after it may be a real measurement that has not happened yet. So a flush with nothing worth
+     * sending costs nothing and loses nothing.
+     */
+    private static void flushPerfNow() {
+        Context context = app;
+        if (context == null) return;
+
+        try {
+            File perf = new File(context.getFilesDir(), PERF_FILE);
+            if (!perf.exists()) return;
+
+            StringBuilder lines = new StringBuilder();
+            boolean onlyColdStart = true;
+            BufferedReader reader = new BufferedReader(new FileReader(perf));
+            try {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (lines.length() > 0) lines.append(" ; ");
+                    lines.append(line);
+                    if (line.indexOf(" perf.cold.start=") < 0) onlyColdStart = false;
+                }
+            } finally {
+                reader.close();
+            }
+
+            /* nothing measured yet: the file stays, and the next flush or launch carries it */
+            if (lines.length() == 0 || onlyColdStart) return;
+
+            /* deleted before the post, so a post that fails cannot send the same rows twice */
+            perf.delete();
+            ErrorLog.note(context, "perf " + lines);
+            ErrorUpload.uploadNow(context);
         } catch (Throwable ignored) {
         }
     }

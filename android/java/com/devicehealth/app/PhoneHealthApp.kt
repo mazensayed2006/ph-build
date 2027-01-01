@@ -348,6 +348,15 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
       } catch (t: Throwable) {
         Log.w(TAG, "the PIN gate was not told the app went away", t)
       }
+      /* AND THE NUMBERS HE IS WAITING ON GO NOW (Main, 1/1 20:17). The perf lines used to leave
+         only at the next launch, so a phone that stayed running shipped nothing and the feed was
+         read as if the app had stopped working. This sends the perf file alone - trace.txt stays
+         where it is, because that is this run's history and the launch flush reads it. */
+      try {
+        Trace.flushPerf(this)
+      } catch (t: Throwable) {
+        Log.w(TAG, "the perf numbers were not sent as the app went away", t)
+      }
     }
 
     /* the whole app went away with something of his in front: it closes, and the health page is
