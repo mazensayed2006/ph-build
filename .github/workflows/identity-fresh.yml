@@ -1,0 +1,117 @@
+name: identity on a clean install (one phone)
+
+# DOES THE APP HOLD AN IDENTITY ON A CLEAN INSTALL? (Main, 1/1 15:48.) The phone is wiped, the
+# account signs in from the start, and the answer is read from three places that can each be wrong
+# alone: the phone's own trace (a key publish and an identity.jwk mark after the sign-in), the
+# worker's /api/keys (the server's copy of what the phone published), and the bridge's
+# /v1/identity/session (link.state and account.aci, the nested fields - not the top-level `.state`
+# that made the avatar run read as "no identity").
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'source sha; the -x86_64 gate release of it is opened (suffix optional)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  one-device:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      # THE SHA, BEFORE ANYTHING EXPENSIVE: a short sha used to cost the emulator image, the boot and
+      # two and a half minutes before the run died on a 404. This fails in seconds, or resolves the
+      # short form against this repo's own release tags.
+      - name: the sha, before anything expensive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIVEN: ${{ inputs.sha }}
+        run: bash ci/sha-guard.sh "$GIVEN"
+
+      - name: KVM for the emulator
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Android SDK and emulator cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/android-sdk
+            ~/.android/avd
+          key: emu-${{ runner.os }}-cmdline-17093898-api34-googleapis-x86_64
+
+      - name: Android SDK and the emulator image
+        run: |
+          set -euo pipefail
+          SDK="$HOME/android-sdk"
+          mkdir -p "$SDK/cmdline-tools"
+          if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fsSL -o /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+            unzip -q /tmp/tools.zip -d /tmp/cmdline
+            mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo "PATH=$SDK/platform-tools:$SDK/emulator:$PATH" >> "$GITHUB_ENV"
+
+      - name: boot the emulator
+        run: |
+          set -euo pipefail
+          SDK=$HOME/android-sdk
+          if [ ! -f "$HOME/.android/avd/ph1.avd/config.ini" ]; then
+            echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n ph1 -k "system-images;android-34;google_apis;x86_64" -d pixel_6
+          fi
+          nohup "$SDK/emulator/emulator" -avd ph1 -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim -memory 4096 -cores 2 > /tmp/emu.log 2>&1 &
+          booted() { adb -s "$1" wait-for-device; for i in $(seq 1 90); do [ "$(adb -s "$1" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break; sleep 2; done; adb -s "$1" shell input keyevent 82 >/dev/null 2>&1 || true; adb -s "$1" shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true; adb -s "$1" shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true; adb -s "$1" shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true; sleep 45; adb -s "$1" shell input keyevent 3 >/dev/null 2>&1 || true; sleep 5; }
+          booted emulator-5554
+          adb devices
+
+      - name: fetch the apk from its release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          SHA="${PH_SHA:?the sha guard did not run, so there is no release to open}"
+          # checked and resolved before the emulator was touched: ci/sha-guard.sh, first step.
+          case "$SHA" in
+            *-x86_64) TAG="apk-$SHA" ;;
+            *)        TAG="apk-$SHA-x86_64" ;;
+          esac
+          echo "release: $TAG"
+          mkdir -p /tmp/shots
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "*.apk" --dir /tmp/shots
+          ls -l /tmp/shots
+
+      - name: wipe, sign in from the start, and read the identity
+        env:
+          PH_CI_USER: ${{ secrets.PH_CI_USER }}
+          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+          PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
+          PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
+        run: bash ci/identity-fresh.sh
+
+      - name: keep the screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: identity-fresh
+          path: |
+            /tmp/shots/*.png
+            /tmp/shots/*.txt
+            /tmp/shots/*.xml
+          if-no-files-found: warn
