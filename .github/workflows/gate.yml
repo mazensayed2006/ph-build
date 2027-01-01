@@ -645,6 +645,10 @@ jobs:
           # the version is a function of the app's history, and that history is in the app
           # repository: the same token the tree-sync job reads it with
           PH_APP_TOKEN: ${{ secrets.PH_APP_TOKEN }}
+          # A BUILD THAT WILL NOT PUBLISH MAY REUSE THE BASE TAG'S OWN NUMBER, because it is that
+          # source. A build that will publish may not, and says so with the same words it always
+          # did. The number only has to be new when it is about to be published.
+          PH_PUBLISH: ${{ inputs.publish == true && '1' || '0' }}
         run: |
           set -uo pipefail
           bash ci/build-release.sh || { echo "=== BUILD-FAIL ==="; cat /tmp/BUILD-FAIL || true; echo "=== last 200 log lines ==="; tail -n 200 /tmp/build.log || true; exit 1; }
@@ -704,6 +708,27 @@ jobs:
               --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --title "$TITLE" \
               --notes "$NOTES"
+          fi
+
+      # NOTHING IS PUBLISHED ON A REUSED NUMBER (Main, 1/1 12:48). The build step already refuses
+      # this for a publishing build, and this asserts it again where it matters - in front of the
+      # step that writes to the worker, reading the record the build left behind rather than a log
+      # line. A publish whose number is not above the base is a build the phone cannot tell apart
+      # from the one it already has.
+      - name: a publishing build carries a number above the base
+        if: matrix.abi == 'arm64-v8a' && github.event_name == 'workflow_dispatch' && inputs.publish == true
+        run: |
+          set -euo pipefail
+          [ -f /tmp/version-record.env ] || { echo "::error::no version record; the build step did not run"; exit 1; }
+          . /tmp/version-record.env
+          echo "version record: CODE=$CODE NAME=$NAME BASE=$BASE_NAME($BASE_CODE) REUSED=$REUSED PUBLISH=$PUBLISH"
+          if [ "${REUSED:-0}" = "1" ] || [ "$CODE" -le "$BASE_CODE" ]; then
+            echo "::error::this run publishes and its number ($CODE) is not above the base ($BASE_CODE) - refusing to publish"
+            exit 1
+          fi
+          if [ "${PUBLISH:-0}" != "1" ]; then
+            echo "::error::the build was made as a non-publishing build; this run cannot publish it"
+            exit 1
           fi
 
       # OURS: the app's Updates row has to be able to find the build that was just delivered. This

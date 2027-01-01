@@ -350,18 +350,42 @@ print('.'.join(str(x) for x in base))
 PYNAME
 ) || { echo "version: FAILED - the base name $BASE_NAME is not a dotted number"; exit 1; }
 
+# THE NUMBER ONLY HAS TO BE NEW WHEN IT IS PUBLISHED (Main, 1/1 12:48).
+#
+# The rule was absolute: the source the base tag names has nothing new to be numbered, so it fails.
+# That is right for a publish and wrong for a gate. A harness-only change carries the SAME app source
+# - that is the point of it, and a proof is worth nothing on a tree the phone does not run - so the
+# gate could never be green on a shipped sha: 53125752676 died here on `167 is not above the base 167`
+# and its journey-update job never ran.
+#
+# So the refusal stays, on the publish path, with the same words. A build that will not publish
+# reuses the base's number because it is the base's source, prints that it did, and makes no tag, no
+# commit and no upload - it cannot, none of those steps run without inputs.publish.
+REUSED=0
 if [ "$NEXT_CODE" -le "$BASE_CODE" ]; then
-  echo "version: FAILED - $SRC is $DELTA commits from $BASE_SHA, so the number is $NEXT_CODE, which is not above the base $BASE_NAME ($BASE_CODE)"
-  exit 1
-fi
-python3 - "$NEXT_NAME" "$BASE_NAME" <<'PYNAME' || { echo "version: FAILED - the computed name $NEXT_NAME is not above the base $BASE_NAME"; exit 1; }
+  if [ "${PH_PUBLISH:-0}" = "1" ]; then
+    echo "version: FAILED - $SRC is $DELTA commits from $BASE_SHA, so the number is $NEXT_CODE, which is not above the base $BASE_NAME ($BASE_CODE)"
+    exit 1
+  fi
+  REUSED=1
+  echo "NON-PUBLISH BUILD - version $BASE_NAME ($BASE_CODE) reused for the same source sha, nothing published"
+  echo "version: $BASE_NAME ($BASE_CODE) is the base tag's own source ($SRC); reusing the number for a build that does not publish"
+  NEXT_CODE=$BASE_CODE
+  NEXT_NAME=$BASE_NAME
+else
+  python3 - "$NEXT_NAME" "$BASE_NAME" <<'PYNAME' || { echo "version: FAILED - the computed name $NEXT_NAME is not above the base $BASE_NAME"; exit 1; }
 import sys
 a = tuple(int(x) for x in sys.argv[1].split('.'))
 b = tuple(int(x) for x in sys.argv[2].split('.'))
 raise SystemExit(0 if a > b else 1)
 PYNAME
+fi
 
 printf 'VERSION_CODE=%s\nVERSION_NAME=%s\n' "$NEXT_CODE" "$NEXT_NAME" > "$REPO/android/version.properties"
+# THE RECORD THE PUBLISH STEP READS BACK. A publishing build must carry a number above the base, and
+# that assertion has to be made before anything is published - not inferred from a log line.
+printf 'CODE=%s\nNAME=%s\nBASE_CODE=%s\nBASE_NAME=%s\nREUSED=%s\nPUBLISH=%s\n' \
+  "$NEXT_CODE" "$NEXT_NAME" "$BASE_CODE" "$BASE_NAME" "$REUSED" "${PH_PUBLISH:-0}" > /tmp/version-record.env
 echo "version: $NEXT_NAME ($NEXT_CODE) - $SRC is $DELTA commits from $BASE_SHA, the base is $BASE_NAME ($BASE_CODE)"
 
 # --- the build ---------------------------------------------------------------
