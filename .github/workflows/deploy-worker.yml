@@ -104,7 +104,15 @@ jobs:
           # part's own filename, so a copy called upload-api.js is refused with "No such module: api.js"
           # and nothing is deployed. A directory per upload keeps the name the metadata asks for.
           mkdir -p /tmp/upload
-          python3 -c "import sys;sys.path.insert(0,'ph/deployed/tools');import module_hash;open('/tmp/upload/api.js','wb').write(module_hash.with_dep(open('ph/deployed/api.js','rb').read(), sys.argv[1]))" "$DEP"
+          # AND THE HASH, WRITTEN INTO THE BYTES THAT GO UP (1 Jan). PH_HASH used to be a number a
+          # person wrote into the file and remembered to re-stamp. It was forgotten on 1 Jan: new code
+          # went out carrying the previous module hash, /api/ping answered the old b, and the check
+          # that everything downstream relies on was answering about a file nobody was serving. The
+          # hash is computed over the module with this one line blanked, so writing it here cannot
+          # change it: the uploaded copy carries its own true hash by construction, and the repo file
+          # is still untouched.
+          python3 -c "import sys;sys.path.insert(0,'ph/deployed/tools');import module_hash;d=open('ph/deployed/api.js','rb').read();h=module_hash.module_hash(d);open('/tmp/upload/api.js','wb').write(module_hash.with_dep(module_hash.with_hash(d,h),sys.argv[1]));print('b for this upload:',h)" "$DEP"
+          echo "the repo file's PH_HASH line is not what went up: the upload carries the hash of its own bytes"
           echo "the repo file is untouched: $(git -C ph status --porcelain -- deployed/api.js | wc -l) changes"
           CODE=$(curl -sS -o /tmp/upload.json -w '%{http_code}' -X PUT \
             -H "Authorization: Bearer $CF" \
