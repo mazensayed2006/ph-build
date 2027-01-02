@@ -201,6 +201,22 @@ def crash_context(lines=60):
               'log disagree')
         return
     first = at[0]
+    # THE DEATH IS BEFORE THE SUMMARY (Main, 2/1). The phrase this file looks for is Gradle's
+    # post-mortem; the reason the JVM died is the last thing the test wrote, which is earlier and
+    # was never printed - two runs reported CRASH_UNEXPLAINED with a context full of compiler
+    # warnings and no exception at all. So the tail before the phrase is printed in full, and so is
+    # the last stderr block the test JVM produced.
+    print('CRASH_TAIL (the last 80 lines before the process was declared dead, line %d):' % (first + 1))
+    for line in text[max(0, first - 80):first]:
+        print('  | ' + line)
+    errs = [i for i, line in enumerate(text[:first]) if 'STANDARD_ERROR' in line]
+    if errs:
+        start = errs[-1]
+        print('CRASH_STDERR (the last stderr block the test JVM wrote, line %d):' % (start + 1))
+        for line in text[start:min(first, start + 60)]:
+            print('  | ' + line)
+    else:
+        print('CRASH_STDERR: the test JVM wrote no stderr block before it died')
     print('CRASH_CONTEXT (from line %d of the gradle log):' % (first + 1))
     for line in text[max(0, first - lines // 2): first + lines // 2]:
         print('  | ' + line)
