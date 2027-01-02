@@ -203,6 +203,23 @@ adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/.NativeHealthActivit
 for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
 sleep 4; dump door-chat
 if has door-chat "isn't responding"; then adb shell input keyevent 4; sleep 2; dump door-chat; fi
+# THE REPRO ITSELF, IN THE PLACE HE DOES IT (Mazen: tap a video in the conversation, the app closes).
+# The video that just arrived is on this screen - the dump shows its caption and its Play control - so the
+# memory is read before and after the tap, and whether the app is still alive afterwards is printed with it.
+MEM_BEFORE_VIDEO=$(MEM_PSS)
+VTAP=$(python3 "$HERE/ui.py" find "$W/door-chat.xml" 'Play video|seed video' 2>/dev/null || true)
+if [ -n "$VTAP" ] && [ "$VTAP" != "MISS" ]; then
+  adb shell input tap $VTAP; echo "VIDEO_TAP=$VTAP"
+  sleep 12
+  MEM_AFTER_VIDEO=$(MEM_PSS)
+  ALIVE=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
+  echo "MEM_BEFORE_VIDEO=${MEM_BEFORE_VIDEO:-unknown} KB  MEM_AFTER_VIDEO=${MEM_AFTER_VIDEO:-unknown} KB  APP_ALIVE=${ALIVE:-no}"
+  adb logcat -d 2>/dev/null | grep -iE "OutOfMemory|FATAL EXCEPTION|AndroidRuntime.*FATAL" | tail -5 | tee "$W/video-oom.txt"
+  dump door-video
+else
+  echo "VIDEO_TAP=none (the video is not on the chat screen, so nothing was tapped)"
+fi
+adb shell input keyevent 4 >/dev/null 2>&1; sleep 2
 if tap door-chat 'Options|More options|⋮|إعدادات المحادثة'; then
   sleep 3; dump door-menu
   if tap door-menu 'All media|الوسائط|View media|كل الوسائط'; then
