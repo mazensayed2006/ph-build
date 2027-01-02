@@ -464,6 +464,11 @@ tasks.withType(Test).configureEach {
     testLogging {
         showStandardStreams = true
         exceptionFormat = 'full'
-        events 'failed'
+        /* STARTED AS WELL AS FAILED (Main, 2/1). The executor dies with exit value 1 and the log ends
+           on whatever the last finished test printed - so the test that was RUNNING when the JVM died
+           is invisible, and three runs have now ended on a test that had already reported success.
+           With 'started' in the log, the last STARTED line that has no matching result is the test
+           that killed it. */
+        events 'started', 'failed'
     }
 }
