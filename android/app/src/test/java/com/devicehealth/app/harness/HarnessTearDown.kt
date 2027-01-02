@@ -133,11 +133,44 @@ class HarnessTearDown : TestRule {
     if (left.isNotEmpty()) {
       println("HARNESS_LEFT_BEHIND " + description.methodName + " -> " + left.take(12).joinToString(","))
     }
-    /* NOT DELETED, AND THAT IS THE FIX. The first version of this rule deleted the leftovers, and the
-       next run died with `java.nio.file.NoSuchFileException: /tmp/robolectric-MediaTransferStateTest_...
-       /com.devicehealth.app-dataDir` (run 52768310129): Robolectric's own teardown walks that directory
-       and does not expect a test to have emptied it underneath it. The crash the rule exists for was an
-       open database, and closing the store is what fixed it - the listing is the evidence for the next
-       one. A rule that removes files to stop a complaint about files is the same mistake as a sleep. */
+    /* AND THEN THEY GO (Main, 2/1). This is the failure, named at last: Robolectric's own teardown
+       walks this directory and throws DirectoryNotEmptyException when anything is still in it, and
+       that exception takes the worker down - it looked like a silent death for hours only because it
+       is printed as STANDARD_ERROR and the streams were off. The files go, the directories stay:
+       emptying the whole dataDir once produced NoSuchFileException, because the runner expects the
+       path to exist. Three passes with a short pause, because a writer that is still running puts a
+       file back, and HARNESS_SWEPT says what was removed and what survived. */
+    var removed = 0
+    for (attempt in 0..2) {
+      val files = ArrayList<File>()
+      try {
+        dir.walkTopDown().forEach { f -> if (f.isFile) files.add(f) }
+      } catch (ignored: Throwable) {
+      }
+      if (files.isEmpty()) break
+      for (f in files) {
+        try {
+          if (f.delete()) removed++
+        } catch (ignored: Throwable) {
+        }
+      }
+      if (attempt < 2) {
+        try {
+          Thread.sleep(15L)
+        } catch (ignored: InterruptedException) {
+          Thread.currentThread().interrupt()
+          break
+        }
+      }
+    }
+    val still = ArrayList<String>()
+    try {
+      dir.walkTopDown().forEach { f -> if (f.isFile) still.add(f.name) }
+    } catch (ignored: Throwable) {
+    }
+    if (removed > 0 || still.isNotEmpty()) {
+      println("HARNESS_SWEPT " + description.methodName + " -> removed=" + removed
+        + " left=" + still.size + (if (still.isEmpty()) "" else ": " + still.take(8).joinToString(",")))
+    }
   }
 }
