@@ -109,6 +109,24 @@ class HarnessTearDown : TestRule {
     live.map { it.name + if (it.isDaemon) "(daemon)" else "(NOT a daemon)" }.sorted().take(25)
       .joinToString(" | ")
 
+  /**
+   * THE FILES THE TEST LEFT, REMOVED - THE DIRECTORIES LEFT ALONE.
+   *
+   * Robolectric deletes each test's data directory when the test ends, and a file that appears while
+   * it walks the tree makes that delete throw `DirectoryNotEmptyException`, which kills the worker
+   * after 291 passing tests. This rule cannot wait for that writer: the log says so - the test whose
+   * directory failed had no live thread of its own, so the writer was started by an earlier test and
+   * is still running (24 of them after everyDeclaredActivityStarts: CameraX, lottie, glide,
+   * signal-logcat).
+   *
+   * So the files go, and only the files. The first version of this rule emptied the whole data
+   * directory and the next run died with `NoSuchFileException` because Robolectric's teardown expects
+   * the path to exist; here every directory stays, so the delete finds an empty tree instead of a
+   * missing one.
+   *
+   * TWICE, WITH A PAUSE (Main, 2/1): a writer that is still running puts a file back immediately, and
+   * one sweep leaves that window open. Two short re-reads, no open-ended wait.
+   */
   private fun sweep(description: Description) {
     val dataDir: File? = try {
       RuntimeEnvironment.getApplication().filesDir?.parentFile
@@ -117,20 +135,42 @@ class HarnessTearDown : TestRule {
     }
     val dir = dataDir ?: return
     if (!dir.exists()) return
-    val left = ArrayList<String>()
+    var removed = 0
+    var listed = false
+    for (attempt in 0..2) {
+      val files = ArrayList<File>()
+      try {
+        dir.walkTopDown().forEach { f -> if (f.isFile) files.add(f) }
+      } catch (ignored: Throwable) {
+      }
+      if (files.isEmpty()) return
+      if (!listed) {
+        listed = true
+        println("HARNESS_LEFT_BEHIND " + description.methodName + " -> "
+          + files.map { it.name }.take(12).joinToString(","))
+      }
+      for (f in files) {
+        try {
+          if (f.delete()) removed++
+        } catch (ignored: Throwable) {
+        }
+      }
+      if (attempt < 2) {
+        try {
+          Thread.sleep(15L)
+        } catch (ignored: InterruptedException) {
+          Thread.currentThread().interrupt()
+          return
+        }
+      }
+    }
+    val still = ArrayList<String>()
     try {
-      dir.walkTopDown().forEach { f -> if (f.isFile) left.add(f.name) }
+      dir.walkTopDown().forEach { f -> if (f.isFile) still.add(f.name) }
     } catch (ignored: Throwable) {
     }
-    if (left.isNotEmpty()) {
-      println("HARNESS_LEFT_BEHIND " + description.methodName + " -> " + left.take(12).joinToString(","))
-    }
-    /* NOT DELETED, AND THAT IS THE FIX. The first version of this rule deleted the leftovers, and the
-       next run died with `java.nio.file.NoSuchFileException: /tmp/robolectric-MediaTransferStateTest_...
-       /com.devicehealth.app-dataDir` (run 52768310129): Robolectric's own teardown walks that directory
-       and does not expect a test to have emptied it underneath it. The crash the rule exists for was an
-       open database, and closing the store is what fixed it - the listing is the evidence for the next
-       one. A rule that removes files to stop a complaint about files is the same mistake as a sleep. */
+    println("HARNESS_SWEPT " + description.methodName + " -> removed=" + removed
+      + " left=" + still.size + (if (still.isEmpty()) "" else ": " + still.take(8).joinToString(",")))
   }
 
   private companion object {
