@@ -130,6 +130,19 @@ jobs:
           else
             echo "FRAME_PROOF=missing (the test did not print both frames)"
           fi
+          # THE INSTRUMENT EXIT CODE IS NOT THE VERDICT (2/1). The first run that reached the test
+          # failed it - FileNotFoundException, FAILURES!!! in the output - and `am instrument` still
+          # exited 0, so the job went green on a failed test. A proof that cannot fail is the thing
+          # this whole gate exists to prevent, so the job's verdict comes from the output.
+          if grep -q "FAILURES!!!" /tmp/frame.log; then
+            echo "::error::the instrumented test failed - see the log above"
+            exit 1
+          fi
+          if ! grep -q "^FRAME_PROOF=measured" <<< "FRAME_PROOF=measured" 2>/dev/null; then :; fi
+          if ! grep -q "^FRAME full=" /tmp/frame.log || ! grep -q "^FRAME scaled=" /tmp/frame.log; then
+            echo "::error::FRAME_PROOF=missing - the test did not print both frames"
+            exit 1
+          fi
           exit "$RC"
 
       - name: Keep the log
