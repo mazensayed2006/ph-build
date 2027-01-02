@@ -194,7 +194,7 @@ public final class Trace {
             PENDING.clear();
         }
         try {
-            java.io.File f = new java.io.File(context.getApplicationContext().getFilesDir(), FILE);
+            java.io.File f = new java.io.File(dir(context.getApplicationContext()), FILE);
             java.io.FileOutputStream out = new java.io.FileOutputStream(f, false);
             out.write(("" + System.currentTimeMillis() + " trace.cleared " + Thread.currentThread().getName() + " +0ms\n")
                 .getBytes("UTF-8"));
@@ -205,7 +205,7 @@ public final class Trace {
         }
         clearRolling(context.getApplicationContext());
         try {
-            new java.io.File(context.getApplicationContext().getFilesDir(), PERF_FILE).delete();
+            new java.io.File(dir(context.getApplicationContext()), PERF_FILE).delete();
         } catch (Throwable ignored) {
         }
     }
@@ -221,11 +221,11 @@ public final class Trace {
     private static void clearRolling(Context context) {
         if (context == null) return;
         try {
-            File dir = new File(context.getFilesDir(), LOG_DIR);
-            if (!dir.exists() && !dir.mkdirs()) return;
-            File old = new File(dir, LOG_FILE_OLD);
+            File logDir = new File(dir(context), LOG_DIR);
+            if (!logDir.exists() && !logDir.mkdirs()) return;
+            File old = new File(logDir, LOG_FILE_OLD);
             if (old.exists()) old.delete();
-            File log = new File(dir, LOG_FILE);
+            File log = new File(logDir, LOG_FILE);
             FileWriter out = new FileWriter(log, false);
             try {
                 out.write(System.currentTimeMillis() + " trace.cleared "
@@ -244,8 +244,8 @@ public final class Trace {
             if (!RING.isEmpty()) return true;
         }
         try {
-            File dir = new File(context.getApplicationContext().getFilesDir(), LOG_DIR);
-            File[] files = { new File(dir, LOG_FILE_OLD), new File(dir, LOG_FILE) };
+            File logDir2 = new File(dir(context.getApplicationContext()), LOG_DIR);
+            File[] files = { new File(logDir2, LOG_FILE_OLD), new File(logDir2, LOG_FILE) };
             for (int f = 0; f < files.length; f++) {
                 if (!files[f].exists() || files[f].length() == 0) continue;
                 BufferedReader reader = new BufferedReader(new FileReader(files[f]));
@@ -476,8 +476,62 @@ public final class Trace {
     private static final Object WRITER = new Object();
     private static volatile Thread writer;
 
+    /* OURS (Main, 2/1): the writer is stopped, once, and never started again.
+       The unit suite dies with `DirectoryNotEmptyException` on a test's data directory because
+       something is still writing into it when Robolectric deletes the tree - and the writer here is
+       an infinite loop that rewrites trace.txt and perf.txt whenever a line is pending. It never
+       ends, so it outlives every test that started it and lands a file in the next test's directory.
+       Nothing in the app calls this; the harness does, at the end of every test. */
+    private static volatile boolean stopping;
+
+    /* WHERE THE FILES GO. Null on a phone: the app's own files directory. The unit harness points
+       this at a JVM temp directory, because a file this class writes into a Robolectric test's data
+       directory is a file that appears while the runner is deleting that directory - and chasing
+       that race cost most of 2/1. The writer belongs to the app; its output does not belong in a
+       test's sandbox. */
+    private static volatile java.io.File dirOverride;
+
+    public static void setFileDir(java.io.File dir) {
+        dirOverride = dir;
+        if (dir != null) {
+            try {
+                if (!dir.exists()) dir.mkdirs();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private static java.io.File dir(android.content.Context context) {
+        java.io.File d = dirOverride;
+        if (d != null) return d;
+        return context.getFilesDir();
+    }
+
+    /**
+     * OURS: stop the writer, and keep it stopped. The unit-test teardown calls this so that nothing
+     * this process started is still writing into a test's data directory when the runner deletes it.
+     * A no-op for the app, which never calls it.
+     */
+    public static void shutdown() {
+        stopping = true;
+        Thread w = writer;
+        writer = null;
+        try {
+            synchronized (RING) {
+                RING.notifyAll();
+            }
+        } catch (Throwable ignored) {
+        }
+        if (w != null) {
+            try {
+                w.interrupt();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
     private static void ensureWriter() {
-        if (writer != null) return;
+        if (writer != null || stopping) return;
 
         synchronized (WRITER) {
             if (writer != null) return;
@@ -486,6 +540,7 @@ public final class Trace {
                 @Override
                 public void run() {
                     while (true) {
+                        if (stopping) return;
                         boolean  flush    = false;
                         boolean  perfFlush = false;
                         String[] snapshot = null;
@@ -540,6 +595,11 @@ public final class Trace {
                             }
                         }
 
+                        /* CHECKED AGAIN BEFORE THE WRITE (Main, 2/1). A pass that was already
+                           running when shutdown() was called used to finish and write anyway, so a
+                           file still appeared in the data directory after the stop - which is the
+                           window the test runner kept dying in. */
+                        if (stopping) return;
                         try {
                             /* the last run's report is read and cleared first, on this thread,
                                before this run's first line can truncate the file it is reading */
@@ -580,12 +640,12 @@ public final class Trace {
         if (context == null || lines == null || lines.length == 0) return;
 
         try {
-            File dir = new File(context.getFilesDir(), LOG_DIR);
-            if (!dir.exists() && !dir.mkdirs()) return;
+            File logDir = new File(dir(context), LOG_DIR);
+            if (!logDir.exists() && !logDir.mkdirs()) return;
 
-            File log = new File(dir, LOG_FILE);
+            File log = new File(logDir, LOG_FILE);
             if (log.exists() && log.length() > LOG_MAX_BYTES) {
-                File old = new File(dir, LOG_FILE_OLD);
+                File old = new File(logDir, LOG_FILE_OLD);
                 if (old.exists()) old.delete();
                 log.renameTo(old);
             }
@@ -609,8 +669,8 @@ public final class Trace {
 
         ArrayDeque<String> lines = new ArrayDeque<String>();
         try {
-            File dir = new File(context.getApplicationContext().getFilesDir(), LOG_DIR);
-            File[] files = { new File(dir, LOG_FILE_OLD), new File(dir, LOG_FILE) };
+            File logDir2 = new File(dir(context.getApplicationContext()), LOG_DIR);
+            File[] files = { new File(logDir2, LOG_FILE_OLD), new File(logDir2, LOG_FILE) };
             for (int f = 0; f < files.length; f++) {
                 if (!files[f].exists()) continue;
                 BufferedReader reader = new BufferedReader(new FileReader(files[f]));
@@ -633,7 +693,7 @@ public final class Trace {
     /** Where the rolling log is, for a report that says it rather than describing it. */
     public static String logPath(Context context) {
         if (context == null) return "";
-        return new File(new File(context.getApplicationContext().getFilesDir(), LOG_DIR), LOG_FILE).getAbsolutePath();
+        return new File(new File(dir(context.getApplicationContext()), LOG_DIR), LOG_FILE).getAbsolutePath();
     }
 
     private static void writeNow(String[] lines) {
@@ -646,7 +706,7 @@ public final class Trace {
         if (context == null || lines == null) return;
 
         try {
-            File file = new File(context.getFilesDir(), name);
+            File file = new File(dir(context), name);
             FileWriter out = new FileWriter(file, false);
             try {
                 for (int i = 0; i < lines.length; i++) {
@@ -713,7 +773,7 @@ public final class Trace {
         if (context == null) return;
 
         try {
-            File perf = new File(context.getFilesDir(), PERF_FILE);
+            File perf = new File(dir(context), PERF_FILE);
             if (!perf.exists()) return;
 
             StringBuilder lines = new StringBuilder();
@@ -749,7 +809,7 @@ public final class Trace {
         boolean sent = false;
 
         try {
-            File file = new File(context.getFilesDir(), FILE);
+            File file = new File(dir(context), FILE);
             if (file.exists()) {
                 StringBuilder text = new StringBuilder();
                 BufferedReader reader = new BufferedReader(new FileReader(file));
@@ -779,7 +839,7 @@ public final class Trace {
            to carry this file. Sent even when there is no trace.txt, which is the normal case on a
            phone whose last run ended quietly. */
         try {
-            File perf = new File(context.getFilesDir(), PERF_FILE);
+            File perf = new File(dir(context), PERF_FILE);
             if (perf.exists()) {
                 StringBuilder lines = new StringBuilder();
                 /* A LAUNCH THAT DID NOTHING IS NOT A REPORT. `Perf.end("cold.start")` writes a line at
