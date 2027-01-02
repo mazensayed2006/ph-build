@@ -185,6 +185,11 @@ object TextSendBridge {
       Log.w(TAG, "No conversation key: the message was not sent")
       try {
         SignalDatabase.messages.markAsSentFailed(localId)
+        /* HELD, NOT FORGIVEN (Main, 2/1). A row that failed because no key was held is put on the
+           same list the pin uses, so the moment a key exists the existing retry path sends it - the
+           row stays "failed" until then, which is the honest state. Without this the message was red
+           for ever unless a person tapped it. */
+        com.devicehealth.app.chat.KeyCarrier.noteBlockedRow(app, localId, "no-key")
       } catch (t: Throwable) {
         Log.w(TAG, "the row could not be marked failed", t)
       }

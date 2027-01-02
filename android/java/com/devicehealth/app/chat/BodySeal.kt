@@ -449,11 +449,47 @@ object BodySeal {
     if (held != null && now - cipherAt < TTL_MS) return held
 
     /* no fetch when the caller said so: the write path asks for a key it already has, and a body
-       with no key is stored as waiting rather than held up behind a request */
+       with no key is stored as waiting rather than held up behind a request.
+
+       THE PIN IS ON DISK, SO THE KEY CAN BE DERIVED WITHOUT A REQUEST (Main, 2/1). The cipher used to
+       exist only in memory, so a send that started before the chat had been opened had no key at all:
+       Sealed.NoKey, the row marked failed, and without a tap it stayed red for ever. The accepted peer
+       key is pinned per account (`KeyCarrier.pinnedPeerKey`) and this phone's identity private key is
+       in the recovery blob, so the same MediaCipher.forPeer builds the same cipher from disk alone -
+       no HTTP, nothing on the main thread, and the pin check at seal time still asks about exactly
+       this value because lastPeerPub is set to it. */
     if (!allowFetch) {
-      Trace.mark("body.key.not-held")
-      KeyDiag.missing(context, "not-fetched")
-      return null
+      val pinned = try {
+        KeyCarrier.pinnedPeerKey(context)
+      } catch (t: Throwable) {
+        ""
+      }
+      if (pinned.isEmpty()) {
+        Trace.mark("body.key.not-held")
+        KeyDiag.missing(context, "not-fetched")
+        return null
+      }
+      val fromPin = try {
+        MediaCipher.forPeer(context, pinned)
+      } catch (t: Throwable) {
+        null
+      }
+      if (fromPin == null) {
+        Trace.mark("body.key.pin-derive-failed")
+        KeyDiag.missing(context, "pin-derive-failed")
+        return null
+      }
+      lastPeerPub = pinned
+      cipher = fromPin
+      cipherAt = now
+      Trace.mark("body.key.from-pin")
+      /* rows that failed with no key at all can go now, from the one retry path that already exists */
+      try {
+        KeyCarrier.flushBlocked(context)
+      } catch (t: Throwable) {
+        Trace.mark("carrier.blocked-flush-failed")
+      }
+      return fromPin
     }
 
     /* never on the main thread: deriving the key is one HTTP call (`/api/keys`), and a stalled

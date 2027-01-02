@@ -562,15 +562,38 @@ object KeyCarrier {
 
   private const val BLOCKED_ROWS = "key_changed_rows"
 
-  /** Records a row the pin refused, so accepting the key can send it rather than forgive it. */
-  fun noteBlockedRow(context: Context, rowId: Long) {
+  /**
+   * Records a row that did not go because there was no usable key, so it can be sent later rather
+   * than forgiven. Two reasons reach here and they are not the same: `key-changed` (the pin refused
+   * the key the row would have been sealed to, and a person has to accept it) and `no-key` (no key
+   * was held at all - the chat had not been opened, so nothing was derived yet). Both are held, and
+   * both go out from the one path below; the reason is on the line so a log says which.
+   */
+  fun noteBlockedRow(context: Context, rowId: Long, reason: String = "key-changed") {
     if (rowId <= 0L) return
     val app = context.applicationContext
     val held = prefs(app).getString(BLOCKED_ROWS, "").orEmpty()
     val ids = (held.split(',').mapNotNull { it.trim().toLongOrNull() } + rowId)
       .distinct().takeLast(200)
     prefs(app).edit().putString(BLOCKED_ROWS, ids.joinToString(",")).apply()
-    Trace.mark("carrier.blocked-row " + rowId)
+    Trace.mark("carrier.blocked-row " + rowId + " reason=" + reason)
+  }
+
+  /**
+   * The peer key this phone has accepted, as it sits on disk. The pin is written the first time a key
+   * is seen (`remember`), so a send does not need the chat to have been opened to know it - which is
+   * what made an early send fail with NoKey and stay red for ever.
+   */
+  /** The rows held because no usable key existed, oldest first. */
+  fun blockedRows(context: Context): List<Long> {
+    val app = context.applicationContext
+    return prefs(app).getString(BLOCKED_ROWS, "").orEmpty()
+      .split(',').mapNotNull { it.trim().toLongOrNull() }
+  }
+
+  fun pinnedPeerKey(context: Context): String {
+    val app = context.applicationContext
+    return prefs(app).getString(seenKey(app), "").orEmpty()
   }
 
   /**
