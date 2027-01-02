@@ -198,7 +198,10 @@ jobs:
     # 29/12's 503 wait stayed out of a build while being green elsewhere; this makes that state red.
     # Only a build/** branch is a tree; the other branches are the app itself, so there is nothing to
     # compare them to and this job does not judge them.
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/build/')
+    # MAIN PLANS TOO (Mazen, 2/1: a green build on main publishes by itself). This job decided whether
+    # there is an apk at all, and it only ran on a dispatch or a build/** branch - so a push to main
+    # could never produce one, whatever the steps below said.
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/build/') || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -634,7 +637,12 @@ jobs:
           # bytes it was published with.
           CODE=$(sed -n 's/^VERSION_CODE=//p' android/version.properties | head -1)
           NAME=$(sed -n 's/^VERSION_NAME=//p' android/version.properties | head -1)
-          if [ "${{ matrix.abi }}" = "arm64-v8a" ]; then TAG="apk-${CODE}-${NAME}-${SHA:0:16}"; else TAG="apk-${CODE}-${NAME}-${SHA:0:16}-${{ matrix.abi }}"; fi
+          # THE COMMIT STAYS THE THIRD FIELD (Main, 2/1). ci/build-release.sh numbers the next build from
+          # the newest apk-<code>-<name>-<sha> tag: it takes parts[2] as a git commit and asks GitHub how
+          # many commits sit between it and this source. Putting the file digest there - my first version
+          # of this - would have broken every future version number. The digest goes after the commit, so
+          # a rebuild of the same source is a distinct tag and the numbering still reads a real commit.
+          if [ "${{ matrix.abi }}" = "arm64-v8a" ]; then TAG="apk-${CODE}-${NAME}-${SOURCE_SHA:0:8}-${SHA:0:16}"; else TAG="apk-${CODE}-${NAME}-${SOURCE_SHA:0:8}-${SHA:0:16}-${{ matrix.abi }}"; fi
           echo "tag: $TAG (sha256 $SHA, $SIZE bytes)" 
           NOTES="DELIVERY BUILD - signed with the app key (cert SHA-256 81bb37e69289183583060d3ea43d340e0e03d3acc7b43484473373ef0272cc6e, the same key every installed copy has). source $SOURCE_SHA, build tree ${GITHUB_SHA:0:8}, $SIZE bytes, sha256 $SHA. abi ${{ matrix.abi }}."
           NOTES="$NOTES"$'\n\n'"The crash header reads: sha <x> tree <y>. x is BuildConfig.GIT_SHA, which CI sets to SOURCE_SHA, the source commit this release is tagged with; y is BuildConfig.TREE_SHA, the short sha of the build tree commit the APK was assembled in. Quote both when a header is read: they name different commits and neither substitutes for the other."
@@ -654,7 +662,7 @@ jobs:
           fi
           [ -n "$FIXES" ] || FIXES="- (no tree commits between the previous release and this one)"
           NOTES="$NOTES"$'\n\n'"Fixes in this build (previous release: ${PREV_TAG:-none}):"$'\n'"$FIXES"
-          NOTES="$NOTES"$'\n\n'"The tag names the file: apk-<versionCode>-<versionName>-<first 16 of its sha256>. Two builds of the same source are two releases, and the full digest above is the only thing to compare."
+          NOTES="$NOTES"$'\n\n'"The tag names the file: apk-<versionCode>-<versionName>-<source commit>-<first 16 of its sha256>. Two builds of the same source are two releases, and the full digest above is the only thing to compare."
           TITLE="phone-health ${SOURCE_SHA:0:8} - delivery build (${{ matrix.abi }})"
           # A DIFFERENT FILE UNDER AN EXISTING TAG IS A FAILURE, NOT AN OVERWRITE (Mazen, 2/1). The
           # tag carries the digest now, so this should be impossible; if it ever is not, the run stops
@@ -687,7 +695,7 @@ jobs:
       # surface answers 403, and a wrong key answers 403 everywhere. Anything else stops the run
       # before a single byte is published.
       - name: the publishing key opens publishing and nothing else
-        if: success() && matrix.abi == 'arm64-v8a' && github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
+        if: success() && matrix.abi == 'arm64-v8a' && github.ref == 'refs/heads/main'
         env:
           UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
         run: |
@@ -720,7 +728,7 @@ jobs:
       # as well as `publish=true`, because a dispatch can be pointed at any branch and the input is
       # only a person's intention, not a place.
       - name: publish the update to the worker
-        if: success() && matrix.abi == 'arm64-v8a' && github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
+        if: success() && matrix.abi == 'arm64-v8a' && github.ref == 'refs/heads/main'
         env:
           UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
           ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
@@ -729,14 +737,14 @@ jobs:
           bash ci/publish-update.sh
 
       - name: say in the release notes that this is the build the endpoint offers
-        if: success() && matrix.abi == 'arm64-v8a' && github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
+        if: success() && matrix.abi == 'arm64-v8a' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.PH_APP_TOKEN }}
         run: |
           set -euo pipefail
           APK=$(ls -1 android/app/build/outputs/apk/release/*.apk | head -1)
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
-          TAG="apk-$(sed -n 's/^VERSION_CODE=//p' android/version.properties | head -1)-$(sed -n 's/^VERSION_NAME=//p' android/version.properties | head -1)-${SHA:0:16}"
+          TAG="apk-$(sed -n 's/^VERSION_CODE=//p' android/version.properties | head -1)-$(sed -n 's/^VERSION_NAME=//p' android/version.properties | head -1)-${SOURCE_SHA:0:8}-${SHA:0:16}"
           OLD=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body' 2>/dev/null || true)
           if [ -z "$OLD" ]; then echo "::error::no release $TAG to annotate"; exit 1; fi
           printf '%s\n\n%s\n' "$OLD" "PUBLISHED: /api/update now offers this build (sha256 $SHA). It is the file this release carries." > /tmp/notes.txt
