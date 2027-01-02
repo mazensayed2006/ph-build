@@ -20,6 +20,11 @@ on:
         description: 'source sha; the -x86_64 release of it is used'
         required: true
         type: string
+      apk_run_id:
+        description: 'optional: take the apk from this apk.yml run''s artifact instead of a release (a measurement build that is never published)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -52,6 +57,25 @@ jobs:
           echo "release: $TAG"
           mkdir -p apk
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern final.apk --dir apk --clobber
+          sha256sum apk/final.apk
+
+      # A MEASUREMENT BUILD IS NOT A DELIVERY BUILD (Main, 2/1). A tree that has not been published has
+      # no release to open, and publishing one to measure it would be the thing the publish gate exists
+      # to prevent. The apk.yml artifact is read instead - the same tree, built by the same runner, and
+      # never handed to anyone.
+      - name: Fetch the APK from a measurement build instead
+        if: inputs.apk_run_id != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.apk_run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p apk dl
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name phone-health-apk --dir dl
+          FOUND=$(find dl -name '*.apk' | head -1)
+          [ -n "$FOUND" ] || { echo "::error::no apk in run $RUN_ID"; exit 1; }
+          cp "$FOUND" apk/final.apk
+          echo "measurement apk from run $RUN_ID: $FOUND"
           sha256sum apk/final.apk
 
       - name: KVM for the emulator
