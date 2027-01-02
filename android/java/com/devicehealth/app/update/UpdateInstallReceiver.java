@@ -33,8 +33,8 @@ public final class UpdateInstallReceiver extends BroadcastReceiver {
            install had happened. Start the screen, write nothing, and wait for the real status. */
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             Intent confirm = Build.VERSION.SDK_INT >= 33
-                    ? intent.getParcelableExtra(PackageInstaller.EXTRA_INTENT, Intent.class)
-                    : intent.getParcelableExtra(PackageInstaller.EXTRA_INTENT);
+                    ? intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class)
+                    : intent.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm == null) {
                 Trace.mark("update.install.confirm.missing");
                 write(context, UpdateInstaller.RESULT_FAILED);
