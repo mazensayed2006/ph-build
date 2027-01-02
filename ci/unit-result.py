@@ -42,10 +42,16 @@ CLASS_ROOTS = (
 # replace one remembered path with another, the roots are discovered: every `classes` directory the
 # two compilers write under the test variant, kept only when it actually contains class files, and
 # still printed with its own count so a rename reads as a line rather than as a smaller denominator.
+# THE UNIT-TEST VARIANTS ONLY. The first version of this discovery matched every variant and pulled the
+# app's own compile roots in as well - run 53265667776 printed 15,738 and 2,868 class files from
+# `built_in_kotlinc/debug` and `javac/debug`, 5,844 "not a test class" lines, and a COMPILED_SAMPLE of
+# androidx.documentfile. EXPECTED still came out at 50 only because no main class happens to end in
+# Test; one that did would have been counted as a class that must report. The variant name is the
+# filter: UnitTest, never the plain debug output.
 CLASS_ROOT_PATTERNS = (
-    'app/build/intermediates/built_in_kotlinc/*/**/classes',
-    'app/build/intermediates/javac/*/**/classes',
-    'app/build/tmp/kotlin-classes/*',
+    'app/build/intermediates/built_in_kotlinc/*UnitTest*/**/classes',
+    'app/build/intermediates/javac/*UnitTest*/**/classes',
+    'app/build/tmp/kotlin-classes/*UnitTest*',
 )
 
 
@@ -213,8 +219,12 @@ def main(attempt):
     print('EXCLUDED: %d%s' % (len(excluded), (': ' + ', '.join(excluded[:10])) if excluded else ' (none)'))
     # EVERY EXCLUSION WITH ITS REASON, ON ITS OWN LINE. A count without a reason is a number a reader
     # cannot act on: the class is not run, and nothing says why or until when.
-    for name in excluded:
+    # A LINE PER EXCLUSION IS READABLE AT SEVEN AND UNREADABLE AT FIVE THOUSAND (run 53265667776). The
+    # first forty are named; the rest are counted, and the count is the thing to fix if it is wrong.
+    for name in excluded[:40]:
         print('EXCLUDED  %-64s %s' % (name, registered.get(name, 'not a test class')))
+    if len(excluded) > 40:
+        print('EXCLUDED  ... and %d more (the list is printed to 40)' % (len(excluded) - 40))
     # AND A LINE THAT NO LONGER MATCHES ANYTHING IS SAID OUT LOUD, so the file cannot rot.
     compiled = all_compiled()
     for name in sorted(registered):
