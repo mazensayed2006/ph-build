@@ -135,36 +135,42 @@ class MediaUnconfirmedSettleTest {
   }
 
   /**
-   * CAN THIS STORE WRITE A ROW IT IS ASKED TO WRITE? (Main, 1/1 19:44)
+   * CAN THIS STORE WRITE A ROW IT IS ASKED TO WRITE? (Main, 1/1 19:44, corrected 20:30)
    *
-   * The scan fix worked - run 53175478686 shows "the scan finds the unconfirmed row" green - and the
-   * two behaviour cases are still red at the same place: the row reads 22 (sending) where 23 or 24
-   * was expected. So the scan finds the row, the lookup is called, markSent/markFailed run, and the
-   * write does not arrive. That is either an exception inside `updateMailboxBitmask` (MediaOutbox
-   * catches Throwable and logs, so a test would never see it) or an UPDATE that matched no row.
+   * The scan fix worked - "the scan finds the unconfirmed row" is green - and the two behaviour cases
+   * are still red at the same place: the row reads 22 (sending) where 23 or 24 was expected. Either
+   * `updateMailboxBitmask` throws inside `withinTransaction` (MediaOutbox catches Throwable, so no
+   * test ever sees it) or its UPDATE matches no row.
    *
-   * This case answers which, with a throwable or a number and no catch in the way: first the store's
-   * own `update` on one row, which reports how many rows it changed, then `markAsSent` on another
-   * with nothing swallowing what it throws.
+   * The first version of this diagnostic put both probes in one case and died before either answered:
+   * `SQLiteConstraintException: UNIQUE constraint failed: message.date_sent,
+   * message.from_recipient_id, message.thread_id`. That is a fact about this store worth knowing on
+   * its own - two rows with the same (date_sent, from, thread) cannot both exist, which is why
+   * `insertUnconfirmed` gives every row a different worker id and still shares those three columns.
+   * One probe per case, one row each, a fresh store each time.
    */
   @Test
-  fun `the store writes a row it is asked to write`() {
-    val a = insertUnconfirmed(9110L)
+  fun `the store updates a row it is asked to update`() {
+    val local = insertUnconfirmed(9110L)
     val changed = SignalDatabase.writableDatabase.update(
       MessageTable.TABLE_NAME,
       ContentValues().apply { put(MessageTable.TYPE, MessageTypes.BASE_SENT_TYPE) },
       MessageTable.ID + " = ?",
-      arrayOf(a.toString())
+      arrayOf(local.toString())
     )
     assertEquals("update() on this store changed no row at all", 1, changed)
+  }
 
-    val b = insertUnconfirmed(9111L)
+  @Test
+  fun `markAsSent moves the row type`() {
+    val local = insertUnconfirmed(9111L)
+    assertEquals(MessageTypes.BASE_SENDING_TYPE.toLong(), baseType(local))
     /* no catch on purpose: an exception here is the answer, and gradle prints it */
-    SignalDatabase.messages.markAsSent(b)
+    SignalDatabase.messages.markAsSent(local)
     assertEquals(
       "markAsSent ran without throwing and the row still reads sending: updateMailboxBitmask matched nothing",
       MessageTypes.BASE_SENT_TYPE.toLong(),
-      baseType(b)
+      baseType(local)
     )
   }
 
