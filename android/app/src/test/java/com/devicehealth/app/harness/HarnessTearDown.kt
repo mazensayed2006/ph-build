@@ -133,6 +133,22 @@ class HarnessTearDown : TestRule {
     if (left.isNotEmpty()) {
       println("HARNESS_LEFT_BEHIND " + description.methodName + " -> " + left.take(12).joinToString(","))
     }
+    /* THE UPLOADERS ARE TOLD TO STOP FIRST (Main, 2/1). The files that survive our sweep are not
+       ours: `com.google.android.datatransport.events`, `com.crashlytics.settings.json`, `start-time`
+       and the `aqs.*` entries are Firebase's, written by its own background threads - which is why
+       deleting them and walking away lost the race every time and Robolectric's destroy kept
+       throwing DirectoryNotEmptyException. Crashlytics collection is switched off and the Firebase
+       app is deleted, which shuts its transports down, and only then do the files go. */
+    try {
+      com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance()
+        .setCrashlyticsCollectionEnabled(false)
+    } catch (ignored: Throwable) {
+    }
+    try {
+      com.google.firebase.FirebaseApp.getInstance().delete()
+    } catch (ignored: Throwable) {
+    }
+
     /* AND THEN THEY GO (Main, 2/1). This is the failure, named at last: Robolectric's own teardown
        walks this directory and throws DirectoryNotEmptyException when anything is still in it, and
        that exception takes the worker down - it looked like a silent death for hours only because it
