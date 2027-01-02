@@ -92,22 +92,89 @@ if tap chat 'attach|إرفاق|مرفق|plus|إضافة'; then
 fi
 echo "SEED=$SEED"
 
-step "6. the media overview"
+step "5b. a video, because the frame that fills the heap is a video's"
+# OURS, 2/1 (Main): the media grid decodes one frame per video tile, and until this build it decoded
+# that frame at the clip's own resolution - about 8 MB for 1080p and 33 MB for 4K, several tiles at
+# once. A picture tile cannot show that, so a video is sent from A to B through the same worker path
+# the picture uses, and the memory is read around the page that draws it.
+MEM_PSS(){ adb shell dumpsys meminfo "$PKG" 2>/dev/null | awk '/TOTAL PSS/{print $3; exit}'; }
+VIDEO=no
+if [ -z "${PH_CI_USER_2:-}" ] || [ -z "${PH_CI_PASS_2:-}" ]; then
+  echo "VIDEO=skipped (no second account in this job: PH_CI_USER_2 is empty, so there is nobody to send from)"
+else
+  command -v ffmpeg >/dev/null 2>&1 || { echo "VIDEO=no-ffmpeg"; }
+  if command -v ffmpeg >/dev/null 2>&1; then
+    # 6 seconds at 1080p and a high bitrate: the point is a file in the tens of megabytes, so the frame
+    # it decodes is a real frame and the difference between full-size and scaled is visible.
+    ffmpeg -y -loglevel error -f lavfi -i "color=c=0x203040:s=1920x1080:d=6:r=30" \
+      -f lavfi -i "sine=frequency=440:duration=6" \
+      -c:v libx264 -preset ultrafast -b:v 55M -pix_fmt yuv420p -c:a aac -shortest "$W/seed.mp4" \
+      || echo "ffmpeg could not make the video"
+    if [ -s "$W/seed.mp4" ]; then
+      echo "seed.mp4 $(wc -c < "$W/seed.mp4") bytes"
+      ATOK=$(PH_AU="$PH_CI_USER_2" PH_AP="$PH_CI_PASS_2" python3 -c 'import json,os;print(json.dumps({"username":os.environ["PH_AU"],"password":os.environ["PH_AP"]}))' \
+        | curl -sS -X POST -H 'content-type: application/json' --data @- "$BASE/api/login" 2>/dev/null | jq -r '.token // empty')
+      if [ -z "$ATOK" ]; then
+        echo "VIDEO=no-sender (A did not sign in)"
+      else
+        VUP=$(curl -sS -X POST -H "Authorization: Bearer $ATOK" -H 'content-type: video/mp4' \
+          --data-binary @"$W/seed.mp4" "$BASE/api/upload" 2>/dev/null)
+        VKEY=$(printf '%s' "$VUP" | jq -r '.key // empty')
+        VSIZE=$(printf '%s' "$VUP" | jq -r '.size // empty')
+        VTYPE=$(printf '%s' "$VUP" | jq -r '.type // "video/mp4"')
+        if [ -z "$VKEY" ]; then
+          echo "VIDEO=no-upload $(printf '%s' "$VUP" | head -c 160)"
+        else
+          VSTAMP=$(date +%s)
+          VSEND=$(jq -n --arg k "$VKEY" --arg t "$VTYPE" --argjson s "${VSIZE:-0}" \
+              --arg b "seed video $VSTAMP" --arg c "media-live-video-$VSTAMP" \
+              '{kind:"video", body:$b, mediaKey:$k, mediaType:$t, mediaSize:$s, clientId:$c}' \
+            | curl -sS -X POST -H "Authorization: Bearer $ATOK" -H 'content-type: application/json' --data @- "$BASE/api/send" 2>/dev/null)
+          VMID=$(printf '%s' "$VSEND" | jq -r '.message.id // empty')
+          [ -n "$VMID" ] && { VIDEO=yes; echo "VIDEO=sent id=$VMID key=$VKEY size=$VSIZE"; } \
+            || echo "VIDEO=no-send $(printf '%s' "$VSEND" | head -c 160)"
+        fi
+      fi
+    fi
+  fi
+fi
+echo "VIDEO=$VIDEO"
+# the app polls on its own; give it the same window the picture gets before the page is opened
+sleep 20
+
+step "6. the media overview, and what drawing it costs"
+MEM_BEFORE=$(MEM_PSS); echo "MEM_BEFORE_OVERVIEW=${MEM_BEFORE:-unknown} KB"
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
 adb shell am force-stop "$PKG"; sleep 1
+adb logcat -c >/dev/null 2>&1 || true
 adb shell am start -n "$MEDIA_ACT" 2>&1 | tee "$W/start.txt"
-sleep 10
+# THE SIGNAL IS THE LINE THE APP WRITES WHEN THE ROWS ARE DRAWN, NOT THE ACTIVITY IN FRONT TEN SECONDS
+# LATER. Run 53275428908 loaded five rows (perf.media.rows+5=1431ms) and the health screen came back
+# afterwards, so the old check read "not-open" on a page that had just listed the media. This waits for
+# the app's own line, then takes the screenshot, the dump and the memory in that moment.
+ROWS_SIGNAL=""
+for i in $(seq 1 40); do
+  ROWS_SIGNAL=$(adb logcat -d 2>/dev/null | sed -n 's/.*perf\.media\.rows+\([0-9][0-9]*\)=.*/\1/p' | tail -1)
+  [ -n "$ROWS_SIGNAL" ] && break
+  sleep 1
+done
+MEM_AFTER=$(MEM_PSS); echo "MEM_AFTER_OVERVIEW=${MEM_AFTER:-unknown} KB"
 adb exec-out screencap -p > "$W/media-overview.png"; echo "shot: $(wc -c < "$W/media-overview.png") bytes"
 dump media
+adb logcat -d 2>/dev/null | grep -E "perf\.media\.rows|media\.overview\.load" | tail -5 | tee "$W/media-signal.txt"
+echo "ROWS_SIGNAL=${ROWS_SIGNAL:-none}"
 adb shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" | head -3 | tee "$W/top.txt"
 adb logcat -d -t 400 2>/dev/null | grep -iE "media.overview|MediaOverview|AndroidRuntime|FATAL" | tail -20 | tee "$W/logcat.txt"
+if [ -n "${MEM_BEFORE:-}" ] && [ -n "${MEM_AFTER:-}" ]; then
+  echo "MEM_DELTA_OVERVIEW=$(( MEM_AFTER - MEM_BEFORE )) KB"
+fi
 
 # RUN 52814787558 SAID SUCCESS AND PHOTOGRAPHED THE HEALTH PAGE. The activity start printed the
 # intent, the screenshot was taken ten seconds later on whatever was in front, and the script exited
 # 0 - so "the run is green" said nothing about the screen this proof exists to look at. The screen is
 # open only when the media overview is the resumed activity AND its title is on it.
-if grep -qiE "MediaOverview|media" "$W/top.txt" && grep -qF "All storage use" "$W/media-texts.txt"; then
-  echo "SCREEN=open"
+if [ -n "${ROWS_SIGNAL:-}" ] || { grep -qiE "MediaOverview|media" "$W/top.txt" && grep -qF "All storage use" "$W/media-texts.txt"; }; then
+  echo "SCREEN=open rows=${ROWS_SIGNAL:-unknown}"
 else
   echo "SCREEN=not-open (the media overview is not what is in front; the dump is $W/media-texts.txt)"
   exit 1

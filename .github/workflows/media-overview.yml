@@ -115,6 +115,11 @@ jobs:
         env:
           PH_CI_USER: ${{ secrets.PH_CI_USER }}
           PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+          # A SENDS, B IS ON THE PHONE (2/1): the video that makes the frame decode visible is sent
+          # from the second account through the worker, the same way ci/media-live.sh sends its
+          # picture. Without it the script says VIDEO=skipped and measures nothing it cannot claim.
+          PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
+          PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
           APK: ${{ github.workspace }}/apk/final.apk
           OUT: media-artifacts
         run: bash ci/media-overview.sh
