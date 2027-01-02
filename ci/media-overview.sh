@@ -180,12 +180,49 @@ fi
 # the app polls on its own; give it the same window the picture gets before the page is opened
 sleep 20
 
+step "5c. the door: the chat's own menu, then All media"
+# THE TODO IS THE DOOR, NOT THE SCREEN (Main, 2/1, todo-01MAMQM8GBBXNVZ4BD4G8BBJQ0). Every emulator run
+# so far opens MediaOverviewActivity with `am start`, which proves the screen draws and proves nothing
+# about the row he taps in the chat. So the real path is walked first - open the chat, open its menu,
+# tap the entry - and the direct start below is only the fallback for when the door cannot be reached
+# on a CI account with no conversation in it.
+DOOR=none
+adb shell am force-stop "$PKG"; adb shell am start -n "$PKG/.NativeHealthActivity" >/dev/null 2>&1; sleep 8
+for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
+sleep 4; dump door-chat
+if has door-chat "isn't responding"; then adb shell input keyevent 4; sleep 2; dump door-chat; fi
+if tap door-chat 'Options|More options|⋮|إعدادات المحادثة'; then
+  sleep 3; dump door-menu
+  if tap door-menu 'All media|الوسائط|View media|كل الوسائط'; then
+    sleep 8; dump door-media
+    DOOR=menu
+  else
+    DOOR=no-menu-item
+  fi
+else
+  DOOR=no-chat-menu
+fi
+echo "DOOR=$DOOR"
+if [ "$DOOR" = "menu" ]; then
+  adb shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" | head -2 | tee "$W/door-top.txt"
+  python3 "$HERE/ui.py" texts "$W/door-media.xml" > "$W/door-media-texts.txt" 2>/dev/null
+  DOOR_ROWS=$(grep -c "media message" "$W/door-media.xml" 2>/dev/null || echo 0)
+  echo "DOOR_ROWS=$DOOR_ROWS (nodes carrying the media row's description on the screen the door opened)"
+fi
+
 step "6. the media overview, and what drawing it costs"
 MEM_BEFORE=$(MEM_PSS); echo "MEM_BEFORE_OVERVIEW=${MEM_BEFORE:-unknown} KB"
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
-adb shell am force-stop "$PKG"; sleep 1
-adb logcat -c >/dev/null 2>&1 || true
-adb shell am start -n "$MEDIA_ACT" 2>&1 | tee "$W/start.txt"
+if [ "$DOOR" != "menu" ]; then
+  # the door was not reachable, so the screen is opened directly and the log says which of the two it was
+  adb shell am force-stop "$PKG"; sleep 1
+  adb logcat -c >/dev/null 2>&1 || true
+  adb shell am start -n "$MEDIA_ACT" 2>&1 | tee "$W/start.txt"
+else
+  # the door opened it: do not force-stop the app or the page that was just reached would be lost
+  adb logcat -c >/dev/null 2>&1 || true
+  echo "the page was opened through the chat's own menu, so nothing is restarted" | tee "$W/start.txt"
+fi
 # THE SIGNAL IS THE LINE THE APP WRITES WHEN THE ROWS ARE DRAWN, NOT THE ACTIVITY IN FRONT TEN SECONDS
 # LATER. Run 53275428908 loaded five rows (perf.media.rows+5=1431ms) and the health screen came back
 # afterwards, so the old check read "not-open" on a page that had just listed the media. This waits for
