@@ -124,10 +124,21 @@ else
       if [ "$VSZ" -lt 20000000 ]; then
         echo "VIDEO=too-small ($VSZ bytes < 20000000)"
       else
-      ACODE=$(PH_AU="$PH_CI_USER_2" PH_AP="$PH_CI_PASS_2" python3 -c 'import json,os;print(json.dumps({"username":os.environ["PH_AU"],"password":os.environ["PH_AP"]}))' \
-        | curl -sS -o "$W/a-login.json" -w '%{http_code}' -X POST -H 'content-type: application/json' --data @- "$BASE/api/login" 2>/dev/null)
-      ATOK=$(jq -r '.token // empty' "$W/a-login.json" 2>/dev/null)
-      echo "sender A: POST /api/login -> HTTP ${ACODE:-000} $(head -c 120 "$W/a-login.json" 2>/dev/null)"
+      # HTTP 000 IS CURL FAILING, NOT THE WORKER REFUSING (run 53278961497): the same run signed the
+      # stored account in over the same origin, so the transport is there. The body, curl's exit code
+      # and its own stderr are written down and tried twice, so the next run says which of the three
+      # it was instead of leaving a bare 000.
+      PH_AU="$PH_CI_USER_2" PH_AP="$PH_CI_PASS_2" python3 -c 'import json,os;print(json.dumps({"username":os.environ["PH_AU"],"password":os.environ["PH_AP"]}))' > "$W/a-login-req.json" 2>"$W/a-login-req.err"
+      ATOK=""; ACODE=""; ARC=""
+      for a in 1 2; do
+        ACODE=$(curl -sS --max-time 25 -o "$W/a-login.json" -w '%{http_code}' -X POST -H 'content-type: application/json' \
+          --data @"$W/a-login-req.json" "$BASE/api/login" 2>"$W/a-login.err"); ARC=$?
+        ATOK=$(jq -r '.token // empty' "$W/a-login.json" 2>/dev/null)
+        [ -n "$ATOK" ] && break
+        echo "sender A attempt $a: HTTP ${ACODE:-none} curl_rc=$ARC $(head -c 100 "$W/a-login.err" 2>/dev/null)"
+        sleep 5
+      done
+      echo "sender A: POST /api/login -> HTTP ${ACODE:-none} curl_rc=${ARC:-none} body=$(head -c 120 "$W/a-login.json" 2>/dev/null)"
       if [ -z "$ATOK" ]; then
         echo "VIDEO=no-sender (A did not sign in: HTTP ${ACODE:-000})"
       else
