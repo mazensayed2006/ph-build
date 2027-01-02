@@ -71,6 +71,10 @@ public final class UpdateRow {
 
     private volatile int state = IDLE;
     private volatile boolean cancelled;
+    /** Why the last attempt failed, when the reason is known; null means the generic line. */
+    private volatile String failReason;
+    /** How long the installer is given to answer before silence counts as a failure. */
+    private static final long INSTALL_WAIT_MS = 10L * 60L * 1000L;
     /** He pressed cancel: a part on disk is his to keep, but not to resume behind his back. */
     private volatile boolean userCancelled;
     private volatile UpdateManifest manifest;
@@ -209,7 +213,8 @@ public final class UpdateRow {
 
     /** Ask the worker what the newest build is. The only way a check ever happens. */
     public void check() {
-        if (state == DOWNLOADING || state == VERIFYING || state == INSTALLING) return;
+        if (state == DOWNLOADING || state == VERIFYING) return;
+        failReason = null;
         setState(CHECKING);
         run(new Runnable() {
             public void run() {
@@ -236,6 +241,7 @@ public final class UpdateRow {
             check();
             return;
         }
+        failReason = null;
         cancelled = false;
         userCancelled = false;
         /* THE SERVICE OWNS THE TRANSFER WHEN IT CAN START (31/12, build 149). Leaving the settings
@@ -334,11 +340,15 @@ public final class UpdateRow {
 
     private void installReady(int versionCode) {
         File ready = UpdateFiles.ready(a, versionCode);
+        failReason = null;
         setState(INSTALLING);
         if (UpdateInstaller.install(a, ready, versionCode)) {
-            /* the installer answers later, through UpdateInstallReceiver; the row waits there */
+            /* the installer answers later, through UpdateInstallReceiver; the row waits there,
+               and stops waiting if no answer comes at all */
+            armInstallWait();
             return;
         }
+        failReason = a.getString(R.string.native_update_install_failed);
         setState(FAILED);
     }
 
@@ -388,7 +398,7 @@ public final class UpdateRow {
 
     /** Back on the screen: the installer may have answered while the app was in the background. */
     public void onResume() {
-        if (state == DOWNLOADING || state == VERIFYING || state == INSTALLING) return;
+        if (state == DOWNLOADING || state == VERIFYING) return;
         /* BACK ON THE PAGE WHILE THE SERVICE IS STILL DOWNLOADING: show its numbers, not a fresh row. */
         if (UpdateDownloadService.running && manifest != null
             && UpdateDownloadService.versionCode == manifest.versionCode) {
@@ -403,14 +413,99 @@ public final class UpdateRow {
             startDownload();
             return;
         }
-        String result = a.getSharedPreferences("ph", Context.MODE_PRIVATE)
-                .getString(UpdateInstaller.KEY_RESULT, "");
-        if (result.length() > 0) {
-            a.getSharedPreferences("ph", Context.MODE_PRIVATE).edit()
-                    .remove(UpdateInstaller.KEY_RESULT).apply();
-            setState(UpdateInstaller.RESULT_OK.equals(result) ? UP_TO_DATE : FAILED);
+        /* THE ANSWER IS READ IN EVERY STATE, including installing: waiting on that state and never
+           looking at what the installer said is how the row used to hang there for good. */
+        if (consumeInstallResult()) return;
+        if (state == INSTALLING) {
+            armInstallWait();
+            return;
+        }
+        /* a fresh screen after the app was killed or replaced mid-install: the build it was handed
+           is on disk, so the row says installing and keeps waiting for the answer */
+        if (a.getSharedPreferences("ph", Context.MODE_PRIVATE)
+                .getInt(UpdateInstaller.KEY_TARGET, 0) > 0) {
+            setState(INSTALLING);
+            armInstallWait();
         }
     }
+
+    /**
+     * The installer's answer, checked against the package that is actually on the phone.
+     * "Installed" is not what the installer says; it is the version code the phone reports after it.
+     */
+    private boolean consumeInstallResult() {
+        android.content.SharedPreferences p = a.getSharedPreferences("ph", Context.MODE_PRIVATE);
+        String result = p.getString(UpdateInstaller.KEY_RESULT, "");
+        if (result.length() == 0) return false;
+        int target = p.getInt(UpdateInstaller.KEY_TARGET, 0);
+        p.edit()
+                .remove(UpdateInstaller.KEY_RESULT)
+                .remove(UpdateInstaller.KEY_TARGET)
+                .remove(UpdateInstaller.KEY_AT)
+                .commit();
+        ui.removeCallbacks(installTimeout);
+        if (!UpdateInstaller.RESULT_OK.equals(result)) {
+            Trace.mark("update.install.reported failed target=" + target);
+            failReason = a.getString(R.string.native_update_install_failed);
+            setState(FAILED);
+            return true;
+        }
+        int now = installedVersionCode();
+        Trace.mark("update.install.done target=" + target + " now=" + now);
+        if (target > 0 && now != target) {
+            /* the installer said it worked and the phone disagrees: that is a failure, not a success,
+               and it is the one case where the row must not say "on the latest version" */
+            failReason = a.getString(R.string.native_update_still_old);
+            setState(FAILED);
+            return true;
+        }
+        failReason = null;
+        /* THE FILE IS SPENT. It was the installer's source, the install happened, and what is left
+           is about 76 MB of nothing in the app's own storage. */
+        if (target > 0) {
+            UpdateFiles.drop(UpdateFiles.ready(a, target));
+            UpdateFiles.drop(UpdateFiles.part(a, target));
+            UpdateFiles.drop(UpdateFiles.sidecar(a, target));
+            Trace.mark("update.files.cleared target=" + target);
+        }
+        setState(UP_TO_DATE);
+        return true;
+    }
+
+    /** Waits for the installer's answer, and stops waiting: silence is a failure with a reason. */
+    private void armInstallWait() {
+        ui.removeCallbacks(installTimeout);
+        long at = a.getSharedPreferences("ph", Context.MODE_PRIVATE)
+                .getLong(UpdateInstaller.KEY_AT, 0L);
+        long waited = at > 0 ? System.currentTimeMillis() - at : INSTALL_WAIT_MS;
+        long left = INSTALL_WAIT_MS - waited;
+        if (left <= 0L) {
+            Trace.mark("update.install.timeout waited=" + waited);
+            clearInstallTarget();
+            failReason = a.getString(R.string.native_update_no_answer);
+            setState(FAILED);
+            return;
+        }
+        ui.postDelayed(installTimeout, left);
+    }
+
+    /** The wait is over, one way or another: nothing is pending any more, so no second wait starts. */
+    private void clearInstallTarget() {
+        a.getSharedPreferences("ph", Context.MODE_PRIVATE).edit()
+                .remove(UpdateInstaller.KEY_TARGET)
+                .remove(UpdateInstaller.KEY_AT)
+                .commit();
+    }
+
+    private final Runnable installTimeout = new Runnable() {
+        public void run() {
+            if (state != INSTALLING) return;
+            Trace.mark("update.install.timeout");
+            clearInstallTarget();
+            failReason = a.getString(R.string.native_update_no_answer);
+            setState(FAILED);
+        }
+    };
 
     /** The permission screen came back. If it was granted, the verified file installs now. */
     public void onActivityResult(int requestCode, int resultCode) {
@@ -473,7 +568,7 @@ public final class UpdateRow {
                 checkBtn.setVisibility(View.VISIBLE);
                 break;
             case FAILED:
-                sub.setText(R.string.native_update_failed);
+                sub.setText(failReason != null ? failReason : a.getString(R.string.native_update_failed));
                 sub.setTextColor(errorColor);
                 checkBtn.setVisibility(View.VISIBLE);
                 break;

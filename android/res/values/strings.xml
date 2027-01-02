@@ -485,5 +485,7 @@
   <string name="native_update_installing">Installing</string>
   <string name="native_update_need_permission">Allow installs from this app</string>
   <string name="native_update_install_failed">The update didn\'t install</string>
+  <string name="native_update_no_answer">The installer never answered - try again</string>
+  <string name="native_update_still_old">The update didn\'t take - the app is still on the old build</string>
   <string name="native_update_of">of</string>
 </resources>

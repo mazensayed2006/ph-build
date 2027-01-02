@@ -119,6 +119,21 @@ class PhoneHealthApp : Application(), Application.ActivityLifecycleCallbacks {
     } catch (t: Throwable) {
       com.devicehealth.app.Trace.mark("net.watch.start-failed")
     }
+    /* OURS: AN INSTALLED UPDATE LEAVES ITS APK BEHIND. files/update is read by the installer and by
+       nothing else, so a file for the build that is running, or for an older one, is dead weight -
+       about 76 MB each, and before this nothing ever removed one. On a thread, once per launch, and
+       it deletes only what is provably finished (UpdateFiles.sweep explains each rule). */
+    try {
+      Thread({
+        try {
+          com.devicehealth.app.update.UpdateFiles.sweep(this)
+        } catch (t: Throwable) {
+          /* a sweep that cannot run must never take the launch with it */
+        }
+      }, "update-sweep").start()
+    } catch (t: Throwable) {
+      /* no thread, no sweep: the row still deletes its own file when the install answers */
+    }
     /* OURS: their logger, switched on.
 
        `Log` starts on NoopLogger and only `Log.initialize` replaces it - and the one call that does

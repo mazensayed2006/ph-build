@@ -41,6 +41,11 @@ public final class UpdateInstaller {
     public static final String RESULT_OK = "ok";
     public static final String RESULT_FAILED = "failed";
 
+    /** Which build was handed over, and when: the row compares this with the package on the phone
+     *  after the installer answers, and it has to survive the app being replaced by that install. */
+    public static final String KEY_TARGET = "update_install_target";
+    public static final String KEY_AT = "update_install_at";
+
     /** True when this app may hand a package to the installer at all. */
     public static boolean canInstall(Context c) {
         if (Build.VERSION.SDK_INT < 26) return true;
@@ -103,6 +108,14 @@ public final class UpdateInstaller {
                                 .setAction(UpdateInstallReceiver.ACTION)
                                 .putExtra("versionCode", versionCode),
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
+                /* the build this session is for, written BEFORE the commit so the answer cannot
+                   arrive first and then be wiped by this line: the row must never read the previous
+                   attempt's "ok", and must always know which build it is waiting for */
+                c.getSharedPreferences("ph", Context.MODE_PRIVATE).edit()
+                        .remove(KEY_RESULT)
+                        .putInt(KEY_TARGET, versionCode)
+                        .putLong(KEY_AT, System.currentTimeMillis())
+                        .commit();
                 session.commit(done.getIntentSender());
                 Trace.mark("update.install.commit " + versionCode);
                 return true;

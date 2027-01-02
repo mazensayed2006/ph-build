@@ -260,6 +260,11 @@ final class ErrorUpload {
     /* package-visible so the guard can be held by a test: see DiagUploadRefusalTest */
     static boolean post(Context c, String body) {
         HttpURLConnection conn = null;
+        /* THE ONE LINE THAT TELLS "NEVER RAN" FROM "RAN AND FAILED, WITH THIS CODE" (Main, 1/1 21:12).
+           His feed went quiet at 19:00:05 with nothing on the phone to say why: a failed upload left no
+           mark anywhere (both catches below were silent), so "the upload failed" and "the upload never
+           happened" looked identical from the outside. -1 means no response was ever read. */
+        int code = -1;
         try {
             /* THE ADDRESS IS A DECISION, NOT A CONSTANT. `Endpoints.diagBase()` answers null when this
                process is a harness - the JVM suite, an instrumentation, an emulator - because a CI run
@@ -268,6 +273,7 @@ final class ErrorUpload {
             String base = Endpoints.diagBase();
             if (base == null) {
                 Trace.mark("diag.upload.refused");
+                Trace.mark("diag.upload.failed code=null");
                 return false;
             }
             /* the errors go to the one address that is known to work, not to whatever pref a page
@@ -285,7 +291,7 @@ final class ErrorUpload {
             OutputStream os = conn.getOutputStream();
             os.write(body.getBytes("UTF-8"));
             os.close();
-            int code = conn.getResponseCode();
+            code = conn.getResponseCode();
             InputStream in = code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream();
             if (in != null) {
                 ByteArrayOutputStream sink = new ByteArrayOutputStream();
@@ -294,8 +300,16 @@ final class ErrorUpload {
                 while ((n = in.read(buf)) > 0) sink.write(buf, 0, n);
                 in.close();
             }
-            return code >= 200 && code < 300;
+            boolean ok = code >= 200 && code < 300;
+            if (!ok) {
+                /* an answer, and it was not a yes: the code is the whole story - 401, 429, 500 */
+                Trace.mark("diag.upload.failed code=" + code);
+            }
+            return ok;
         } catch (Throwable t) {
+            /* NO RESPONSE AT ALL: the socket, the DNS, the write, or the read. A code already read
+               before the throw is still the answer and is kept. */
+            Trace.mark("diag.upload.failed code=" + (code > 0 ? String.valueOf(code) : "net"));
             return false;
         } finally {
             if (conn != null) try { conn.disconnect(); } catch (Throwable t) {}

@@ -475,5 +475,7 @@
   <string name="native_update_installing">جاري التثبيت</string>
   <string name="native_update_need_permission">اسمح بالتثبيت من التطبيق</string>
   <string name="native_update_install_failed">التحديث مااتثبتش</string>
+  <string name="native_update_no_answer">المثبّت مردّش — جرّب تاني</string>
+  <string name="native_update_still_old">التحديث ماوصلش — التطبيق لسه على النسخة القديمة</string>
   <string name="native_update_of">من</string>
 </resources>

@@ -2,6 +2,8 @@ package com.devicehealth.app.update;
 
 import android.content.Context;
 
+import com.devicehealth.app.Trace;
+
 import org.json.JSONObject;
 
 import java.io.File;
@@ -146,6 +148,74 @@ public final class UpdateFiles {
             String n = f.getName();
             if (n.startsWith(mine)) continue;
             if (n.endsWith(".apk.part") || n.endsWith(".apk.part.json") || n.endsWith(".apk")) drop(f);
+        }
+    }
+
+    /** The build that is running now, or 0 when the package manager will not answer. */
+    public static int runningVersionCode(Context c) {
+        try {
+            return (int) (android.os.Build.VERSION.SDK_INT >= 28
+                    ? c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode()
+                    : c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionCode);
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /**
+     * OURS. The folder is read by the installer and by nothing else, so once the phone reports a
+     * build every file for that build or an older one is dead weight - about 76 MB each, kept for
+     * ever until this existed. Run at launch, on a thread, deleting only what is provably finished:
+     *
+     *   update-<vc>.apk            vc <= running: that install happened, the file is spent.
+     *   update-<vc>.apk.part       vc <= running, or no record beside it and a day old - a part
+     *                              with no record cannot be resumed, and a young one may be live.
+     *   update-<vc>.apk.part.json  vc <= running, or the part it describes is gone.
+     *
+     * A file for a NEWER build is never touched: that is a download he can still finish or retry.
+     */
+    public static void sweep(Context c) {
+        int running = runningVersionCode(c);
+        if (running <= 0) return;                 /* no answer: delete nothing rather than guess */
+        File[] all = dir(c).listFiles();
+        if (all == null) return;
+        long dayAgo = System.currentTimeMillis() - 24L * 60L * 60L * 1000L;
+        int dropped = 0;
+        long freed = 0L;
+        for (File f : all) {
+            String n = f.getName();
+            if (!n.startsWith("update-")) continue;
+            int vc = versionOf(n);
+            boolean dropIt;
+            if (vc <= 0) {
+                dropIt = true;                    /* not a name this code writes */
+            } else if (n.endsWith(".apk.part.json")) {
+                dropIt = vc <= running || !part(c, vc).exists();
+            } else if (n.endsWith(".apk.part")) {
+                dropIt = vc <= running || (!sidecar(c, vc).exists() && f.lastModified() < dayAgo);
+            } else {
+                dropIt = vc <= running;
+            }
+            if (!dropIt) continue;
+            long len = f.length();
+            drop(f);
+            if (!f.exists()) {
+                dropped++;
+                freed += len;
+            }
+        }
+        if (dropped > 0) Trace.mark("update.files.swept files=" + dropped + " bytes=" + freed);
+    }
+
+    /** The versionCode in one of our names, or 0 when the name is not one we write. */
+    private static int versionOf(String name) {
+        String rest = name.substring("update-".length());
+        int dot = rest.indexOf('.');
+        if (dot <= 0) return 0;
+        try {
+            return Integer.parseInt(rest.substring(0, dot));
+        } catch (Throwable t) {
+            return 0;
         }
     }
 }
