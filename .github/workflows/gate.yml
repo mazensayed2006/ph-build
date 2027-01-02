@@ -336,6 +336,19 @@ jobs:
           # attempt printed as one line. If both are invalid the job is red and TRUNCATED - an
           # incomplete suite is not evidence, whatever the reason the JVM died. The crash count is
           # printed every time and never fails anything; there is no baseline.
+          # A JVM THAT DIES WITHOUT A WORD LEFT A FILE SOMEWHERE (Main, 2/1). Exit value 1 with no
+          # exception, no stderr and no Gradle chain is what a native crash looks like; the JVM writes
+          # hs_err_pid<pid>.log beside the working directory when that happens, and nobody had ever
+          # looked. Printed here, before the verdict, so the next crash names itself.
+          HS=$(find . "$HOME" /tmp -maxdepth 3 -name 'hs_err_pid*.log' 2>/dev/null | head -3)
+          if [ -n "$HS" ]; then
+            for f in $HS; do
+              echo "===== a JVM died natively: $f ====="
+              head -40 "$f" | sed -n '1,40p'
+            done
+          else
+            echo "HS_ERR=none (no JVM wrote a fatal-error log)"
+          fi
           echo "===== results, from app/build/test-results ====="
           python3 "$GITHUB_WORKSPACE/ci/unit-result.py" 1
           unit_verdict=$?
