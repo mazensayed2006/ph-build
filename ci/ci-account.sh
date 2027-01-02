@@ -47,17 +47,6 @@ ci_account(){
       -d "$(U="$name" P="$pass" python3 -c 'import json,os;print(json.dumps({"username":os.environ["U"],"password":os.environ["P"],"displayName":"ci"}))')" \
       "$base/api/register" 2>/dev/null)
     [ "$code" = "200" ] && break
-    # A FULL SERVER IS NOT A BURST (Main, 1/1 13:53). Both answer 403, and they mean opposite things:
-    # a burst is worth waiting 45 seconds for, a full account cap is worth waiting for never. The
-    # worker's own words separate them - /api/register answers
-    #   {"error":"اكتمل عدد الحسابات على هذا الخادم"} when COUNT(users) >= MAX_ACCOUNTS
-    # - and on 1/1 this script waited out two 45-second rounds against a cap and then reported "no
-    # account for this run", which reads like a network hiccup. It is said as CAP, and it stops.
-    if [ "$code" = "403" ] && grep -q "اكتمل عدد الحسابات" /tmp/ci-register.json 2>/dev/null; then
-      echo "account: CAP - the server is at its account limit (MAX_ACCOUNTS); registering another one cannot succeed until accounts are deleted"
-      echo "account: CAP answer: $(head -c 200 /tmp/ci-register.json 2>/dev/null)"
-      return 1
-    fi
     if [ "$code" = "403" ] && [ "$tries" -lt 3 ]; then
       echo "account: registration answered HTTP 403 - the worker is rate-limiting; waiting 45s (attempt $tries of 3)"
       sleep 45
@@ -66,57 +55,9 @@ ci_account(){
     echo "account: registration answered HTTP $code after $tries attempt(s) - no account for this run"
     return 1
   done
-  # THE IDS THIS RUN MADE, SO IT CAN TAKE THEM BACK (Main, 1/1 13:56). Every emulator proof used to
-  # leave two accounts behind, and on 1/1 the worker's account cap filled and every proof after it
-  # stopped at `account: registration answered HTTP 403`. The run remembers what it made; the trap in
-  # each proof hands the same ids back on the way out.
-  local made
-  made=$(jq -r '.user.id // empty' /tmp/ci-register.json 2>/dev/null)
-  if [ -n "$made" ]; then
-    printf '%s\n' "$made" >> /tmp/ci-created-ids
-    echo "account: this run made id $made (recorded for cleanup)"
-  fi
   export PH_CI_USER="$name" PH_CI_PASS="$pass"
   echo "account: registered a fresh one for this run ($name)"
   return 0
-}
-
-# GIVE THE ACCOUNTS BACK, BY ID, AND ONLY THE ONES THIS RUN MADE.
-#
-# It posts the ids it recorded to POST /api/admin/ci-cleanup - the route the worker was asked for on
-# 1/1, which deletes only names matching ^ci- and refuses 5 and 6 and any account paired with a
-# non-CI one. Nothing here names an account it did not create: the file is written by ci_account in
-# this same job, and it is emptied on success so a second call does nothing.
-#
-# A MISSING ROUTE IS SAID IN ONE LINE, not retried: on a worker without it the accounts stay, and the
-# next run will stop at CAP - which is the truth, and better than a silent leak.
-ci_cleanup_registered(){
-  local base="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}"
-  local f=/tmp/ci-created-ids code ids
-  if [ ! -s "$f" ]; then
-    echo "cleanup: nothing to delete - this run registered no account"
-    return 0
-  fi
-  ids=$(sort -u "$f" | paste -sd, -)
-  if [ -z "${ADMIN_KEY:-}" ]; then
-    echo "cleanup: ADMIN_KEY is not set, so the accounts this run registered stay: [$ids]"
-    return 1
-  fi
-  code=$(curl -sS -o /tmp/ci-cleanup.json -w '%{http_code}' -X POST -H "x-key: $ADMIN_KEY" \
-    -H 'content-type: application/json' -d "{\"ids\":[$ids]}" "$base/api/admin/ci-cleanup" 2>/dev/null)
-  echo "cleanup: POST /api/admin/ci-cleanup ids=[$ids] -> HTTP $code"
-  case "$code" in
-    200)
-      echo "cleanup: $(head -c 400 /tmp/ci-cleanup.json 2>/dev/null)"
-      rm -f "$f"
-      return 0 ;;
-    404)
-      echo "cleanup: the ci-cleanup route is not on this worker yet, so the accounts this run registered stay: [$ids]"
-      return 1 ;;
-    *)
-      echo "cleanup: $(head -c 400 /tmp/ci-cleanup.json 2>/dev/null)"
-      return 1 ;;
-  esac
 }
 
 # THE PROOFS THAT MUST START FROM NOTHING USE THIS. ci_account prefers the stored account, and that

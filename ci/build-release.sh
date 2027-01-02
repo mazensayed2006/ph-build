@@ -350,42 +350,18 @@ print('.'.join(str(x) for x in base))
 PYNAME
 ) || { echo "version: FAILED - the base name $BASE_NAME is not a dotted number"; exit 1; }
 
-# THE NUMBER ONLY HAS TO BE NEW WHEN IT IS PUBLISHED (Main, 1/1 12:48).
-#
-# The rule was absolute: the source the base tag names has nothing new to be numbered, so it fails.
-# That is right for a publish and wrong for a gate. A harness-only change carries the SAME app source
-# - that is the point of it, and a proof is worth nothing on a tree the phone does not run - so the
-# gate could never be green on a shipped sha: 53125752676 died here on `167 is not above the base 167`
-# and its journey-update job never ran.
-#
-# So the refusal stays, on the publish path, with the same words. A build that will not publish
-# reuses the base's number because it is the base's source, prints that it did, and makes no tag, no
-# commit and no upload - it cannot, none of those steps run without inputs.publish.
-REUSED=0
 if [ "$NEXT_CODE" -le "$BASE_CODE" ]; then
-  if [ "${PH_PUBLISH:-0}" = "1" ]; then
-    echo "version: FAILED - $SRC is $DELTA commits from $BASE_SHA, so the number is $NEXT_CODE, which is not above the base $BASE_NAME ($BASE_CODE)"
-    exit 1
-  fi
-  REUSED=1
-  echo "NON-PUBLISH BUILD - version $BASE_NAME ($BASE_CODE) reused for the same source sha, nothing published"
-  echo "version: $BASE_NAME ($BASE_CODE) is the base tag's own source ($SRC); reusing the number for a build that does not publish"
-  NEXT_CODE=$BASE_CODE
-  NEXT_NAME=$BASE_NAME
-else
-  python3 - "$NEXT_NAME" "$BASE_NAME" <<'PYNAME' || { echo "version: FAILED - the computed name $NEXT_NAME is not above the base $BASE_NAME"; exit 1; }
+  echo "version: FAILED - $SRC is $DELTA commits from $BASE_SHA, so the number is $NEXT_CODE, which is not above the base $BASE_NAME ($BASE_CODE)"
+  exit 1
+fi
+python3 - "$NEXT_NAME" "$BASE_NAME" <<'PYNAME' || { echo "version: FAILED - the computed name $NEXT_NAME is not above the base $BASE_NAME"; exit 1; }
 import sys
 a = tuple(int(x) for x in sys.argv[1].split('.'))
 b = tuple(int(x) for x in sys.argv[2].split('.'))
 raise SystemExit(0 if a > b else 1)
 PYNAME
-fi
 
 printf 'VERSION_CODE=%s\nVERSION_NAME=%s\n' "$NEXT_CODE" "$NEXT_NAME" > "$REPO/android/version.properties"
-# THE RECORD THE PUBLISH STEP READS BACK. A publishing build must carry a number above the base, and
-# that assertion has to be made before anything is published - not inferred from a log line.
-printf 'CODE=%s\nNAME=%s\nBASE_CODE=%s\nBASE_NAME=%s\nREUSED=%s\nPUBLISH=%s\n' \
-  "$NEXT_CODE" "$NEXT_NAME" "$BASE_CODE" "$BASE_NAME" "$REUSED" "${PH_PUBLISH:-0}" > /tmp/version-record.env
 echo "version: $NEXT_NAME ($NEXT_CODE) - $SRC is $DELTA commits from $BASE_SHA, the base is $BASE_NAME ($BASE_CODE)"
 
 # --- the build ---------------------------------------------------------------
@@ -396,28 +372,7 @@ echo "building: $(git rev-parse --short HEAD) on $(git rev-parse --abbrev-ref HE
 # PH_ABI=x86_64 so the emulator runs real native code; a delivery build leaves it alone.
 ABI=${PH_ABI:-arm64-v8a}
 echo "abi: $ABI"
-# A CI BUILD DOES NOT UPLOAD ITS DIAGNOSTICS (Main, 1/1 15:38). -PciRun=true reaches the app's
-# BuildConfig.DIAG_UPLOAD, which gates /api/diag/client: the emulator runs were writing rows to the
-# live worker and every row is metered against the allowance the app's users live on. The workflow sets
-# PH_CI_RUN=1 for a build that will not publish; with it unset the app uploads exactly as it always has,
-# which is what a delivery build must keep doing.
-CI_RUN=${PH_CI_RUN:-0}
-if [ "$CI_RUN" = "1" ]; then GRADLE_CI_RUN=true; else GRADLE_CI_RUN=false; fi
-echo "ci run: $GRADLE_CI_RUN (diag upload $([ "$GRADLE_CI_RUN" = "true" ] && echo off || echo on))"
-# THE CI BUILD IS ITS OWN VARIANT (Main, 1/1 17:42, corrected 18:45). A CI build trusts the user
-# certificate store for the worker's host so the emulator can trust the stub's CA without a framework
-# restart; that manifest lives in android/app/src/ci and only the ci build type picks it up. A
-# publishing build stays on release, so the apk that reaches a phone cannot carry it - and
-# ci/check-shipped-manifest.sh refuses the publish path if one ever does.
-if [ "$GRADLE_CI_RUN" = "true" ]; then
-  ASSEMBLE=:app:assembleCi
-  APK="$REPO/android/app/build/outputs/apk/ci/app-ci.apk"
-  echo "variant: ci (the apk is $APK)"
-else
-  ASSEMBLE=:app:assembleRelease
-  echo "variant: release (the apk is $APK)"
-fi
-gradle $ASSEMBLE -Pabi=$ABI -PciRun=$GRADLE_CI_RUN --no-daemon --console=plain \
+gradle :app:assembleRelease -Pabi=$ABI --no-daemon --console=plain \
   -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' 2>&1 | tee -a "$LOG"
 status=${PIPESTATUS[0]}
 
@@ -443,35 +398,6 @@ case " $got_abis " in
 esac
 other=$(echo " $got_abis " | sed "s/ $ABI / /" | tr -s ' ' | sed 's/^ *//; s/ *$//')
 if [ -n "$other" ]; then fail "the apk carries more than one abi: [$got_abis]"; fi
-
-# THE SHIPPED MANIFEST MUST NOT CARRY THE CI TRUST (Main, 1/1 17:45). A CI build merges
-# ../AndroidManifestCi.xml and trusts the user certificate store for the worker's host, so the
-# emulator can trust the stub's CA without a framework restart. `-PciRun=false` on a publishing build
-# is how that is meant to stay out of the delivered app; this reads the artifact back so it cannot be
-# got wrong by accident. The verdict is printed on every build, and only a publishing build stops on
-# it - a build that will not publish is supposed to carry it.
-echo "manifest check: $REPO/ci/check-shipped-manifest.sh apk=$APK exists=$([ -f "$REPO/ci/check-shipped-manifest.sh" ] && echo yes || echo NO)"
-MANIFEST_VERDICT=9
-set +u
-bash "$REPO/ci/check-shipped-manifest.sh" "$APK" || true
-MANIFEST_VERDICT=$?
-set -u
-echo "MANIFEST_VERDICT=$MANIFEST_VERDICT"
-case "$MANIFEST_VERDICT" in
-  0) echo "shipped manifest: clean - the apk does not carry the CI trust" ;;
-  1)
-    if [ "${PH_PUBLISH:-0}" = "1" ]; then
-      fail "the apk about to be published carries the CI network security config - a shipped build must trust the system store only"
-    fi
-    echo "shipped manifest: REFUSED, and allowed only because this build does not publish (PH_PUBLISH=${PH_PUBLISH:-0})"
-    ;;
-  *)
-    if [ "${PH_PUBLISH:-0}" = "1" ]; then
-      fail "the shipped manifest could not be read (verdict $MANIFEST_VERDICT) - a publish does not proceed on an unread artifact"
-    fi
-    echo "shipped manifest: UNKNOWN (verdict $MANIFEST_VERDICT) - allowed only because this build does not publish"
-    ;;
-esac
 
 {
   echo "$APK"

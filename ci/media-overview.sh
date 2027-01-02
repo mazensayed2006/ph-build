@@ -103,6 +103,19 @@ step "5b. a video, because the frame that fills the heap is a video's"
 # once. A picture tile cannot show that, so a video is sent from A to B through the same worker path
 # the picture uses, and the memory is read around the page that draws it.
 MEM_PSS(){ adb shell dumpsys meminfo "$PKG" 2>/dev/null | awk '/TOTAL PSS/{print $3; exit}'; }
+# TOTAL PSS IS NOT THE NUMBER THE VIDEO MOVES (2/1). Two runs on the same build with the same 38 MB
+# video and the same tap gave +25,311 KB and -16,791 KB: the process total swings by more than the
+# frame could cost, in both directions, because it carries the caches and whatever the collector did
+# that minute. The three lines below are where a decoded frame actually lands - the bitmap is native
+# and graphics memory - so they are read beside the total and reported together.
+MEM_PARTS(){
+  adb shell dumpsys meminfo "$PKG" 2>/dev/null | awk '
+    /Java Heap:/   {java=$3}
+    /Native Heap:/ {native=$3}
+    /Graphics:/    {gfx=$3}
+    /TOTAL PSS:/   {total=$3}
+    END {printf "total=%s java=%s native=%s graphics=%s", (total==""?"?":total), (java==""?"?":java), (native==""?"?":native), (gfx==""?"?":gfx)}'
+}
 VIDEO=no
 if [ -z "${PH_CI_USER_2:-}" ] || [ -z "${PH_CI_PASS_2:-}" ]; then
   echo "VIDEO=skipped (no second account in this job: PH_CI_USER_2 is empty, so there is nobody to send from)"
@@ -206,12 +219,12 @@ if has door-chat "isn't responding"; then adb shell input keyevent 4; sleep 2; d
 # THE REPRO ITSELF, IN THE PLACE HE DOES IT (Mazen: tap a video in the conversation, the app closes).
 # The video that just arrived is on this screen - the dump shows its caption and its Play control - so the
 # memory is read before and after the tap, and whether the app is still alive afterwards is printed with it.
-MEM_BEFORE_VIDEO=$(MEM_PSS)
+MEM_BEFORE_VIDEO=$(MEM_PSS); MEM_BEFORE_PARTS=$(MEM_PARTS); echo "MEM_BEFORE_VIDEO_PARTS $MEM_BEFORE_PARTS"
 VTAP=$(python3 "$HERE/ui.py" find "$W/door-chat.xml" 'Play video|seed video' 2>/dev/null || true)
 if [ -n "$VTAP" ] && [ "$VTAP" != "MISS" ]; then
   adb shell input tap $VTAP; echo "VIDEO_TAP=$VTAP"
   sleep 12
-  MEM_AFTER_VIDEO=$(MEM_PSS)
+  MEM_AFTER_VIDEO=$(MEM_PSS); MEM_AFTER_PARTS=$(MEM_PARTS); echo "MEM_AFTER_VIDEO_PARTS $MEM_AFTER_PARTS"
   ALIVE=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
   echo "MEM_BEFORE_VIDEO=${MEM_BEFORE_VIDEO:-unknown} KB  MEM_AFTER_VIDEO=${MEM_AFTER_VIDEO:-unknown} KB  APP_ALIVE=${ALIVE:-no}"
   adb logcat -d 2>/dev/null | grep -iE "OutOfMemory|FATAL EXCEPTION|AndroidRuntime.*FATAL" | tail -5 | tee "$W/video-oom.txt"

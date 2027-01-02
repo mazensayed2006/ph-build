@@ -9,6 +9,12 @@ on:
       - 'integration/**'
       - 'fix/**'
       - 'build/**'
+      # MAIN IS NOT ABOVE THE GATE (QA, 2/1). The branch carrying the exception fix sat on
+      # diag/media-overview-empty, which is not one of the three patterns, so it was never compiled
+      # unless somebody opened a pull request - and a tree that reaches main without a gate is the
+      # thing this workflow exists to prevent.
+      - 'main'
+      - 'diag/**'
   pull_request:
   # OURS (30/12): the build lives in this file so it can NEED the gate. A release that could publish
   # before its own gate finished is a release that will one day publish a red tree; the ordering is
@@ -41,14 +47,27 @@ permissions:
 
 concurrency:
   group: compile-gate-${{ github.ref }}
-  cancel-in-progress: true
+  # MAIN'S GATE MUST FINISH (Main, 2/1). cancel-in-progress on every ref meant every push to main
+  # killed the run before it, so main - the branch that is the reference - could never hold a
+  # completed gate result: 53286839690 and 53287380275 were both cancelled by the push after them.
+  # The gate on a feature branch is a pre-merge check and a newer tree supersedes it, so it stays
+  # cancellable; the gate on main is the record that this tree was tested, and a record cannot be
+  # superseded by the next commit before it is written.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   compile:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # FULL HISTORY, BECAUSE THE CRASH CHECK READS HEAD^ (QA, 2/1). ci/unit-result.py attributes an
+      # executor crash to the files the commit touched, and it reads them with `git diff HEAD^ HEAD`.
+      # A depth-1 checkout has no HEAD^, the diff came back empty, and the branch that fails on a crash
+      # never ran: EXECUTOR_CRASHES=1 printed and the run stayed green. A check that cannot fail is
+      # worse than no check.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # OURS (30/12): the workflow's own shell, checked before the twenty-minute build instead of
       # after it. The release step shipped with backticks inside a notes string, which the shell read
@@ -183,7 +202,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # FULL HISTORY, BECAUSE THE CRASH CHECK READS HEAD^ (QA, 2/1). ci/unit-result.py attributes an
+      # executor crash to the files the commit touched, and it reads them with `git diff HEAD^ HEAD`.
+      # A depth-1 checkout has no HEAD^, the diff came back empty, and the branch that fails on a crash
+      # never ran: EXECUTOR_CRASHES=1 printed and the run stayed green. A check that cannot fail is
+      # worse than no check.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: the tree against SOURCE_SHA
         env:
           PH_APP_TOKEN: ${{ secrets.PH_APP_TOKEN }}
@@ -193,7 +219,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # FULL HISTORY, BECAUSE THE CRASH CHECK READS HEAD^ (QA, 2/1). ci/unit-result.py attributes an
+      # executor crash to the files the commit touched, and it reads them with `git diff HEAD^ HEAD`.
+      # A depth-1 checkout has no HEAD^, the diff came back empty, and the branch that fails on a crash
+      # never ran: EXECUTOR_CRASHES=1 printed and the run stayed green. A check that cannot fail is
+      # worse than no check.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -353,122 +386,6 @@ jobs:
           path: /tmp/unit.log
           if-no-files-found: warn
 
-  # THE UPDATER, RUN BY THE GATE ITSELF (Main, 1/1 12:26).
-  #
-  # It was written as its own workflow (update-proof.yml) and this file never called it, so the
-  # journey that proves the update path - the download happens inside the app, no GitHub login on a
-  # private repo, no notification when an update exists, an interrupted download ends byte for byte,
-  # a manifest whose checksum does not match installs nothing - could be green in its own file while
-  # every tree the gate blessed had never run it.
-  #
-  # AFTER THE UNIT, AND WITH NO continue-on-error: ci/journey-update.sh counts its own FAILs and exits
-  # 1 on them, so a FAIL here is a red gate rather than a note. It needs an emulator booted with
-  # -writable-system (the stub's CA goes into the system trust store, which a Play image cannot do)
-  # and the x86_64 build, which is why it follows the unit suite and the apk job instead of sharing
-  # their runner.
-  journey-update:
-    needs: [unit-tests, apk]
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: the x86_64 build the journey installs
-        uses: actions/download-artifact@v4
-        with:
-          name: apk-x86_64
-          path: apk
-
-      - name: name the apk and its hash
-        run: |
-          set -euo pipefail
-          ls -l apk
-          APK=$(ls -1 apk/*.apk | head -1)
-          echo "APK=$GITHUB_WORKSPACE/$APK" >> "$GITHUB_ENV"
-          sha256sum "$APK"
-
-      - name: KVM for the emulator
-        run: |
-          set -euo pipefail
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Android SDK and emulator cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/android-sdk
-            ~/.android/avd
-          key: emu-${{ runner.os }}-cmdline-17093898-api34-googleapis-x86_64
-
-      - name: Android SDK and the emulator image
-        run: |
-          set -euo pipefail
-          SDK="$HOME/android-sdk"
-          mkdir -p "$SDK/cmdline-tools"
-          if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
-            curl -fsSL -o /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
-            unzip -q /tmp/tools.zip -d /tmp/cmdline
-            mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
-          fi
-          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
-          echo "PATH=$SDK/platform-tools:$SDK/emulator:$PATH" >> "$GITHUB_ENV"
-
-      - name: the device, booted with a writable system
-        run: |
-          set -euo pipefail
-          SDK="$HOME/android-sdk"
-          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n phu -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
-          echo "avds: $("$SDK/emulator/emulator" -list-avds | tr '\n' ' ')"
-          nohup "$SDK/emulator/emulator" -avd phu -port 5554 -no-window -no-audio -no-boot-anim \
-            -gpu swiftshader_indirect -no-snapshot -writable-system -wipe-data > /tmp/emulator.log 2>&1 &
-          if ! timeout 180 adb -s emulator-5554 wait-for-device; then
-            echo "::error::no device came up in 180s"; adb devices; tail -60 /tmp/emulator.log; exit 1
-          fi
-          BOOT=""
-          for i in $(seq 1 90); do
-            BOOT=$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
-            [ "$BOOT" = "1" ] && { echo "booted after $((i*4))s"; break; }
-            sleep 4
-          done
-          if [ "$BOOT" != "1" ]; then
-            echo "::error::the emulator did not finish booting"; adb devices; tail -60 /tmp/emulator.log; exit 1
-          fi
-          adb -s emulator-5554 shell settings put global window_animation_scale 0.0 || true
-          adb -s emulator-5554 shell input keyevent 82 || true
-
-      # NO continue-on-error, ON PURPOSE: the script exits 1 when it counted a FAIL, and this step
-      # carrying that exit code is the whole point of wiring it into the gate.
-      - name: the updater journey
-        env:
-          PH_CI_USER: ${{ secrets.PH_CI_USER }}
-          PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
-          # the same way out as the media seed: the ids this run registered go back to ci-cleanup
-          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
-          OUT: update-artifacts
-        run: bash ci/journey-update.sh
-
-      - name: keep the screens, the stub's log and the dumps
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: journey-update-artifacts
-          path: |
-            update-artifacts
-            /tmp/update-stub.log
-            /tmp/update-stub.out
-            /tmp/emulator.log
-          if-no-files-found: warn
-
   plan:
     # A gate run on a fix/** branch compiles and tests; it does not plan a build, so nothing below it
     # can publish an apk for a branch that is not a tree.
@@ -502,7 +419,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      SOURCE_SHA: a2927ca01c6f6ca25ce22e26fc609c53e5e090ba
+      SOURCE_SHA: dc79e13c1d6cb17976cfa60ce25fc7672802546e
     steps:
       # FULL HISTORY, BECAUSE THE RELEASE NOTES ARE A GIT RANGE (Mazen, 2/1: every build on the GitHub
       # page says what it fixed, one line per fix with its commit). A shallow checkout cannot walk back
@@ -652,13 +569,6 @@ jobs:
           # the version is a function of the app's history, and that history is in the app
           # repository: the same token the tree-sync job reads it with
           PH_APP_TOKEN: ${{ secrets.PH_APP_TOKEN }}
-          # A BUILD THAT WILL NOT PUBLISH MAY REUSE THE BASE TAG'S OWN NUMBER, because it is that
-          # source. A build that will publish may not, and says so with the same words it always
-          # did. The number only has to be new when it is about to be published.
-          PH_PUBLISH: ${{ inputs.publish == true && '1' || '0' }}
-          # A BUILD THAT WILL NOT PUBLISH IS A CI BUILD: it says so, and the app stops uploading its
-          # diagnostics to the live worker (Main, 1/1 15:38). A publishing build keeps them.
-          PH_CI_RUN: ${{ inputs.publish == true && '0' || '1' }}
         run: |
           set -uo pipefail
           bash ci/build-release.sh || { echo "=== BUILD-FAIL ==="; cat /tmp/BUILD-FAIL || true; echo "=== last 200 log lines ==="; tail -n 200 /tmp/build.log || true; exit 1; }
@@ -676,28 +586,10 @@ jobs:
             android/app/build/test-results/
           if-no-files-found: warn
 
-      # OURS (Main, 1/1 19:45): THE APK THIS JOB MADE, NAMED ONCE.
-      #
-      # A non-publishing run assembles the `ci` build type, so there is no release apk at all - and
-      # three steps below had the release path written into them. Run 53172646094 built the apk
-      # (80,494,219 bytes, sha256 7cefa7d9...) and then died on `ls: cannot access
-      # .../apk/release/*.apk`, so a green build was reported as a red job and the journey never ran.
-      # The path is resolved here by the same rule ci/build-release.sh uses and the steps read it.
-      - name: which apk
-        id: apk
-        env:
-          PH_CI_RUN: ${{ inputs.publish == true && '0' || '1' }}
-        run: |
-          set -euo pipefail
-          if [ "$PH_CI_RUN" = "1" ]; then DIR=ci; else DIR=release; fi
-          APK=$(ls -1 "android/app/build/outputs/apk/$DIR"/*.apk | head -1)
-          echo "path=$APK" >> "$GITHUB_OUTPUT"
-          echo "the apk this job made: $APK"
-
       - name: verify the signing certificate
         run: |
           set -euo pipefail
-          APK="${{ steps.apk.outputs.path }}"
+          APK=$(ls -1 android/app/build/outputs/apk/release/*.apk | head -1)
           APKSIGNER=$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner | head -1)
           "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/certs.txt
           grep -qi "81bb37e69289183583060d3ea43d340e0e03d3acc7b43484473373ef0272cc6e" /tmp/certs.txt \
@@ -708,25 +600,16 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: apk-${{ matrix.abi }}
-          path: ${{ steps.apk.outputs.path }}
+          path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
       - name: release
         if: success()
         env:
           GH_TOKEN: ${{ secrets.PH_APP_TOKEN }}
-          PH_CI_RUN: ${{ inputs.publish == true && '0' || '1' }}
         run: |
           set -euo pipefail
-          # A CI BUILD IS NOT A DELIVERY BUILD (Main, 1/1 19:45). A non-publishing run assembles the
-          # `ci` variant, whose manifest trusts the stub's CA from the user store. Its x86_64 apk
-          # feeds the emulator gate and is published as a prerelease under its own tag; the arm64 one
-          # is what a phone would install, so it is not tagged at all.
-          if [ "$PH_CI_RUN" = "1" ] && [ "${{ matrix.abi }}" = "arm64-v8a" ]; then
-            echo "a ci build is not a delivery build: no arm64 release is made from this run"
-            exit 0
-          fi
-          APK="${{ steps.apk.outputs.path }}"
+          APK=$(ls -1 android/app/build/outputs/apk/release/*.apk | head -1)
           cp "$APK" /tmp/final.apk
           SIZE=$(wc -c < /tmp/final.apk)
           SHA=$(sha256sum /tmp/final.apk | cut -d' ' -f1)
@@ -761,27 +644,6 @@ jobs:
               --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --title "$TITLE" \
               --notes "$NOTES"
-          fi
-
-      # NOTHING IS PUBLISHED ON A REUSED NUMBER (Main, 1/1 12:48). The build step already refuses
-      # this for a publishing build, and this asserts it again where it matters - in front of the
-      # step that writes to the worker, reading the record the build left behind rather than a log
-      # line. A publish whose number is not above the base is a build the phone cannot tell apart
-      # from the one it already has.
-      - name: a publishing build carries a number above the base
-        if: matrix.abi == 'arm64-v8a' && github.event_name == 'workflow_dispatch' && inputs.publish == true
-        run: |
-          set -euo pipefail
-          [ -f /tmp/version-record.env ] || { echo "::error::no version record; the build step did not run"; exit 1; }
-          . /tmp/version-record.env
-          echo "version record: CODE=$CODE NAME=$NAME BASE=$BASE_NAME($BASE_CODE) REUSED=$REUSED PUBLISH=$PUBLISH"
-          if [ "${REUSED:-0}" = "1" ] || [ "$CODE" -le "$BASE_CODE" ]; then
-            echo "::error::this run publishes and its number ($CODE) is not above the base ($BASE_CODE) - refusing to publish"
-            exit 1
-          fi
-          if [ "${PUBLISH:-0}" != "1" ]; then
-            echo "::error::the build was made as a non-publishing build; this run cannot publish it"
-            exit 1
           fi
 
       # OURS: the app's Updates row has to be able to find the build that was just delivered. This

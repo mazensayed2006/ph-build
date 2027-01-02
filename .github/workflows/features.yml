@@ -22,11 +22,6 @@ on:
         required: false
         type: string
         default: 'all'
-      use_stored:
-        description: 'run on the stored PH_CI pair (147/148) instead of registering two accounts: 1 = yes'
-        required: false
-        type: string
-        default: ''
 
 permissions:
   contents: read
@@ -154,8 +149,6 @@ jobs:
           PH_NEW_PASS: ${{ secrets.PH_NEW_PASS }}
           PH_NEW_USER_2: ${{ secrets.PH_NEW_USER_2 }}
           PH_NEW_PASS_2: ${{ secrets.PH_NEW_PASS_2 }}
-          # 1 = use the stored pair and register nothing (ci/features.sh prints which it did)
-          PH_USE_STORED: ${{ inputs.use_stored }}
         run: bash ci/features.sh
 
       - name: keep the screens

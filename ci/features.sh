@@ -67,27 +67,6 @@ want() { # section id
 STORED_U=${PH_CI_USER:-}; STORED_P=${PH_CI_PASS:-}
 STORED_U2=${PH_CI_USER_2:-}; STORED_P2=${PH_CI_PASS_2:-}
 . "$HERE/ci-account.sh"
-
-# TAKE BACK WHAT THIS RUN MADE (Main, 1/1 14:58). ci_account records the id of every account it
-# registers; this hands exactly those ids back on the way out, in every case. rc is captured first so a
-# cleanup that cannot reach the route never turns a green gate red. A run on the stored pair registers
-# nothing, so the line it prints is "nothing to delete".
-trap 'rc=$?; ci_cleanup_registered || true; exit $rc' EXIT
-
-# PH_USE_STORED=1: THE PAIR THAT IS ALREADY THERE, INSTEAD OF TWO MORE (Main, 1/1 14:58).
-# The default is unchanged - a run makes its own accounts, because a gate that depends on an account
-# some cleanup can delete measures nothing. But the fixed pair 147/148 is linked, reserved in the
-# cleanup route, and its password is in the repo's secrets, so a proof that has to run on THAT pair
-# says so here and registers nothing.
-if [ "${PH_USE_STORED:-0}" = "1" ]; then
-  if [ -z "$STORED_U" ] || [ -z "$STORED_U2" ]; then
-    fail "PH_USE_STORED=1 but the stored pair is not in the environment - nothing to sign in with"
-    exit 0
-  fi
-  U_A=$STORED_U; P_A=$STORED_P
-  U_B=$STORED_U2; P_B=$STORED_P2
-  say "accounts: using the stored pair ($U_A/$U_B) - this run registers nothing"
-else
 if ci_account_fresh && [ -n "${PH_CI_USER:-}" ]; then
   U_A=$PH_CI_USER; P_A=$PH_CI_PASS
 else
@@ -99,7 +78,6 @@ if ci_account_fresh && [ -n "${PH_CI_USER:-}" ]; then
 else
   U_B=$STORED_U2; P_B=$STORED_P2
   say "accounts: registration failed for B - falling back to the stored account"
-fi
 fi
 export PH_CI_USER=$U_A PH_CI_PASS=$P_A PH_CI_USER_2=$U_B PH_CI_PASS_2=$P_B
 say "accounts: A=$PH_CI_USER B=$PH_CI_USER_2 (made by this run unless the line above says otherwise)"
