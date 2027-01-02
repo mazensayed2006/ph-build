@@ -457,4 +457,13 @@ tasks.withType(Test).configureEach {
         '--add-opens=java.desktop/java.awt.font=ALL-UNNAMED',
         '--add-opens=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED',
     ]
+    /* THE TEST'S OWN WORDS IN THE LOG (Main, 2/1). An executor died with exit value 1 and the Gradle
+       log held no exception and none of the harness's HARNESS_THREADS lines, so the crash could not
+       be named: stdout and stderr of the test JVM were simply not written. A failure that leaves no
+       evidence is the same problem as a check that cannot fail. Full exceptions, and the streams. */
+    testLogging {
+        showStandardStreams = true
+        exceptionFormat = 'full'
+        events 'failed'
+    }
 }
