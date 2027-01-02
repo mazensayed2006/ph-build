@@ -88,7 +88,8 @@ class HarnessTearDown : TestRule {
           val out = File(System.getProperty("java.io.tmpdir") ?: "/tmp", "ph-harness-app")
           com.devicehealth.app.Trace.setFileDir(out)
           com.devicehealth.app.ErrorLog.setFileDir(out)
-        } catch (ignored: Throwable) {
+        } catch (t: Throwable) {
+          note(description, "app-file-dirs", t)
         }
         try {
           base.evaluate()
@@ -96,7 +97,8 @@ class HarnessTearDown : TestRule {
           threads(description)
           try {
             HarnessStore.close()
-          } catch (ignored: Throwable) {
+          } catch (t: Throwable) {
+            note(description, "store-close", t)
           }
           sweep(description)
         }
@@ -119,7 +121,8 @@ class HarnessTearDown : TestRule {
         if (t.name in skip) continue
         live.add(t.name + if (t.isDaemon) "(daemon)" else "(NOT a daemon)")
       }
-    } catch (ignored: Throwable) {
+    } catch (t: Throwable) {
+      note(description, "threads", t)
     }
     if (live.isNotEmpty()) {
       println("HARNESS_THREADS " + description.methodName + " -> " + live.sorted().take(25).joinToString(" | "))
@@ -130,6 +133,7 @@ class HarnessTearDown : TestRule {
     val dataDir: File? = try {
       RuntimeEnvironment.getApplication().filesDir?.parentFile
     } catch (t: Throwable) {
+      note(description, "data-dir", t)
       null
     }
     val dir = dataDir ?: return
@@ -137,10 +141,12 @@ class HarnessTearDown : TestRule {
     val left = ArrayList<String>()
     try {
       dir.walkTopDown().forEach { f -> if (f.isFile) left.add(f.name) }
-    } catch (ignored: Throwable) {
+    } catch (t: Throwable) {
+      note(description, "walk-before", t)
     }
     if (left.isNotEmpty()) {
       println("HARNESS_LEFT_BEHIND " + description.methodName + " -> " + left.take(12).joinToString(","))
+      println("HARNESS_SWEEP_START " + description.methodName + " -> files=" + left.size)
     }
     /* THE UPLOADERS ARE TOLD TO STOP FIRST (Main, 2/1). The files that survive our sweep are not
        ours: `com.google.android.datatransport.events`, `com.crashlytics.settings.json`, `start-time`
@@ -151,7 +157,9 @@ class HarnessTearDown : TestRule {
     try {
       com.google.firebase.crashlytics.FirebaseCrashlytics.getInstance()
         .setCrashlyticsCollectionEnabled(false)
-    } catch (ignored: Throwable) {
+      println("HARNESS_SWEEP_FIREBASE " + description.methodName + " -> ok")
+    } catch (t: Throwable) {
+      note(description, "crashlytics", t)
     }
     /* NOT delete(): THAT IS THE FLAKY ONE (Main, 2/1). Two runs of the same tree came out 0 crashes
        and 3 crashes. Deleting the Firebase app shuts its transports down while its own threads are
@@ -178,7 +186,8 @@ class HarnessTearDown : TestRule {
       val files = ArrayList<File>()
       try {
         dir.walkTopDown().forEach { f -> if (f.isFile) files.add(f) }
-      } catch (ignored: Throwable) {
+      } catch (t: Throwable) {
+        note(description, "walk-round-" + rounds, t)
       }
       if (files.isEmpty()) {
         quiet++
@@ -187,28 +196,48 @@ class HarnessTearDown : TestRule {
         for (f in files) {
           try {
             if (f.delete()) removed++
-          } catch (ignored: Throwable) {
+          } catch (t: Throwable) {
+            note(description, "delete-" + f.name, t)
           }
         }
       }
       if (quiet < QUIET_CHECKS && rounds < MAX_ROUNDS) {
         try {
           Thread.sleep(QUIET_PAUSE_MS)
-        } catch (ignored: InterruptedException) {
+        } catch (e: InterruptedException) {
+          note(description, "sleep", e)
           Thread.currentThread().interrupt()
           break
         }
       }
     }
+    println("HARNESS_SWEEP_TAIL " + description.methodName)
     val still = ArrayList<String>()
     try {
       dir.walkTopDown().forEach { f -> if (f.isFile) still.add(f.name) }
-    } catch (ignored: Throwable) {
+    } catch (t: Throwable) {
+      note(description, "walk-after", t)
     }
     if (removed > 0 || still.isNotEmpty()) {
       println("HARNESS_SWEPT " + description.methodName + " -> removed=" + removed
         + " rounds=" + rounds + " quiet=" + quiet
         + " left=" + still.size + (if (still.isEmpty()) "" else ": " + still.take(8).joinToString(",")))
+    }
+    if (left.isNotEmpty()) {
+      println("HARNESS_SWEEP_END " + description.methodName + " -> removed=" + removed + " left=" + still.size)
+    }
+  }
+
+  /**
+   * A THROWABLE IN THE TEARDOWN IS NEVER SWALLOWED IN SILENCE (Main, 2/1). A catch that prints
+   * nothing is the same defect this gate has been chasing all day: the worker exits 1, the log says
+   * nothing, and the next guess is as good as the last. Every one of these is printed on every run.
+   */
+  private fun note(description: Description, step: String, t: Throwable) {
+    try {
+      println("HARNESS_TEARDOWN_ERR " + description.methodName + " -> " + step + " "
+        + t.javaClass.name + ": " + (t.message ?: ""))
+    } catch (ignored: Throwable) {
     }
   }
 }
