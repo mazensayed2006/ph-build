@@ -307,6 +307,36 @@ else
   echo "MEM_DELTA_OVERVIEW=not-measured (the page did not report rows, so the two numbers are not a measurement)"
 fi
 
+# WHAT THE «ALL MEDIA» SCREEN ACTUALLY SAID (Main, 2/1). The media agent read the tree and says the
+# markers that decide this screen are already in 167, so this run pulls them instead of a new one:
+# whether the page loaded, what the store held under each condition, whether the incoming row is a
+# placeholder, and the sentence on the glass. The last one is the one that settles it - a query that
+# returned nothing and a query that threw both draw an empty grid, and the app prints a different
+# line for each.
+echo "--- all media screen ---"
+adb logcat -d 2>/dev/null | grep -E "overview\.load|overview\.store|receive\.row|sync\.media\.placeholder" | tail -40 | tee "$W/all-media-markers.txt"
+OVERVIEW_LOAD=$(adb logcat -d 2>/dev/null | grep -oE "overview\.load[^|]*" | tail -3 | tr '\n' ' ')
+OVERVIEW_STORE=$(adb logcat -d 2>/dev/null | grep -oE "overview\.store[^|]*" | tail -3 | tr '\n' ' ')
+OVERVIEW_TOTAL=$(adb logcat -d 2>/dev/null | grep -oE "overview\.store\.total[^|]*" | tail -2 | tr '\n' ' ')
+RECEIVE_ROW=$(adb logcat -d 2>/dev/null | grep -c "receive\.row")
+RECEIVE_READY=$(adb logcat -d 2>/dev/null | grep -c "receive\.row\.ready")
+SYNC_PLACEHOLDER=$(adb logcat -d 2>/dev/null | grep -c "sync\.media\.placeholder")
+echo "OVERVIEW_LOAD=${OVERVIEW_LOAD:-none}"
+echo "OVERVIEW_STORE=${OVERVIEW_STORE:-none}"
+echo "OVERVIEW_STORE_TOTAL=${OVERVIEW_TOTAL:-none}"
+echo "RECEIVE_ROW=$RECEIVE_ROW RECEIVE_ROW_READY=$RECEIVE_READY SYNC_MEDIA_PLACEHOLDER=$SYNC_PLACEHOLDER"
+# THE SENTENCE ON THE SCREEN, IN BOTH LANGUAGES THE APP WRITES IT IN (MediaOverviewPageFragment.kt:
+# "مفيش حاجة هنا" / "Nothing here yet" for an empty page, "مش قادر يقرا الميديا" / "Couldn't read the
+# media" for a page whose query threw). One line, and it is the difference between a store that is
+# empty and a read that failed.
+if grep -q "مش قادر يقرا الميديا\|Couldn't read the media" "$W/media-texts.txt" 2>/dev/null; then
+  echo "ALL_MEDIA_TEXT=failed-read (the page says it could not read the media)"
+elif grep -q "مفيش حاجة هنا\|Nothing here yet" "$W/media-texts.txt" 2>/dev/null; then
+  echo "ALL_MEDIA_TEXT=empty-page (the page says there is nothing here)"
+else
+  echo "ALL_MEDIA_TEXT=neither (the dump is $W/media-texts.txt)"
+fi
+
 # RUN 52814787558 SAID SUCCESS AND PHOTOGRAPHED THE HEALTH PAGE. The activity start printed the
 # intent, the screenshot was taken ten seconds later on whatever was in front, and the script exited
 # 0 - so "the run is green" said nothing about the screen this proof exists to look at. The screen is
