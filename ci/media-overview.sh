@@ -19,6 +19,11 @@ set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 W="${OUT:-media-artifacts}"; mkdir -p "$W"
 PKG=com.devicehealth.app
+# THE WORKER'S ORIGIN, DEFINED HERE BECAUSE THE VIDEO BLOCK NEEDS IT. Run 53280479499 printed curl_rc=1
+# with an empty stderr twice: curl's "Unsupported protocol" for an empty URL. $BASE was never set in this
+# script - ci-account.sh keeps its own local copy - so the second account's login went to "/api/login"
+# and failed for a reason that had nothing to do with the account.
+BASE="${PH_BASE:-https://phone-health-preview.studentmailmail28.workers.dev}"
 MEDIA_ACT="$PKG/org.thoughtcrime.securesms.mediaoverview.MediaOverviewActivity"
 step(){ echo; echo "== $*"; }
 dump(){ adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml "$W/$1.xml" >/dev/null 2>&1; python3 "$HERE/ui.py" texts "$W/$1.xml" > "$W/$1-texts.txt" 2>/dev/null; echo "--- $1"; head -25 "$W/$1-texts.txt"; }
