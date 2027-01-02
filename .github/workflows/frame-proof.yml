@@ -66,22 +66,38 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # THE SAME SDK THE AVD IS CREATED IN, BECAUSE THE FIRST ATTEMPT USED TWO (2/1). It took
+      # sdkmanager from the image's preinstalled SDK and then asked that SDK's emulator for an AVD
+      # named phf, and the emulator answered "Unknown AVD name [phf]" - the AVD had been written
+      # somewhere the emulator does not look. media-overview.yml creates and boots from one SDK in
+      # its own directory, and that is what this does now, with -list-avds printed so the next
+      # failure says what exists instead of what is missing.
       - name: Android SDK and the emulator image
         run: |
           set -euo pipefail
-          SDK="$ANDROID_HOME"
+          SDK="$HOME/android-sdk"
+          mkdir -p "$SDK/cmdline-tools"
+          if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            curl -fsSL -o /tmp/tools.zip https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+            unzip -q /tmp/tools.zip -d /tmp/cmdline
+            mv /tmp/cmdline/cmdline-tools "$SDK/cmdline-tools/latest"
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
           echo "PATH=$SDK/platform-tools:$SDK/emulator:$PATH" >> "$GITHUB_ENV"
-          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n phf -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force > /dev/null
 
       - name: the device, booted
         run: |
           set -euo pipefail
-          SDK="$ANDROID_HOME"
+          SDK="$HOME/android-sdk"
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n phf -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force
+          echo "avds: $("$SDK/emulator/emulator" -list-avds | tr '\n' ' ')"
           nohup "$SDK/emulator/emulator" -avd phf -port 5556 -no-window -no-audio -no-boot-anim \
             -gpu swiftshader_indirect -no-snapshot -wipe-data > /tmp/emulator.log 2>&1 &
-          if ! timeout 180 adb -s emulator-5556 wait-for-device; then
-            echo "::error::no device came up in 180s"; adb devices; tail -60 /tmp/emulator.log; exit 1
+          if ! timeout 240 adb -s emulator-5556 wait-for-device; then
+            echo "::error::no device came up in 240s"; adb devices; tail -60 /tmp/emulator.log; exit 1
           fi
           BOOT=""
           for i in $(seq 1 90); do
