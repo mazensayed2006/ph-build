@@ -462,7 +462,13 @@ tasks.withType(Test).configureEach {
        be named: stdout and stderr of the test JVM were simply not written. A failure that leaves no
        evidence is the same problem as a check that cannot fail. Full exceptions, and the streams. */
     testLogging {
-        showStandardStreams = true
+        /* THE STREAMS ARE OFF AGAIN, AND THAT IS THE SUSPECT (Main, 2/1). This tree was green at
+           a6f48163 and has died in the test worker on every run since the streams were switched on:
+           exit value 1, no exception, no hs_err, always right after a test that prints a report of
+           hundreds of lines. A captured stdout is a pipe through the worker, and everyLayoutInflates
+           and everyGraphIsWalkable both print thousands of lines through it. Until the crash is
+           proved to be something else, the suite does not route its own output through the worker. */
+        showStandardStreams = false
         exceptionFormat = 'full'
         /* STARTED AS WELL AS FAILED (Main, 2/1). The executor dies with exit value 1 and the log ends
            on whatever the last finished test printed - so the test that was RUNNING when the JVM died
