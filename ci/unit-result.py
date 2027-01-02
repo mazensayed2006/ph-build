@@ -242,7 +242,7 @@ def main(attempt):
             r'non-zero exit value|Gradle Test Executor', open(log_path(), errors='ignore').read()):
         print('EXECUTOR_CRASHES=UNPARSED (a class failed and the crash phrase did not parse)')
     else:
-        print('EXECUTOR_CRASHES=%d (printed, never fails)' % crash_count)
+        print('EXECUTOR_CRASHES=%d (the verdict below fails on this - see CRASH_*)' % crash_count)
     # WHAT WAS COMPILED AND IS NOT A TEST CLASS, COUNTED. It used to be the literal "EXCLUDED: none",
     # which is a sentence that cannot be wrong and therefore says nothing (QA, 30/12).
     registered = registered_exclusions()
