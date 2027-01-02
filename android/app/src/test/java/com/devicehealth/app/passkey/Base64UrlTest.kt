@@ -12,6 +12,14 @@ import org.junit.Test
 
 class Base64UrlTest {
 
+  /* THROWAWAY BRANCH fix/crash-proof - NOT FOR MERGE. Main, 2/1: a check that cannot fail is not a
+     check. Built on a tree whose teardown is back to listing only, so the halt below is the only
+     thing that can kill the executor. */
+  @Test
+  fun executorDies() {
+    Runtime.getRuntime().halt(9)
+  }
+
   @Test
   fun encodeWritesTheUrlAlphabetWithoutPadding() {
     assertEquals("", Base64Url.encode(ByteArray(0)))
