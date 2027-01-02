@@ -1,0 +1,122 @@
+name: frame proof
+
+# THE FRAME DECODE, MEASURED ON A DEVICE (Main, 2/1).
+#
+# `dumpsys meminfo` around a tap could not answer whether a video frame is decoded at the clip's own
+# resolution: two runs on one build with one video gave +25,311 KB and -16,791 KB. This runs the one
+# test that can answer it - androidTest/MediaFrameDecodeTest, which decodes the same 1920x1080 frame
+# full-size and at 480x270 in one process and asserts the bitmap it got back.
+#
+# Nothing here publishes, signs for delivery, or touches the worker. It builds the debug apk and its
+# androidTest apk from the tree in this repository, installs both on an emulator, and runs them.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'the tree sha this run is recorded against (printed only)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  frame:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: SDK packages
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          set -euo pipefail
+          SDKM=$(ls -d /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)
+          echo "sdkmanager: $SDKM"
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" "platform-tools" "build-tools;37.0.0" "platforms;android-37.0" \
+            || "$SDKM" "platform-tools" "build-tools;36.0.0" "platforms;android-36"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      - name: the two apks
+        working-directory: android
+        run: |
+          set -euo pipefail
+          # the debug variant and its test apk: the release path needs signing material and this proof
+          # does not - it is about a decoder, not about a shipping build.
+          gradle :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --console=plain --build-cache
+          ls -l app/build/outputs/apk/debug/ app/build/outputs/apk/androidTest/debug/ 2>/dev/null || true
+
+      - name: KVM for the emulator
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Android SDK and the emulator image
+        run: |
+          set -euo pipefail
+          SDK="$ANDROID_HOME"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
+          echo "PATH=$SDK/platform-tools:$SDK/emulator:$PATH" >> "$GITHUB_ENV"
+          echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n phf -k "system-images;android-34;google_apis;x86_64" -d pixel_5 --force > /dev/null
+
+      - name: the device, booted
+        run: |
+          set -euo pipefail
+          SDK="$ANDROID_HOME"
+          nohup "$SDK/emulator/emulator" -avd phf -port 5556 -no-window -no-audio -no-boot-anim \
+            -gpu swiftshader_indirect -no-snapshot -wipe-data > /tmp/emulator.log 2>&1 &
+          if ! timeout 180 adb -s emulator-5556 wait-for-device; then
+            echo "::error::no device came up in 180s"; adb devices; tail -60 /tmp/emulator.log; exit 1
+          fi
+          BOOT=""
+          for i in $(seq 1 90); do
+            BOOT=$(adb -s emulator-5556 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            [ "$BOOT" = "1" ] && { echo "booted after $((i*4))s"; break; }
+            sleep 4
+          done
+          if [ "$BOOT" != "1" ]; then
+            echo "::error::the emulator did not finish booting"; adb devices; tail -60 /tmp/emulator.log; exit 1
+          fi
+
+      - name: the frame, both ways
+        run: |
+          set -uo pipefail
+          APP=$(ls -1 android/app/build/outputs/apk/debug/*.apk | head -1)
+          TEST=$(ls -1 android/app/build/outputs/apk/androidTest/debug/*.apk | head -1)
+          echo "app:  $APP"
+          echo "test: $TEST"
+          adb -s emulator-5556 install -r -t "$APP"  || { echo "::error::the app did not install"; exit 1; }
+          adb -s emulator-5556 install -r -t "$TEST" || { echo "::error::the test apk did not install"; exit 1; }
+          set +e
+          adb -s emulator-5556 shell am instrument -w -r \
+            -e class com.devicehealth.app.MediaFrameDecodeTest \
+            com.devicehealth.app.test/androidx.test.runner.AndroidJUnitRunner 2>&1 | tee /tmp/frame.log
+          RC=${PIPESTATUS[0]}
+          echo "INSTRUMENT_EXIT=$RC"
+          grep -E "^FRAME |OK \(|FAILURES|INSTRUMENTATION_" /tmp/frame.log || true
+          if grep -q "^FRAME full=" /tmp/frame.log && grep -q "^FRAME scaled=" /tmp/frame.log; then
+            echo "FRAME_PROOF=measured"
+          else
+            echo "FRAME_PROOF=missing (the test did not print both frames)"
+          fi
+          exit "$RC"
+
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frame-proof
+          path: |
+            /tmp/frame.log
+            /tmp/emulator.log
+          if-no-files-found: warn

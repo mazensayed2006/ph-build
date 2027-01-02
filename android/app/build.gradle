@@ -84,6 +84,10 @@ android {
         /* The app's own identity, decided: it installs as this app, not beside it. The namespace below is the
            same string, so the R class every ported file imports is untouched either way. */
         applicationId 'com.devicehealth.app'
+        /* OURS: the instrumented test runner, added 2/1 with the first androidTest in this tree. The
+           frame-decode measurement needs a real decoder, and MediaMetadataRetriever has no JVM
+           implementation - Robolectric cannot answer it. Nothing else in the build reads this. */
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         minSdk 26
         targetSdk 34
         versionCode vp.VERSION_CODE as int
@@ -411,6 +415,11 @@ dependencies {
        every harness test down before it could look at the tree. The uber jar is the same provider,
        built for the JVM, and it is what upstream uses for its own unit tests. */
     testImplementation 'org.conscrypt:conscrypt-openjdk-uber:2.5.2'
+
+    /* THE FIRST INSTRUMENTED TEST (2/1): the frame decode is a platform call, so it is measured on a
+       device rather than guessed at from a process total. */
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
 }
 
 wire {
