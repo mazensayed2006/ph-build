@@ -35,6 +35,38 @@ CLASS_ROOTS = (
 )
 
 
+# THE PATHS ABOVE ARE THE ONES THAT WERE MEASURED, AND THEY ARE NOT ALL OF THEM. Run 53264841247
+# named the fourteen classes that reported a result file and were not in `expected`: thirteen of them
+# are the tree's Java tests, and `app/build/intermediates/javac/debugUnitTest/classes` holds zero
+# class files under AGP 9 - so the javac output lives somewhere this list does not name. Rather than
+# replace one remembered path with another, the roots are discovered: every `classes` directory the
+# two compilers write under the test variant, kept only when it actually contains class files, and
+# still printed with its own count so a rename reads as a line rather than as a smaller denominator.
+CLASS_ROOT_PATTERNS = (
+    'app/build/intermediates/built_in_kotlinc/*/**/classes',
+    'app/build/intermediates/javac/*/**/classes',
+    'app/build/tmp/kotlin-classes/*',
+)
+
+
+def discovered_roots():
+    roots = []
+    for pattern in CLASS_ROOT_PATTERNS:
+        for path in glob.glob(pattern, recursive=True):
+            if os.path.isdir(path) and glob.glob(path + '/**/*.class', recursive=True):
+                roots.append(path)
+    return roots
+
+
+def class_roots():
+    """The measured roots first, then anything the two compilers wrote that they do not name."""
+    ordered = []
+    for root in list(CLASS_ROOTS) + discovered_roots():
+        if root not in ordered:
+            ordered.append(root)
+    return ordered
+
+
 def all_compiled():
     """Every class file the test source set produced, inner classes collapsed onto their outer one.
 
@@ -43,7 +75,7 @@ def all_compiled():
     the exact hole this file exists to close. The outer class is the unit that gets a result file.
     """
     names = set()
-    for root in CLASS_ROOTS:
+    for root in class_roots():
         for path in glob.glob(root + '/**/*.class', recursive=True):
             name = os.path.relpath(path, root)[:-len('.class')].replace(os.sep, '.')
             names.add(name.split('$')[0])
@@ -153,7 +185,7 @@ def main(attempt):
     print('CLASSES=%d REPORTED=%d MISSING=%d' % (total, len(reported), len(missing)))
     # THE THREE NUMBERS THAT SAY WHAT THE DENOMINATOR IS, AND WHERE IT CAME FROM (Main, 1/1 20:33).
     print('EXPECTED=%d REPORTED=%d MISSING=%d' % (len(expected), len(reported), len(missing)))
-    for root in CLASS_ROOTS:
+    for root in class_roots():
         print('ROOT %s %d' % (root, root_count(root)))
     # A CLASS THAT REPORTED AND IS NOT IN THE DENOMINATOR IS A HOLE IN THE DENOMINATOR, NOT A BONUS.
     # Run 53263757486: EXPECTED=36, REPORTED=50, 290 tests, and the verdict called it GREEN - so the

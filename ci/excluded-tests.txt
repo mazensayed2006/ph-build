@@ -4,4 +4,4 @@
 # question instead of recording it. Every line here is `fully.qualified.Class | reason`, and
 # ci/unit-result.py prints the reason beside the class and counts it in EXCLUDED. A line whose class
 # is not compiled any more is reported as EXCLUDED-STALE, so this file cannot quietly rot either.
-com.devicehealth.app.harness.MediaOverviewEmptyDiagTest | the JVM harness has no sqlcipher native (SQLiteConnection.nativeOpen), so no test in it can open the store; the media counts come from the phone (MediaOverviewStoreDiag)
+# (removed 2/1: this class reports a result file on every run - run 53264841247 listed it under NOT_EXPECTED - so it runs, and an exclusion for a class that runs only hides it from the denominator)
