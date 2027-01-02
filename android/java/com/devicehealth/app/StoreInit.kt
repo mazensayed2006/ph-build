@@ -130,6 +130,9 @@ object StoreInit {
            bare schema. */
         SignalStore.init(app)
         com.devicehealth.app.Perf.note("store.open", android.os.SystemClock.elapsedRealtime() - storeStart, true)
+        /* OURS, 2 Jan: the size of the store, counted once, here, where the store is known open and
+           this thread is already the one doing the work. Never the main thread, never at upload time. */
+        com.devicehealth.app.DiagStore.mark(app)
         /* their "first-launch" step, which nothing in this app ran: the port's AppInitialization is an
            empty no-op, so the once-only seeding every values class does never happened, and a fresh
            install read defaults that were meant to be written once. Their guard is the first-install

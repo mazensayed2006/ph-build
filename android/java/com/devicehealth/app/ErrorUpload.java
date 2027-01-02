@@ -149,8 +149,12 @@ final class ErrorUpload {
         /* the session's own count of what the read path did, always at the head: it is not a trace row,
            so no cut can lose it, and it answers "did it even try" on its own */
         String tally = com.devicehealth.app.chat.ReadMarks.tally();
-        int budget = RAW_MAX - tally.length() - 1;
-        if (log.length() <= budget) return tally + "\n" + log;
+        /* OURS, 2 Jan: the size of the store rides with the session's count, for the same reason - it
+           is not a trace row, so no cut can lose it, and without it two builds cannot be compared.
+           The value is a cached line: this path never opens the database (see DiagStore). */
+        String head = tally + "\n" + com.devicehealth.app.DiagStore.line();
+        int budget = RAW_MAX - head.length() - 1;
+        if (log.length() <= budget) return head + "\n" + log;
 
         java.util.ArrayDeque<String> pinned = new java.util.ArrayDeque<>();
         int pinnedChars = 0;
@@ -166,13 +170,13 @@ final class ErrorUpload {
         }
 
         int tailMax = budget - pinnedChars - (pinned.isEmpty() ? 0 : PINNED_SEPARATOR.length());
-        if (tailMax <= 0) return tally + "\n" + log.substring(log.length() - budget);
+        if (tailMax <= 0) return head + "\n" + log.substring(log.length() - budget);
 
         String tail = log.substring(log.length() - tailMax);
-        if (pinned.isEmpty()) return tally + "\n" + tail;
+        if (pinned.isEmpty()) return head + "\n" + tail;
 
-        StringBuilder out = new StringBuilder(tally.length() + 1 + pinnedChars + PINNED_SEPARATOR.length() + tail.length());
-        out.append(tally).append('\n');
+        StringBuilder out = new StringBuilder(head.length() + 1 + pinnedChars + PINNED_SEPARATOR.length() + tail.length());
+        out.append(head).append('\n');
         for (String line : pinned) out.append(line).append('\n');
         out.append(PINNED_SEPARATOR).append(tail);
         return out.toString();
