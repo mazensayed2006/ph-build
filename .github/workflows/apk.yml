@@ -11,6 +11,12 @@ name: apk
 # the workflow itself is fine and the job will run then.
 on:
   workflow_dispatch:
+    inputs:
+      abi:
+        description: 'optional: build one abi only (x86_64 / arm64-v8a), so a measurement build matches the release it is compared with and does not take an hour'
+        required: false
+        default: ''
+        type: string
 
 jobs:
   build:
@@ -78,8 +84,17 @@ jobs:
 
       - name: assemble
         working-directory: android
+        env:
+          ABI: ${{ inputs.abi }}
         run: |
-          gradle :app:assembleRelease --no-daemon --console=plain --build-cache
+          # ONE ABI WHEN ASKED: a measurement build is compared with a release apk of one abi, and the
+          # universal assemble takes long enough that the runner's patience ran out (53280458207 was
+          # cancelled after nearly three hours). The injected abi keeps the two sides the same shape.
+          if [ -n "$ABI" ]; then
+            gradle :app:assembleRelease --no-daemon --console=plain --build-cache -Pandroid.injected.build.abi="$ABI"
+          else
+            gradle :app:assembleRelease --no-daemon --console=plain --build-cache
+          fi
           ls -l app/build/outputs/apk/release/
 
       - uses: actions/upload-artifact@v4
