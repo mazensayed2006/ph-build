@@ -29,10 +29,15 @@ import java.io.File
 class MediaFrameDecodeTest {
 
   private fun clip(): File {
-    val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-    val out = File(ctx.cacheDir, "frame-test.mp4")
+    val instrumentation = InstrumentationRegistry.getInstrumentation()
+    /* THE TEST'S OWN ASSETS, NOT THE APP'S (first device run, 2/1). `targetContext.assets` is the
+       app under test, and this clip lives in the androidTest apk, so the first run on the emulator
+       died with FileNotFoundException: frame-test.mp4 before it decoded anything. A 1 MB test clip
+       has no business in the shipping apk; it is read from the apk that carries it. */
+    val testAssets = instrumentation.context.assets
+    val out = File(instrumentation.targetContext.cacheDir, "frame-test.mp4")
     if (!out.exists() || out.length() == 0L) {
-      ctx.assets.open("frame-test.mp4").use { input -> out.outputStream().use { input.copyTo(it) } }
+      testAssets.open("frame-test.mp4").use { input -> out.outputStream().use { input.copyTo(it) } }
     }
     return out
   }

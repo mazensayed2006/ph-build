@@ -28,7 +28,6 @@ import java.io.File
  * the next run honest:
  *
  *   1. closes the harness store if the test installed it ([HarnessStore.close]);
- *   1b. ENDS the threads still alive, with a bounded wait, and names the ones that survived;
  *   2. LISTS what is still in the test's own data directory and prints `HARNESS_LEFT_BEHIND <test>
  *      -> <files>`, so a leftover names the file and not the test that happened to be cleaning up;
  *   3. deletes those files, so the runner's own delete cannot throw.
@@ -38,90 +37,44 @@ import java.io.File
  */
 class HarnessTearDown : TestRule {
 
-  private companion object {
-    /** the whole test's budget for letting its threads go, not a budget per thread */
-    const val JOIN_BUDGET_MS = 2000L
-  }
-
   override fun apply(base: Statement, description: Description): Statement =
     object : Statement() {
       override fun evaluate() {
         try {
           base.evaluate()
         } finally {
-          /* THE ORDER IS THE FIX (Main, 2/1): close the store, then let the threads that were using
-             it finish, then sweep. Listing them and sweeping under them was a sleep with extra
-             steps - it made the crash rarer and never removed it. */
+          threads(description)
           try {
             HarnessStore.close()
           } catch (ignored: Throwable) {
           }
-          quiesce(description)
           sweep(description)
         }
       }
     }
 
   /**
-   * THE THREADS THAT OUTLIVED THE TEST, ENDED BEFORE THE DIRECTORY IS DELETED.
-   *
-   * This used to list them and leave them running, and the run on 2/1 (b5729d2f) died exactly the
-   * way the header describes: Robolectric's own teardown walked the data directory while a writer
-   * still had it open, and the exception took the worker down after 267 tests had passed. A listing
-   * is evidence, not a fix.
-   *
-   * Two limits, both deliberate. The wait is bounded (JOIN_BUDGET_MS for the whole test, not per
-   * thread), so a thread that ignores an interrupt cannot hang the suite. And a thread that survives
-   * is NAMED in HARNESS_THREADS_ALIVE instead of being hidden: a rule that waited forever would turn
-   * one slow test into a stalled gate, and a rule that said nothing would let a real leak look like a
-   * clean teardown.
+   * THE THREADS THAT OUTLIVED THE TEST. Something writes into the data directory after this rule
+   * sweeps it and before Robolectric deletes it, and a sleep would only make the crash rarer and the
+   * cause harder to find. A thread's name says what it is - a trace flush, an OkHttp dispatcher, a
+   * coroutine - and the fix is to end it, not to sweep after it.
    */
-  private fun quiesce(description: Description) {
-    val live = liveThreads()
-    if (live.isEmpty()) return
-    println("HARNESS_THREADS " + description.methodName + " -> " + names(live))
-    for (t in live) {
-      try {
-        t.interrupt()
-      } catch (ignored: Throwable) {
-      }
-    }
-    val deadline = System.currentTimeMillis() + JOIN_BUDGET_MS
-    for (t in live) {
-      val left = deadline - System.currentTimeMillis()
-      if (left <= 0L) break
-      try {
-        t.join(left)
-      } catch (ignored: Throwable) {
-      }
-    }
-    val survivors = liveThreads()
-    if (survivors.isNotEmpty()) {
-      println("HARNESS_THREADS_ALIVE " + description.methodName + " -> " + survivors.size + ": "
-        + names(survivors))
-    }
-  }
-
-  private fun liveThreads(): List<Thread> {
+  private fun threads(description: Description) {
     val skip = setOf("main", "Test worker", "Signal Catcher", "Finalizer", "Reference Handler",
       "Common-Cleaner", "Attach Listener", "Notification Thread")
-    val me = Thread.currentThread()
-    val live = ArrayList<Thread>()
+    val live = ArrayList<String>()
     try {
       for (t in Thread.getAllStackTraces().keys) {
         if (!t.isAlive) continue
-        if (t === me) continue
         if (t.name in skip) continue
-        live.add(t)
+        live.add(t.name + if (t.isDaemon) "(daemon)" else "(NOT a daemon)")
       }
     } catch (ignored: Throwable) {
     }
-    return live
+    if (live.isNotEmpty()) {
+      println("HARNESS_THREADS " + description.methodName + " -> " + live.sorted().take(25).joinToString(" | "))
+    }
   }
-
-  private fun names(live: List<Thread>): String =
-    live.map { it.name + if (it.isDaemon) "(daemon)" else "(NOT a daemon)" }.sorted().take(25)
-      .joinToString(" | ")
 
   private fun sweep(description: Description) {
     val dataDir: File? = try {
