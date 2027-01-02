@@ -340,8 +340,15 @@ class ConversationHostActivity : AppCompatActivity(), MainNavigationEventSink,
     /* THE STRIP IS A STATE. The extra is still honoured for the screens that were opened while the
        phone knew it was offline, but the answer now comes from the outbox: a row waiting for the
        network says so on any screen, and a network that is back says nothing. */
+    /* MEASURED, NOT CHANGED (Main, 2/1). chat.open rose from 95.5 to 149 ms between 1.4.2 and 167
+       and this line is the one piece of synchronous work the open path gained in between: it reads a
+       preference and asks the connectivity service before the first draw. The number decides whether
+       it is the cause; nothing about the answer changes here, and the short-circuit above it stays
+       exactly as it was. */
+    val stripT0 = android.os.SystemClock.elapsedRealtime()
     val offline = intent.getBooleanExtra(EXTRA_OFFLINE, false) ||
       com.devicehealth.app.chat.OfflineStrip.on(this)
+    Perf.note("chat.strip", android.os.SystemClock.elapsedRealtime() - stripT0, always = true)
     if (offline) {
       /* THE STRIP THAT SAYS WHY NOTHING IS LEAVING. Above the conversation, in its own row, so the
          messages the phone already has are drawn underneath it rather than replaced by a page that

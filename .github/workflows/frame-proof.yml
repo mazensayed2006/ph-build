@@ -47,6 +47,11 @@ jobs:
 
       - name: the two apks
         working-directory: android
+        # the tree's gradle.properties allows the compiler 1 GB, which is enough for the release tasks
+        # gate.yml runs and not for the debug variant's full module graph: the first attempt died in
+        # :app:compileDebugKotlin with "Java heap space". Same heap gate.yml gives its own builds.
+        env:
+          GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
         run: |
           set -euo pipefail
           # the debug variant and its test apk: the release path needs signing material and this proof
