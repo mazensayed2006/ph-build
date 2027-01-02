@@ -135,6 +135,17 @@ jobs:
           adb -s emulator-5554 shell settings put global window_animation_scale 0.0 || true
           adb -s emulator-5554 shell input keyevent 82 || true
 
+      # FFMPEG, BECAUSE THE MEASUREMENT NEEDS A REAL VIDEO. Run 53276176319 printed VIDEO=no-ffmpeg:
+      # the runner image does not carry it, so the frame the heap pays for was never there and the
+      # number it produced was five picture tiles, not a video's frame.
+      - name: ffmpeg, for the video the measurement is about
+        run: |
+          set -euo pipefail
+          command -v ffmpeg >/dev/null 2>&1 && { ffmpeg -version | head -1; exit 0; }
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          ffmpeg -version | head -1
+
       - name: The media question
         env:
           PH_CI_USER: ${{ secrets.PH_CI_USER }}

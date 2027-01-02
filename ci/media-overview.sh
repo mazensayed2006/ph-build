@@ -154,7 +154,9 @@ adb shell am start -n "$MEDIA_ACT" 2>&1 | tee "$W/start.txt"
 # the app's own line, then takes the screenshot, the dump and the memory in that moment.
 ROWS_SIGNAL=""
 for i in $(seq 1 40); do
-  ROWS_SIGNAL=$(adb logcat -d 2>/dev/null | sed -n 's/.*perf\.media\.rows+\([0-9][0-9]*\)=.*/\1/p' | tail -1)
+  # THE LARGEST, NOT THE LAST: the page logs rows+5 when it draws and rows+0 on a later pass, and the
+  # first run of this read "0" off the second line and called a five-row page empty.
+  ROWS_SIGNAL=$(adb logcat -d 2>/dev/null | sed -n 's/.*perf\.media\.rows+\([0-9][0-9]*\)=.*/\1/p' | sort -n | tail -1)
   [ -n "$ROWS_SIGNAL" ] && break
   sleep 1
 done
