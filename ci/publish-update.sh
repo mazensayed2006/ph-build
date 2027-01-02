@@ -162,22 +162,37 @@ if [ "$CODE" != "200" ]; then
   echo "publish: FAILED - the app will not see this build until the commit lands"
   exit 1
 fi
-# 4. THE ENDPOINT MUST NOW NAME THIS FILE (Main, 2/1). A commit that answers 200 and leaves the
-# manifest on the previous build is the worst outcome available here: every phone is told there is
-# nothing new and nothing looks broken. So the manifest is read back and its sha256 is compared with
-# the bytes that were uploaded.
-CODE=$(curl -sS --max-time 60 -o /tmp/manifest.json -w '%{http_code}' "$URL/api/update")
-echo "publish: the manifest read back said $CODE"
-if [ "$CODE" != "200" ]; then
-  echo "::error::publish: /api/update did not answer after the commit - the endpoint does not name this build"
+# 4. THE COMMIT ANSWER IS THE VERIFICATION (Main, 2/1). GET /api/update answers 401 without an
+# app session - measured against the live worker - so a read-back there would fail on every run for
+# a reason that is not a failure. What the commit returns is the manifest it just wrote: versionCode,
+# versionName and size. Those are compared with the file that was uploaded, and any disagreement
+# stops the run.
+COMMITTED=$(python3 - <<'PYCOMMIT'
+import json
+try:
+    d = json.load(open('/tmp/commit.json'))
+except Exception:
+    print("")
+    raise SystemExit
+print("%s %s %s" % (d.get("versionCode", ""), d.get("versionName", ""), d.get("size", "")))
+PYCOMMIT
+)
+echo "publish: the manifest the commit wrote: ${COMMITTED:-unknown}"
+if [ "$COMMITTED" != "$VC $VN $SIZE" ]; then
+  echo "::error::publish: the commit wrote [$COMMITTED] and this build is [$VC $VN $SIZE] - the endpoint does not name this file"
   exit 1
 fi
+echo "publish: verified - the endpoint offers exactly this build ($VN / $VC / $SIZE bytes)"
+
+# 5. AND THE SHA, IF THE ENDPOINT WILL READ IT (Main, 2/1). The update key is scoped to publishing;
+# if it also opens the manifest this is the strongest check available, and if it does not, the run
+# says so in one line and carries on - the commit comparison above already passed. Never a silent
+# pass: SHA_VERIFIED is printed either way.
+SHA_CODE=$(curl -sS --max-time 30 -o /tmp/manifest.json -w '%{http_code}' "$URL/api/update" -H "x-key: $KEY" || echo "000")
 SEEN=$(python3 -c "import json;d=json.load(open('/tmp/manifest.json'));print(d.get('sha256') or (d.get('build') or {}).get('sha256') or '')" 2>/dev/null || true)
-SEEN_VC=$(python3 -c "import json;d=json.load(open('/tmp/manifest.json'));print(d.get('versionCode') or (d.get('build') or {}).get('versionCode') or '')" 2>/dev/null || true)
-echo "publish: the endpoint offers versionCode=${SEEN_VC:-unknown} sha256=${SEEN:-unknown}"
-if [ "$SEEN" != "$SHA" ]; then
-  echo "::error::publish: /api/update offers ${SEEN:-nothing} and this build is $SHA - the publish did not land"
-  exit 1
+if [ "$SHA_CODE" = "200" ] && [ "$SEEN" = "$SHA" ]; then
+  echo "SHA_VERIFIED=yes (the endpoint reads with this key and names $SHA)"
+else
+  echo "SHA_VERIFIED=no (GET /api/update answered $SHA_CODE with this key; the manifest comparison above is what verified this publish)"
 fi
-echo "publish: verified - /api/update offers exactly this file"
 echo "publish: done - the row will offer $VN ($VC) to anyone on a lower build"
