@@ -138,7 +138,6 @@ jobs:
             echo "::error::the instrumented test failed - see the log above"
             exit 1
           fi
-          if ! grep -q "^FRAME_PROOF=measured" <<< "FRAME_PROOF=measured" 2>/dev/null; then :; fi
           if ! grep -q "^FRAME full=" /tmp/frame.log || ! grep -q "^FRAME scaled=" /tmp/frame.log; then
             echo "::error::FRAME_PROOF=missing - the test did not print both frames"
             exit 1
