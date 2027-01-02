@@ -66,6 +66,15 @@ private object HarnessShutdownProbe {
 
 class HarnessTearDown : TestRule {
 
+  private companion object {
+    /** how many rounds of delete-and-check a test's directory gets before the rule gives up */
+    const val MAX_ROUNDS = 25
+    /** how many consecutive empty checks count as a quiet window */
+    const val QUIET_CHECKS = 3
+    /** the pause between checks, in milliseconds */
+    const val QUIET_PAUSE_MS = 20L
+  }
+
   override fun apply(base: Statement, description: Description): Statement =
     object : Statement() {
       override fun evaluate() {
@@ -158,22 +167,33 @@ class HarnessTearDown : TestRule {
        path to exist. Three passes with a short pause, because a writer that is still running puts a
        file back, and HARNESS_SWEPT says what was removed and what survived. */
     var removed = 0
-    for (attempt in 0..2) {
+    var quiet = 0
+    var rounds = 0
+    /* A QUIET WINDOW, NOT A RACE (Main, 2/1). Firebase's writers are periodic, so three passes were
+       as likely to land inside a write as between two. This keeps deleting until the directory has
+       been empty for three checks in a row, or until the budget is gone: a window that is proven
+       quiet rather than hoped for. The budget is per test and small - most tests leave nothing. */
+    while (rounds < MAX_ROUNDS && quiet < QUIET_CHECKS) {
+      rounds++
       val files = ArrayList<File>()
       try {
         dir.walkTopDown().forEach { f -> if (f.isFile) files.add(f) }
       } catch (ignored: Throwable) {
       }
-      if (files.isEmpty()) break
-      for (f in files) {
-        try {
-          if (f.delete()) removed++
-        } catch (ignored: Throwable) {
+      if (files.isEmpty()) {
+        quiet++
+      } else {
+        quiet = 0
+        for (f in files) {
+          try {
+            if (f.delete()) removed++
+          } catch (ignored: Throwable) {
+          }
         }
       }
-      if (attempt < 2) {
+      if (quiet < QUIET_CHECKS && rounds < MAX_ROUNDS) {
         try {
-          Thread.sleep(15L)
+          Thread.sleep(QUIET_PAUSE_MS)
         } catch (ignored: InterruptedException) {
           Thread.currentThread().interrupt()
           break
@@ -187,6 +207,7 @@ class HarnessTearDown : TestRule {
     }
     if (removed > 0 || still.isNotEmpty()) {
       println("HARNESS_SWEPT " + description.methodName + " -> removed=" + removed
+        + " rounds=" + rounds + " quiet=" + quiet
         + " left=" + still.size + (if (still.isEmpty()) "" else ": " + still.take(8).joinToString(",")))
     }
   }
