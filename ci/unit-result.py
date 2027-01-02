@@ -155,6 +155,14 @@ def main(attempt):
     print('EXPECTED=%d REPORTED=%d MISSING=%d' % (len(expected), len(reported), len(missing)))
     for root in CLASS_ROOTS:
         print('ROOT %s %d' % (root, root_count(root)))
+    # A CLASS THAT REPORTED AND IS NOT IN THE DENOMINATOR IS A HOLE IN THE DENOMINATOR, NOT A BONUS.
+    # Run 53263757486: EXPECTED=36, REPORTED=50, 290 tests, and the verdict called it GREEN - so the
+    # scan of the compiled roots is missing fourteen classes that plainly ran. Named here, one per
+    # line, because the fix has to be measured against the names and not guessed.
+    not_expected = sorted(reported - expected)
+    print('NOT_EXPECTED=%d' % len(not_expected))
+    for name in not_expected[:20]:
+        print('NOT_EXPECTED  %s' % name)
     compiled_all = all_compiled()
     if compiled_all:
         print('COMPILED_SAMPLE=%s' % sorted(compiled_all)[0])
@@ -205,7 +213,12 @@ def main(attempt):
         crashed_in_change = sorted(c for c in expected
                                    if any(c.split('.')[-1] == os.path.basename(t).split('.')[0] for t in touched))
 
-    if missing:
+    if not_expected:
+        # THE DENOMINATOR IS WRONG, SO NOTHING THIS RUN SAYS CAN BE CALLED GREEN. The tests may all
+        # have passed; the count that would have caught a class that did not run cannot see these,
+        # and a proof that cannot see its own blind spot is not a proof.
+        verdict, code = 'SUSPECT', 4
+    elif missing:
         print('TRUNCATED: %d of %d classes reported, no result file for: %s'
               % (len(reported), total, ', '.join(missing[:15])))
         inside = [m for m in missing if any(m.split('.')[-1] in t for t in touched)]
