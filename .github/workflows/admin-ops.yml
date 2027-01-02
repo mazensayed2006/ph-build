@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store | parity | parity2 | envtable'
+        description: 'list | cleanup | pair | seal | reseal-dry | feed | update | store | parity | parity2 | envtable | ci-cleanup'
         required: true
         default: 'list'
         type: choice
@@ -27,6 +27,7 @@ on:
           - parity
           - parity2
           - envtable
+          - ci-cleanup
           - commit
           - devices
           - diag
@@ -44,6 +45,18 @@ on:
         default: ''
       vn:
         description: 'commit: versionName of that build'
+        required: false
+        default: ''
+      include:
+        description: 'ci-cleanup: which name patterns (ci, or ci,parity,cand)'
+        required: false
+        default: 'ci'
+      execute:
+        description: 'ci-cleanup: type owner-approved to actually delete; anything else keeps it a dry run'
+        required: false
+        default: ''
+      keep:
+        description: 'ci-cleanup: ids never to delete, comma separated'
         required: false
         default: ''
       sha:
@@ -82,6 +95,31 @@ jobs:
       # megabytes to prove the same point is what this mode exists to avoid. It carries the four
       # numbers the build itself printed, and it prints the status, the keys and the code - never a
       # body, because this repository is public.
+      # DRY UNLESS THE OWNER SAID OTHERWISE, AND THE SWITCH IS NOT THE ONE YOU WOULD GUESS. dry=1 is the
+      # default and the only mode a dispatch gets for free; a real delete needs the word owner-approved
+      # typed into its own input, so a dispatch that meant to look cannot be one field away from deleting.
+      - name: ci-cleanup
+        if: ${{ inputs.mode == 'ci-cleanup' }}
+        env:
+          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+          INCLUDE: ${{ inputs.include }}
+          EXECUTE: ${{ inputs.execute }}
+          KEEP: ${{ inputs.keep }}
+        run: |
+          set -uo pipefail
+          DRY=1
+          if [ "${EXECUTE:-}" = "owner-approved" ]; then DRY=0; fi
+          echo "patterns: ${INCLUDE:-ci}  dry: $DRY  keep: ${KEEP:-none}"
+          CODE=$(curl -sS -o /tmp/cic.json -w '%{http_code}' -X POST -H "x-key: $ADMIN_KEY" -H 'content-type: application/json' \
+            -d "{\"dry\":$DRY,\"include\":\"${INCLUDE:-ci}\",\"keep\":\"${KEEP:-}\"}" "$BASE/api/admin/ci-cleanup")
+          echo "POST /api/admin/ci-cleanup -> HTTP $CODE"
+          jq -c '{ok,dry,patterns,keep,before,after,afterProjected,cap,deleteCount,deleted}' /tmp/cic.json
+          echo "would delete:"
+          jq -c '.wouldDelete[]?' /tmp/cic.json
+          echo "skipped:"
+          jq -c '.skipped[]?' /tmp/cic.json
+          [ "$CODE" = "200" ] || exit 1
+
       - name: commit
         if: ${{ inputs.mode == 'commit' }}
         env:
@@ -378,6 +416,10 @@ jobs:
           curl -sS -o /tmp/ver.json -H "Authorization: Bearer $VERCEL_TOKEN"             "https://api.vercel.com/v9/projects/prj_3bopEM1RF6HhVU42h62ScgCyVmmT/env?decrypt=true"
           echo "vercel env -> $(jq '.envs|length' /tmp/ver.json) entries"
           python3 ph/deployed/tools/env_table.py /tmp/cf.json /tmp/ver.json
+          # THE FLAGS, BY VALUE. These are switches, not secrets: knowing that TEST_MODE is 1 is the
+          # whole question of whether the admin key is a pairing authority on production.
+          echo "the plain-text flags on the primary, by value:"
+          jq -r '.result.bindings[] | select(.type=="plain_text") | "  \(.name)=\(.text)"' /tmp/cf.json
 
       - name: list
         if: ${{ inputs.mode == 'list' }}
