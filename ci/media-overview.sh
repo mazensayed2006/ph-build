@@ -117,11 +117,19 @@ else
       -pix_fmt yuv420p -g 30 -c:a aac -shortest "$W/seed.mp4" \
       || echo "ffmpeg could not make the video"
     if [ -s "$W/seed.mp4" ]; then
-      echo "seed.mp4 $(wc -c < "$W/seed.mp4") bytes"
-      ATOK=$(PH_AU="$PH_CI_USER_2" PH_AP="$PH_CI_PASS_2" python3 -c 'import json,os;print(json.dumps({"username":os.environ["PH_AU"],"password":os.environ["PH_AP"]}))' \
-        | curl -sS -X POST -H 'content-type: application/json' --data @- "$BASE/api/login" 2>/dev/null | jq -r '.token // empty')
+      VSZ=$(wc -c < "$W/seed.mp4"); echo "seed.mp4 $VSZ bytes"
+      # A SMALL FILE IS A WASTED RUN (Main, 2/1). The first attempt produced 67 KB and the run went on
+      # to measure a page with no video on it. Twenty megabytes is the floor: below that the frame it
+      # decodes is not a frame whose size can be told apart from the tiles beside it.
+      if [ "$VSZ" -lt 20000000 ]; then
+        echo "VIDEO=too-small ($VSZ bytes < 20000000)"
+      else
+      ACODE=$(PH_AU="$PH_CI_USER_2" PH_AP="$PH_CI_PASS_2" python3 -c 'import json,os;print(json.dumps({"username":os.environ["PH_AU"],"password":os.environ["PH_AP"]}))' \
+        | curl -sS -o "$W/a-login.json" -w '%{http_code}' -X POST -H 'content-type: application/json' --data @- "$BASE/api/login" 2>/dev/null)
+      ATOK=$(jq -r '.token // empty' "$W/a-login.json" 2>/dev/null)
+      echo "sender A: POST /api/login -> HTTP ${ACODE:-000} $(head -c 120 "$W/a-login.json" 2>/dev/null)"
       if [ -z "$ATOK" ]; then
-        echo "VIDEO=no-sender (A did not sign in)"
+        echo "VIDEO=no-sender (A did not sign in: HTTP ${ACODE:-000})"
       else
         VUP=$(curl -sS -X POST -H "Authorization: Bearer $ATOK" -H 'content-type: video/mp4' \
           --data-binary @"$W/seed.mp4" "$BASE/api/upload" 2>/dev/null)
@@ -141,10 +149,18 @@ else
             || echo "VIDEO=no-send $(printf '%s' "$VSEND" | head -c 160)"
         fi
       fi
+      fi
     fi
   fi
 fi
 echo "VIDEO=$VIDEO"
+# NO VIDEO, NO NUMBER (Main, 2/1). The last run printed MEM_AFTER=+10795 KB on a page that had no video
+# on it and read as a green run. A measurement without the thing being measured is not a measurement,
+# so the run stops here with a line that says which part was missing.
+if [ "$VIDEO" != "yes" ]; then
+  echo "MEASURE=no-video (VIDEO=$VIDEO) - no memory number is reported, and this run is not green"
+  exit 1
+fi
 # the app polls on its own; give it the same window the picture gets before the page is opened
 sleep 20
 
@@ -173,8 +189,10 @@ adb logcat -d 2>/dev/null | grep -E "perf\.media\.rows|media\.overview\.load" | 
 echo "ROWS_SIGNAL=${ROWS_SIGNAL:-none}"
 adb shell dumpsys activity activities 2>/dev/null | grep -E "mResumedActivity|topResumedActivity" | head -3 | tee "$W/top.txt"
 adb logcat -d -t 400 2>/dev/null | grep -iE "media.overview|MediaOverview|AndroidRuntime|FATAL" | tail -20 | tee "$W/logcat.txt"
-if [ -n "${MEM_BEFORE:-}" ] && [ -n "${MEM_AFTER:-}" ]; then
+if [ -n "${MEM_BEFORE:-}" ] && [ -n "${MEM_AFTER:-}" ] && [ -n "${ROWS_SIGNAL:-}" ] && [ "${ROWS_SIGNAL:-0}" -gt 0 ]; then
   echo "MEM_DELTA_OVERVIEW=$(( MEM_AFTER - MEM_BEFORE )) KB"
+else
+  echo "MEM_DELTA_OVERVIEW=not-measured (the page did not report rows, so the two numbers are not a measurement)"
 fi
 
 # RUN 52814787558 SAID SUCCESS AND PHOTOGRAPHED THE HEALTH PAGE. The activity start printed the
