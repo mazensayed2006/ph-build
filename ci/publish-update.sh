@@ -24,10 +24,14 @@ APK=$(ls -1 android/app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)
 # exists and answers 403 without a key on the live backend (run 52794860372). The two workers have
 # different jobs: bridge is dormant, preview is the backend the app talks to.
 URL="${PH_UPDATE_URL:-https://phone-health-preview.studentmailmail28.workers.dev}"
-KEY="${ADMIN_KEY:-}"
+# THE SCOPED KEY (Main, 2/1). The worker now publishes `updateKeyOk`: UPDATE_KEY opens
+# /api/update/publish and /api/update/commit and nothing else - /api/admin/* answers 403 with it. The
+# admin key still works and is still read as a fallback, so a job that has only the older secret
+# keeps publishing.
+KEY="${UPDATE_KEY:-${ADMIN_KEY:-}}"
 
 if [ -z "$KEY" ]; then
-  echo "publish: no ADMIN_KEY in this job - nothing published (the app keeps the build it knows)"
+  echo "publish: no UPDATE_KEY in this job - nothing published (the app keeps the build it knows)"
   exit 0
 fi
 if [ -z "$APK" ] || [ ! -f "$APK" ]; then
@@ -158,4 +162,22 @@ if [ "$CODE" != "200" ]; then
   echo "publish: FAILED - the app will not see this build until the commit lands"
   exit 1
 fi
+# 4. THE ENDPOINT MUST NOW NAME THIS FILE (Main, 2/1). A commit that answers 200 and leaves the
+# manifest on the previous build is the worst outcome available here: every phone is told there is
+# nothing new and nothing looks broken. So the manifest is read back and its sha256 is compared with
+# the bytes that were uploaded.
+CODE=$(curl -sS --max-time 60 -o /tmp/manifest.json -w '%{http_code}' "$URL/api/update")
+echo "publish: the manifest read back said $CODE"
+if [ "$CODE" != "200" ]; then
+  echo "::error::publish: /api/update did not answer after the commit - the endpoint does not name this build"
+  exit 1
+fi
+SEEN=$(python3 -c "import json;d=json.load(open('/tmp/manifest.json'));print(d.get('sha256') or (d.get('build') or {}).get('sha256') or '')" 2>/dev/null || true)
+SEEN_VC=$(python3 -c "import json;d=json.load(open('/tmp/manifest.json'));print(d.get('versionCode') or (d.get('build') or {}).get('versionCode') or '')" 2>/dev/null || true)
+echo "publish: the endpoint offers versionCode=${SEEN_VC:-unknown} sha256=${SEEN:-unknown}"
+if [ "$SEEN" != "$SHA" ]; then
+  echo "::error::publish: /api/update offers ${SEEN:-nothing} and this build is $SHA - the publish did not land"
+  exit 1
+fi
+echo "publish: verified - /api/update offers exactly this file"
 echo "publish: done - the row will offer $VN ($VC) to anyone on a lower build"

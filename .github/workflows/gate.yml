@@ -667,13 +667,33 @@ jobs:
       # OURS: the app's Updates row has to be able to find the build that was just delivered. This
       # step is the only writer: the APK carries no token, and the phone can read a build but never
       # publish one. arm64 only - that is the artifact a phone installs.
+      # MAIN ONLY, AND ONLY ON A GREEN GATE (Main, 2/1). The endpoint is what every phone reads, so
+      # a build from a branch must never be able to become "the update": `github.ref` is checked here
+      # as well as `publish=true`, because a dispatch can be pointed at any branch and the input is
+      # only a person's intention, not a place.
       - name: publish the update to the worker
-        if: success() && matrix.abi == 'arm64-v8a' && github.event_name == 'workflow_dispatch' && inputs.publish == true
+        if: success() && matrix.abi == 'arm64-v8a' && github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
         env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
           ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
         run: |
           set -uo pipefail
           bash ci/publish-update.sh
+
+      - name: say in the release notes that this is the build the endpoint offers
+        if: success() && matrix.abi == 'arm64-v8a' && github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.PH_APP_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=$(ls -1 android/app/build/outputs/apk/release/*.apk | head -1)
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          TAG="apk-$(sed -n 's/^VERSION_CODE=//p' android/version.properties | head -1)-$(sed -n 's/^VERSION_NAME=//p' android/version.properties | head -1)-${SHA:0:16}"
+          OLD=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq '.body' 2>/dev/null || true)
+          if [ -z "$OLD" ]; then echo "::error::no release $TAG to annotate"; exit 1; fi
+          printf '%s\n\n%s\n' "$OLD" "PUBLISHED: /api/update now offers this build (sha256 $SHA). It is the file this release carries." > /tmp/notes.txt
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file /tmp/notes.txt
+          echo "notes: $TAG says the endpoint offers this build"
 
       # THE TAG IS THE BASE OF THE NEXT BUILD'S NUMBER, SO IT IS MADE HERE, BY THE JOB THAT
       # PUBLISHED - never by hand, and never before the commit has landed. A build that fails to
