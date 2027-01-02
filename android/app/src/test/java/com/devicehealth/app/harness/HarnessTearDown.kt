@@ -52,6 +52,17 @@ class HarnessTearDown : TestRule {
            native call - in a rule that runs after all 291 tests, that is the difference between a
            teardown and a hang. */
         val before = liveThreads().map { it.id }.toSet()
+        /* THE APP'S FILES GO SOMEWHERE ELSE (Main, 2/1). Trace and its perf file are the app's own
+           writers, and a file they put in this test's data directory is a file that appears while
+           the runner is deleting that directory. They are pointed at a JVM temp directory outside
+           the sandbox instead, so there is no race to lose. Set before the test runs, because the
+           writes happen during it. */
+        try {
+          com.devicehealth.app.Trace.setFileDir(
+            File(System.getProperty("java.io.tmpdir") ?: "/tmp", "ph-harness-trace")
+          )
+        } catch (ignored: Throwable) {
+        }
         try {
           base.evaluate()
         } finally {
@@ -120,22 +131,17 @@ class HarnessTearDown : TestRule {
       .joinToString(" | ")
 
   /**
-   * THE FILES THE TEST LEFT, REMOVED - THE DIRECTORIES LEFT ALONE.
+   * WHAT IS STILL IN THE TEST'S DATA DIRECTORY, LISTED AND NOT TOUCHED.
    *
-   * Robolectric deletes each test's data directory when the test ends, and a file that appears while
-   * it walks the tree makes that delete throw `DirectoryNotEmptyException`, which kills the worker
-   * after 291 passing tests. This rule cannot wait for that writer: the log says so - the test whose
-   * directory failed had no live thread of its own, so the writer was started by an earlier test and
-   * is still running (24 of them after everyDeclaredActivityStarts: CameraX, lottie, glide,
-   * signal-logcat).
+   * It was briefly deleted, and that made things worse: the failure had been a named
+   * `DirectoryNotEmptyException` and it became a silent JVM death with no exception at all - the
+   * signature of a native crash, and the most likely cause is deleting a file SQLCipher still has
+   * open. A patch that turns a named failure into an unnamed one is a regression dressed as a fix.
    *
-   * So the files go, and only the files. The first version of this rule emptied the whole data
-   * directory and the next run died with `NoSuchFileException` because Robolectric's teardown expects
-   * the path to exist; here every directory stays, so the delete finds an empty tree instead of a
-   * missing one.
-   *
-   * TWICE, WITH A PAUSE (Main, 2/1): a writer that is still running puts a file back immediately, and
-   * one sweep leaves that window open. Two short re-reads, no open-ended wait.
+   * The writing itself is what moved instead: `Trace.setFileDir` points the app's own trace and perf
+   * files at a JVM temp directory outside this sandbox, so the writer has nothing to write here. What
+   * is left in the list is Signal's own logging (errors.log, userlog, aqs.*) - an open item, not
+   * something this rule should delete.
    */
   private fun sweep(description: Description) {
     val dataDir: File? = try {
@@ -145,42 +151,14 @@ class HarnessTearDown : TestRule {
     }
     val dir = dataDir ?: return
     if (!dir.exists()) return
-    var removed = 0
-    var listed = false
-    for (attempt in 0..2) {
-      val files = ArrayList<File>()
-      try {
-        dir.walkTopDown().forEach { f -> if (f.isFile) files.add(f) }
-      } catch (ignored: Throwable) {
-      }
-      if (files.isEmpty()) return
-      if (!listed) {
-        listed = true
-        println("HARNESS_LEFT_BEHIND " + description.methodName + " -> "
-          + files.map { it.name }.take(12).joinToString(","))
-      }
-      for (f in files) {
-        try {
-          if (f.delete()) removed++
-        } catch (ignored: Throwable) {
-        }
-      }
-      if (attempt < 2) {
-        try {
-          Thread.sleep(15L)
-        } catch (ignored: InterruptedException) {
-          Thread.currentThread().interrupt()
-          return
-        }
-      }
-    }
-    val still = ArrayList<String>()
+    val left = ArrayList<String>()
     try {
-      dir.walkTopDown().forEach { f -> if (f.isFile) still.add(f.name) }
+      dir.walkTopDown().forEach { f -> if (f.isFile) left.add(f.name) }
     } catch (ignored: Throwable) {
     }
-    println("HARNESS_SWEPT " + description.methodName + " -> removed=" + removed
-      + " left=" + still.size + (if (still.isEmpty()) "" else ": " + still.take(8).joinToString(",")))
+    if (left.isNotEmpty()) {
+      println("HARNESS_LEFT_BEHIND " + description.methodName + " -> " + left.take(12).joinToString(","))
+    }
   }
 
   private companion object {
