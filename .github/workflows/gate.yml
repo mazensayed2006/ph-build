@@ -504,7 +504,12 @@ jobs:
     env:
       SOURCE_SHA: e5e784c503baad8669227e44a80fb2c11975ff89
     steps:
+      # FULL HISTORY, BECAUSE THE RELEASE NOTES ARE A GIT RANGE (Mazen, 2/1: every build on the GitHub
+      # page says what it fixed, one line per fix with its commit). A shallow checkout cannot walk back
+      # to the previous release, and the notes would then say nothing.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # OURS: NO BUILD SHIPS WITH THE APP LOCK.
       #
@@ -728,6 +733,22 @@ jobs:
           if [ "${{ matrix.abi }}" = "arm64-v8a" ]; then TAG="apk-$SOURCE_SHA"; else TAG="apk-$SOURCE_SHA-${{ matrix.abi }}"; fi
           NOTES="DELIVERY BUILD - signed with the app key (cert SHA-256 81bb37e69289183583060d3ea43d340e0e03d3acc7b43484473373ef0272cc6e, the same key every installed copy has). source $SOURCE_SHA, build tree ${GITHUB_SHA:0:8}, $SIZE bytes, sha256 $SHA. abi ${{ matrix.abi }}."
           NOTES="$NOTES"$'\n\n'"The crash header reads: sha <x> tree <y>. x is BuildConfig.GIT_SHA, which CI sets to SOURCE_SHA, the source commit this release is tagged with; y is BuildConfig.TREE_SHA, the short sha of the build tree commit the APK was assembled in. Quote both when a header is read: they name different commits and neither substitutes for the other."
+          # WHAT THIS BUILD FIXES, ONE LINE PER FIX WITH ITS COMMIT (Mazen, 2/1: "so we do not fix the
+          # same thing twice"). The previous release names the tree commit it was built from, so the
+          # range between that and this build's tree is exactly what went in - and every tree commit
+          # message names the app source commit it carries.
+          PREV_TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 40 --json tagName,createdAt \
+            --jq 'map(select(.tagName|startswith("apk-")))|sort_by(.createdAt)|last|.tagName' 2>/dev/null || true)
+          FIXES=""
+          if [ -n "$PREV_TAG" ] && [ "$PREV_TAG" != "$TAG" ]; then
+            PREV_TARGET=$(gh release view "$PREV_TAG" --repo "$GITHUB_REPOSITORY" --json targetCommitish \
+              --jq '.targetCommitish' 2>/dev/null || true)
+            if [ -n "$PREV_TARGET" ] && git cat-file -e "${PREV_TARGET}^{commit}" 2>/dev/null; then
+              FIXES=$(git log --format='- %h %s' "$PREV_TARGET..$GITHUB_SHA" -- android/ 2>/dev/null | head -40)
+            fi
+          fi
+          [ -n "$FIXES" ] || FIXES="- (no tree commits between the previous release and this one)"
+          NOTES="$NOTES"$'\n\n'"Fixes in this build (previous release: ${PREV_TAG:-none}):"$'\n'"$FIXES"
           TITLE="phone-health ${SOURCE_SHA:0:8} - delivery build (${{ matrix.abi }})"
           # a re-run of the same tree must not fail on its own earlier release: replace the asset and
           # the notes instead of trying to create a tag that is already there.

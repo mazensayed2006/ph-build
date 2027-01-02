@@ -99,9 +99,25 @@ http_prep || { echo "SETUP=FAILED (the account itself does not sign in over HTTP
 start
 # the health page hides its door behind taps on the battery card; five of them open it
 for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
+# AN ANR DIALOG IS NOT THE APP (run 53276852232, 2/1). The emulator's launcher stopped answering and
+# "Pixel Launcher isn't responding / Close app / Wait" sat over everything for the whole sixty seconds,
+# so the script reported a sign-in failure for a phone whose account had signed in fine over HTTP. The
+# dialog is dismissed and the round carries on: a slow emulator is not an account problem, and saying
+# so is the difference between fixing the harness and chasing the wrong thing.
+anr_dismiss(){
+  if has "$1" "isn't responding" || has "$1" "Respond" || has "$1" "Close app"; then
+    local w
+    w=$(python3 "$HERE/ui.py" find "$W/$1.xml" '^Wait$' 2>/dev/null) || w=""
+    if [ -n "$w" ] && [ "$w" != "MISS" ]; then adb shell input tap $w; echo "ANR: tapped Wait at $w"; else adb shell input keyevent 4; echo "ANR: pressed back"; fi
+    sleep 2
+    return 0
+  fi
+  return 1
+}
 MODE=""
 for i in $(seq 1 10); do
   sleep 6; dump setup-1
+  anr_dismiss setup-1 && { echo "round $i: an ANR dialog was in front of the app - dismissed, starting the app again"; start; for j in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done; continue; }
   if has setup-1 "Username" || has setup-1 "Sign in"; then MODE=FORM; break; fi
   # the settings screen is behind the same door, and it only opens for a session
   if has setup-1 "Updates"; then MODE=SESSION; break; fi

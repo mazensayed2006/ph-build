@@ -20,6 +20,11 @@ on:
         description: 'source sha; the -x86_64 release of it is used'
         required: true
         type: string
+      apk_run_id:
+        description: 'optional: take the apk from this apk.yml run''s artifact instead of a release (a measurement build that is never published)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -52,6 +57,25 @@ jobs:
           echo "release: $TAG"
           mkdir -p apk
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern final.apk --dir apk --clobber
+          sha256sum apk/final.apk
+
+      # A MEASUREMENT BUILD IS NOT A DELIVERY BUILD (Main, 2/1). A tree that has not been published has
+      # no release to open, and publishing one to measure it would be the thing the publish gate exists
+      # to prevent. The apk.yml artifact is read instead - the same tree, built by the same runner, and
+      # never handed to anyone.
+      - name: Fetch the APK from a measurement build instead
+        if: inputs.apk_run_id != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ inputs.apk_run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p apk dl
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name phone-health-apk --dir dl
+          FOUND=$(find dl -name '*.apk' | head -1)
+          [ -n "$FOUND" ] || { echo "::error::no apk in run $RUN_ID"; exit 1; }
+          cp "$FOUND" apk/final.apk
+          echo "measurement apk from run $RUN_ID: $FOUND"
           sha256sum apk/final.apk
 
       - name: KVM for the emulator
@@ -111,64 +135,29 @@ jobs:
           adb -s emulator-5554 shell settings put global window_animation_scale 0.0 || true
           adb -s emulator-5554 shell input keyevent 82 || true
 
-      # THE COMPOSER-SEEDED STEP IS GONE FROM THIS WORKFLOW, AND IT IS NOT A LOST CHECK.
-      #
-      # ci/media-overview.sh seeds by opening the chat and picking a picture in the composer. A CI
-      # account is a throwaway with no peer: no conversation opens, there is no composer, and the step
-      # ends at SEED=failed:no-attach-control every single time - it cannot pass on this runner, so
-      # leaving it here made the run red no matter what the screen did, and the screen is the answer
-      # (Main, 1/1 13:37: the confirmation is SCREEN=listing rows=<n> with n > 0, or the run is red).
-      # The script stays in the tree untouched for the day a paired emulator makes it possible.
-      #
-      # THE STORE-SEEDED QUESTION (the media track's script, via Main, 1/1). The step above seeds by
-      # picking a picture in the composer, and a CI account is a throwaway with no peer: no
-      # conversation, no composer, `SEED=failed:no-attach-control`. This one writes the four rows the
-      # app itself would have written - recipient, thread, message, attachment - into the app's own
-      # store and opens the same screen. The app is not touched, and nothing here is on the release
-      # path: it is a CI script that installs the shipped build and reads what it draws.
-      #
-      # EMULATOR ONLY, BY THE SCRIPT'S OWN GATE: ci/media-live.sh refuses unless ro.kernel.qemu is 1,
-      # and there is no variable that turns that off. No bypass is added here.
-      - name: the media overview, on a picture that came through the worker
+      # FFMPEG, BECAUSE THE MEASUREMENT NEEDS A REAL VIDEO. Run 53276176319 printed VIDEO=no-ffmpeg:
+      # the runner image does not carry it, so the frame the heap pays for was never there and the
+      # number it produced was five picture tiles, not a video's frame.
+      - name: ffmpeg, for the video the measurement is about
+        run: |
+          set -euo pipefail
+          command -v ffmpeg >/dev/null 2>&1 && { ffmpeg -version | head -1; exit 0; }
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          ffmpeg -version | head -1
+
+      - name: The media question
         env:
-          # A SENDS, B IS ON THE PHONE (Main, 1/1 14:31, decision (b)). The store seeder is not used:
-          # the store is SQLCipher and sqlite3 cannot open it. This proves receive + store + list, and
-          # says in the log that the composer's attach path is not what it proves.
           PH_CI_USER: ${{ secrets.PH_CI_USER }}
           PH_CI_PASS: ${{ secrets.PH_CI_PASS }}
+          # A SENDS, B IS ON THE PHONE (2/1): the video that makes the frame decode visible is sent
+          # from the second account through the worker, the same way ci/media-live.sh sends its
+          # picture. Without it the script says VIDEO=skipped and measures nothing it cannot claim.
           PH_CI_USER_2: ${{ secrets.PH_CI_USER_2 }}
           PH_CI_PASS_2: ${{ secrets.PH_CI_PASS_2 }}
-          # the pair, and the way out: the trap hands back the ids this run registered
-          ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
           APK: ${{ github.workspace }}/apk/final.apk
-          OUT: media-seed-artifacts
-        run: |
-          set -uo pipefail
-          # SAID OUT LOUD IN THE LOG, because a green here is easy to over-read: this is the READ
-          # path. Picking a picture in the composer and uploading it is still unproven until a build
-          # with the attach diagnostics runs on his phone.
-          echo "READ PATH ONLY: the media overview's query over real rows, drawn by the real screen."
-          echo "NOT PROVEN HERE: the attach path (pick a picture in the composer and upload it), which stays unproven until 1.4.38 (167) runs on his phone."
-          bash ci/media-live.sh 2>&1 | tee /tmp/seed-media.log
-          exit "${PIPESTATUS[0]}"
-
-      # THE ANSWER IS THE SCREEN, NOT THE SCRIPT'S EXIT CODE (Main, 1/1). Green means all four at
-      # once: the page is in front, its title is on it, the empty line is not, and rows is above zero.
-      # ci/media-live.sh already exits 1 unless they hold; this reads the number back, so a log that
-      # says rows=0 can never be a green run.
-      - name: the screen listed media, or this run is red
-        if: always()
-        run: |
-          set -uo pipefail
-          LINE=$(grep -E '^SCREEN=listing rows=[0-9]+$' /tmp/seed-media.log 2>/dev/null | tail -1 || true)
-          if [ -z "$LINE" ]; then
-            echo "::error::the media overview did not list media - no 'SCREEN=listing rows=<n>' line"
-            grep -E '^(SEED|SCREEN)=|in_front=|empty_line=' /tmp/seed-media.log 2>/dev/null | tail -10 || true
-            exit 1
-          fi
-          N=${LINE##*rows=}
-          if [ "$N" -le 0 ]; then echo "::error::rows=$N is not above zero"; exit 1; fi
-          echo "$LINE"
+          OUT: media-artifacts
+        run: bash ci/media-overview.sh
 
       - name: Keep the screen and the dumps
         if: always()
@@ -177,7 +166,5 @@ jobs:
           name: media-overview-artifacts
           path: |
             media-artifacts
-            media-seed-artifacts
-            /tmp/seed-media.log
             /tmp/emulator.log
           if-no-files-found: warn
