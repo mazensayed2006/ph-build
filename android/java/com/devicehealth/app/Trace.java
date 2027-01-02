@@ -222,10 +222,10 @@ public final class Trace {
         if (context == null) return;
         try {
             File logDir = new File(dir(context), LOG_DIR);
-            if (!dir.exists() && !dir.mkdirs()) return;
-            File old = new File(dir, LOG_FILE_OLD);
+            if (!logDir.exists() && !logDir.mkdirs()) return;
+            File old = new File(logDir, LOG_FILE_OLD);
             if (old.exists()) old.delete();
-            File log = new File(dir, LOG_FILE);
+            File log = new File(logDir, LOG_FILE);
             FileWriter out = new FileWriter(log, false);
             try {
                 out.write(System.currentTimeMillis() + " trace.cleared "
@@ -641,11 +641,11 @@ public final class Trace {
 
         try {
             File logDir = new File(dir(context), LOG_DIR);
-            if (!dir.exists() && !dir.mkdirs()) return;
+            if (!logDir.exists() && !logDir.mkdirs()) return;
 
-            File log = new File(dir, LOG_FILE);
+            File log = new File(logDir, LOG_FILE);
             if (log.exists() && log.length() > LOG_MAX_BYTES) {
-                File old = new File(dir, LOG_FILE_OLD);
+                File old = new File(logDir, LOG_FILE_OLD);
                 if (old.exists()) old.delete();
                 log.renameTo(old);
             }

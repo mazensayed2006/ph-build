@@ -419,7 +419,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      SOURCE_SHA: 5cadd61aa5800274d16c6bb305adce68c704201d
+      SOURCE_SHA: 3280efc242650defb91c59271d72357cd72c2068
     steps:
       # FULL HISTORY, BECAUSE THE RELEASE NOTES ARE A GIT RANGE (Mazen, 2/1: every build on the GitHub
       # page says what it fixed, one line per fix with its commit). A shallow checkout cannot walk back
@@ -667,6 +667,41 @@ jobs:
       # OURS: the app's Updates row has to be able to find the build that was just delivered. This
       # step is the only writer: the APK carries no token, and the phone can read a build but never
       # publish one. arm64 only - that is the artifact a phone installs.
+      # THE PUBLISHING KEY OPENS PUBLISHING AND NOTHING ELSE (Main, 2/1). UPDATE_KEY is not readable
+      # by any agent - the vault answers with metadata only - so the proof that it is scoped has to
+      # happen here, in the job that holds it. Every line below is a status code: publish and commit
+      # with the real key and no body answer 400 (the key is accepted, the request is not), the admin
+      # surface answers 403, and a wrong key answers 403 everywhere. Anything else stops the run
+      # before a single byte is published.
+      - name: the publishing key opens publishing and nothing else
+        if: success() && matrix.abi == 'arm64-v8a' && github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
+        env:
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+        run: |
+          set -uo pipefail
+          B="https://phone-health-preview.studentmailmail28.workers.dev"
+          if [ -z "${UPDATE_KEY:-}" ]; then
+            echo "::error::no UPDATE_KEY in this job - refusing to publish with a key that cannot be checked"
+            exit 1
+          fi
+          code() { curl -s -o /dev/null --max-time 30 -w '%{http_code}' "$@" || echo "000"; }
+          fail=0
+          check() {
+            local what="$1" want="$2" got="$3"
+            echo "key-scope: $what -> $got (want $want)"
+            if [ "$got" != "$want" ]; then fail=1; fi
+          }
+          check "publish with the key and no body" 400 "$(code -X POST "$B/api/update/publish" -H "x-key: $UPDATE_KEY" -H 'content-type: application/json' --data-binary '{}')"
+          check "commit with the key and no body"  400 "$(code -X POST "$B/api/update/commit"  -H "x-key: $UPDATE_KEY" -H 'content-type: application/json' --data-binary '{}')"
+          check "admin with the publishing key"    403 "$(code "$B/api/admin/users" -H "x-key: $UPDATE_KEY")"
+          check "users with the publishing key"    403 "$(code "$B/api/users" -H "x-key: $UPDATE_KEY")"
+          check "publish with a wrong key"         403 "$(code -X POST "$B/api/update/publish" -H "x-key: not-the-key" -H 'content-type: application/json' --data-binary '{}')"
+          if [ "$fail" -ne 0 ]; then
+            echo "::error::the publishing key is not scoped as expected - nothing is published"
+            exit 1
+          fi
+          echo "key-scope: the key opens publish and commit, and nothing else"
+
       # MAIN ONLY, AND ONLY ON A GREEN GATE (Main, 2/1). The endpoint is what every phone reads, so
       # a build from a branch must never be able to become "the update": `github.ref` is checked here
       # as well as `publish=true`, because a dispatch can be pointed at any branch and the input is
