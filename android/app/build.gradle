@@ -468,7 +468,7 @@ tasks.withType(Test).configureEach {
            hundreds of lines. A captured stdout is a pipe through the worker, and everyLayoutInflates
            and everyGraphIsWalkable both print thousands of lines through it. Until the crash is
            proved to be something else, the suite does not route its own output through the worker. */
-        showStandardStreams = false
+        showStandardStreams = true
         exceptionFormat = 'full'
         /* STARTED AS WELL AS FAILED (Main, 2/1). The executor dies with exit value 1 and the log ends
            on whatever the last finished test printed - so the test that was RUNNING when the JVM died
