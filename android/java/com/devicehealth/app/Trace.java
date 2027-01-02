@@ -476,8 +476,39 @@ public final class Trace {
     private static final Object WRITER = new Object();
     private static volatile Thread writer;
 
+    /* OURS (Main, 2/1): the writer is stopped, once, and never started again.
+       The unit suite dies with `DirectoryNotEmptyException` on a test's data directory because
+       something is still writing into it when Robolectric deletes the tree - and the writer here is
+       an infinite loop that rewrites trace.txt and perf.txt whenever a line is pending. It never
+       ends, so it outlives every test that started it and lands a file in the next test's directory.
+       Nothing in the app calls this; the harness does, at the end of every test. */
+    private static volatile boolean stopping;
+
+    /**
+     * OURS: stop the writer, and keep it stopped. The unit-test teardown calls this so that nothing
+     * this process started is still writing into a test's data directory when the runner deletes it.
+     * A no-op for the app, which never calls it.
+     */
+    public static void shutdown() {
+        stopping = true;
+        Thread w = writer;
+        writer = null;
+        try {
+            synchronized (RING) {
+                RING.notifyAll();
+            }
+        } catch (Throwable ignored) {
+        }
+        if (w != null) {
+            try {
+                w.interrupt();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
     private static void ensureWriter() {
-        if (writer != null) return;
+        if (writer != null || stopping) return;
 
         synchronized (WRITER) {
             if (writer != null) return;
@@ -486,6 +517,7 @@ public final class Trace {
                 @Override
                 public void run() {
                     while (true) {
+                        if (stopping) return;
                         boolean  flush    = false;
                         boolean  perfFlush = false;
                         String[] snapshot = null;

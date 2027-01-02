@@ -59,6 +59,16 @@ class HarnessTearDown : TestRule {
             HarnessStore.close()
           } catch (ignored: Throwable) {
           }
+          /* THE APP'S OWN WRITER, STOPPED (Main, 2/1). Trace's writer is an infinite loop that
+             rewrites trace.txt and perf.txt whenever a line is pending; it never ends, so it outlives
+             the test that started it and puts a file in the next test's data directory while
+             Robolectric is deleting it. The evidence is the crash itself: the test whose directory
+             failed had no live thread of its own, and its own directory was clean when this rule
+             looked at it. */
+          try {
+            com.devicehealth.app.Trace.shutdown()
+          } catch (ignored: Throwable) {
+          }
           quiesce(description, before)
           sweep(description)
         }
