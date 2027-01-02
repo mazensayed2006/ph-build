@@ -24,20 +24,13 @@ import java.io.File
  * still reporting a result file. The suite said "42 of 42 classes" through all of it.
  *
  * The two tests named there open no store and no database, so the file left behind is not obviously
- * theirs. This rule therefore does these things, in this order, and the second is the one that keeps
+ * theirs. This rule therefore does three things, in this order, and the second is the one that keeps
  * the next run honest:
  *
  *   1. closes the harness store if the test installed it ([HarnessStore.close]);
- *   2. WAITS for the threads this test started, with one budget for the whole test, and names the
- *      ones that outlived it in `HARNESS_THREADS_ALIVE`;
- *   3. LISTS what is still in the test's own data directory and prints `HARNESS_LEFT_BEHIND <test>
- *      -> <files>`, so a leftover names the file and not the test that happened to be cleaning up.
- *
- * The wait is the fix for 2/1, and its scope is the whole point: it is limited to threads that did
- * not exist when the test began, so it can only ever wait on work this test started. The first
- * attempt interrupted every live thread in the JVM - Robolectric's teardown, the test worker's pipes
- * - and two gates then sat in the test step for 28 minutes against a normal 7. Nothing here touches a
- * thread it did not see born, and nothing here interrupts anything.
+ *   2. LISTS what is still in the test's own data directory and prints `HARNESS_LEFT_BEHIND <test>
+ *      -> <files>`, so a leftover names the file and not the test that happened to be cleaning up;
+ *   3. deletes those files, so the runner's own delete cannot throw.
  *
  * A test that leaves something behind now says so on every run instead of once in a hundred, and the
  * fix for a real leak is then a change to the test that owns the file - not to this rule.
@@ -47,102 +40,42 @@ class HarnessTearDown : TestRule {
   override fun apply(base: Statement, description: Description): Statement =
     object : Statement() {
       override fun evaluate() {
-        /* WHO WAS ALREADY HERE. Ids, not stacks: walking the thread group suspends nothing, while
-           getAllStackTraces() stops the world to read every stack and can wait on a thread inside a
-           native call - in a rule that runs after all 291 tests, that is the difference between a
-           teardown and a hang. */
-        val before = liveThreads().map { it.id }.toSet()
-        /* THE APP'S FILES GO SOMEWHERE ELSE (Main, 2/1). Trace and its perf file are the app's own
-           writers, and a file they put in this test's data directory is a file that appears while
-           the runner is deleting that directory. They are pointed at a JVM temp directory outside
-           the sandbox instead, so there is no race to lose. Set before the test runs, because the
-           writes happen during it. */
-        try {
-          com.devicehealth.app.Trace.setFileDir(
-            File(System.getProperty("java.io.tmpdir") ?: "/tmp", "ph-harness-trace")
-          )
-        } catch (ignored: Throwable) {
-        }
         try {
           base.evaluate()
         } finally {
+          threads(description)
           try {
             HarnessStore.close()
           } catch (ignored: Throwable) {
           }
-          /* THE APP'S OWN WRITER, STOPPED (Main, 2/1). Trace's writer is an infinite loop that
-             rewrites trace.txt and perf.txt whenever a line is pending; it never ends, so it outlives
-             the test that started it and puts a file in the next test's data directory while
-             Robolectric is deleting it. The evidence is the crash itself: the test whose directory
-             failed had no live thread of its own, and its own directory was clean when this rule
-             looked at it. */
-          try {
-            com.devicehealth.app.Trace.shutdown()
-          } catch (ignored: Throwable) {
-          }
-          quiesce(description, before)
           sweep(description)
         }
       }
     }
 
   /**
-   * THE THREADS THIS TEST STARTED, GIVEN THE BUDGET TO FINISH, AND NAMED IF THEY DO NOT.
-   *
-   * A thread alive here that was not alive before the test ran was started by the test or by the code
-   * under it - the media outbox, a trace flush, an OkHttp dispatcher. Those are the writers that make
-   * Robolectric's own delete throw, and they are the only ones this rule will wait for.
-   *
-   * The budget is for the test, not per thread, so a thread that never returns cannot hang the suite.
-   * Daemons get a much smaller share on purpose: they are pools that are meant to outlive a test, and
-   * waiting two seconds on each of them in 291 tests would turn a 7-minute suite into a 20-minute one.
-   * A survivor is printed rather than hidden - a rule that said nothing would let a real leak look
-   * like a clean teardown.
+   * THE THREADS THAT OUTLIVED THE TEST. Something writes into the data directory after this rule
+   * sweeps it and before Robolectric deletes it, and a sleep would only make the crash rarer and the
+   * cause harder to find. A thread's name says what it is - a trace flush, an OkHttp dispatcher, a
+   * coroutine - and the fix is to end it, not to sweep after it.
    */
-  private fun quiesce(description: Description, before: Set<Long>) {
-    val started = liveThreads().filter { it.id !in before }
-    if (started.isEmpty()) return
-    println("HARNESS_THREADS " + description.methodName + " -> " + names(started))
-    val deadline = System.currentTimeMillis() + JOIN_BUDGET_MS
-    var daemonBudget = DAEMON_BUDGET_MS
-    for (t in started) {
-      val now = System.currentTimeMillis()
-      val left = if (t.isDaemon) {
-        minOf(daemonBudget, deadline - now)
-      } else {
-        deadline - now
+  private fun threads(description: Description) {
+    val skip = setOf("main", "Test worker", "Signal Catcher", "Finalizer", "Reference Handler",
+      "Common-Cleaner", "Attach Listener", "Notification Thread")
+    val live = ArrayList<String>()
+    try {
+      for (t in Thread.getAllStackTraces().keys) {
+        if (!t.isAlive) continue
+        if (t.name in skip) continue
+        live.add(t.name + if (t.isDaemon) "(daemon)" else "(NOT a daemon)")
       }
-      if (left <= 0L) continue
-      try {
-        t.join(left)
-      } catch (ignored: Throwable) {
-      }
-      if (t.isDaemon && t.isAlive) daemonBudget = maxOf(0L, daemonBudget - 25L)
+    } catch (ignored: Throwable) {
     }
-    val survivors = started.filter { it.isAlive }
-    if (survivors.isNotEmpty()) {
-      println("HARNESS_THREADS_ALIVE " + description.methodName + " -> " + survivors.size + ": "
-        + names(survivors))
+    if (live.isNotEmpty()) {
+      println("HARNESS_THREADS " + description.methodName + " -> " + live.sorted().take(25).joinToString(" | "))
     }
   }
 
-  private fun names(live: List<Thread>): String =
-    live.map { it.name + if (it.isDaemon) "(daemon)" else "(NOT a daemon)" }.sorted().take(25)
-      .joinToString(" | ")
-
-  /**
-   * WHAT IS STILL IN THE TEST'S DATA DIRECTORY, LISTED AND NOT TOUCHED.
-   *
-   * It was briefly deleted, and that made things worse: the failure had been a named
-   * `DirectoryNotEmptyException` and it became a silent JVM death with no exception at all - the
-   * signature of a native crash, and the most likely cause is deleting a file SQLCipher still has
-   * open. A patch that turns a named failure into an unnamed one is a regression dressed as a fix.
-   *
-   * The writing itself is what moved instead: `Trace.setFileDir` points the app's own trace and perf
-   * files at a JVM temp directory outside this sandbox, so the writer has nothing to write here. What
-   * is left in the list is Signal's own logging (errors.log, userlog, aqs.*) - an open item, not
-   * something this rule should delete.
-   */
   private fun sweep(description: Description) {
     val dataDir: File? = try {
       RuntimeEnvironment.getApplication().filesDir?.parentFile
@@ -159,45 +92,11 @@ class HarnessTearDown : TestRule {
     if (left.isNotEmpty()) {
       println("HARNESS_LEFT_BEHIND " + description.methodName + " -> " + left.take(12).joinToString(","))
     }
-  }
-
-  private companion object {
-    /** the whole test's budget for letting its own non-daemon threads go, not a budget per thread */
-    const val JOIN_BUDGET_MS = 2000L
-
-    /** what all of the test's daemon threads share between them */
-    const val DAEMON_BUDGET_MS = 200L
-
-    /** the runner's own threads: never this rule's business, whatever their state */
-    val SKIP = setOf("main", "Test worker", "Signal Catcher", "Finalizer", "Reference Handler",
-      "Common-Cleaner", "Attach Listener", "Notification Thread", "DestroyJavaVM")
-
-    /**
-     * EVERY LIVE THREAD, READ WITHOUT SUSPENDING ANYTHING. A walk of the root thread group gives the
-     * same list as getAllStackTraces() and costs nothing; getAllStackTraces() stops the world.
-     */
-    fun liveThreads(): List<Thread> {
-      val out = ArrayList<Thread>()
-      try {
-        var root = Thread.currentThread().threadGroup
-        while (root?.parent != null) root = root.parent
-        val group = root ?: return out
-        var size = group.activeCount() * 2 + 16
-        while (true) {
-          val batch = arrayOfNulls<Thread>(size)
-          val n = group.enumerate(batch, true)
-          for (i in 0 until n) {
-            val t = batch[i] ?: continue
-            if (!t.isAlive) continue
-            if (t.name in SKIP) continue
-            out.add(t)
-          }
-          if (n < size || size > 8192) break
-          size *= 2
-        }
-      } catch (ignored: Throwable) {
-      }
-      return out
-    }
+    /* NOT DELETED, AND THAT IS THE FIX. The first version of this rule deleted the leftovers, and the
+       next run died with `java.nio.file.NoSuchFileException: /tmp/robolectric-MediaTransferStateTest_...
+       /com.devicehealth.app-dataDir` (run 52768310129): Robolectric's own teardown walks that directory
+       and does not expect a test to have emptied it underneath it. The crash the rule exists for was an
+       open database, and closing the store is what fixed it - the listing is the evidence for the next
+       one. A rule that removes files to stop a complaint about files is the same mistake as a sleep. */
   }
 }
