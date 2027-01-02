@@ -177,8 +177,20 @@ if [ "$VIDEO" != "yes" ]; then
   echo "MEASURE=no-video (VIDEO=$VIDEO) - no memory number is reported, and this run is not green"
   exit 1
 fi
-# the app polls on its own; give it the same window the picture gets before the page is opened
-sleep 20
+# THE APP HAS TO RECEIVE IT BEFORE THE PAGE CAN LIST IT. The poll runs while a screen is in front, so
+# the chat is opened and the log is watched for the row arriving; run 53282048083 sent a 38 MB video and
+# then opened the page on a store that did not have it yet, and the page reported zero rows.
+if [ "$VIDEO" = "yes" ]; then
+  adb shell am force-stop "$PKG" >/dev/null 2>&1
+  adb shell am start -n "$PKG/.NativeHealthActivity" >/dev/null 2>&1; sleep 6
+  for i in 1 2 3 4 5; do adb shell input tap 500 400; sleep 1; done
+  for i in $(seq 1 12); do
+    if adb logcat -d 2>/dev/null | grep -qE "media\.receive\.row|media\.row\.done"; then break; fi
+    sleep 5
+  done
+  echo "RECEIVED=$(adb logcat -d 2>/dev/null | grep -cE 'media\.receive\.row|media\.row\.done') media row marks on the phone"
+fi
+sleep 5
 
 step "5c. the door: the chat's own menu, then All media"
 # THE TODO IS THE DOOR, NOT THE SCREEN (Main, 2/1, todo-01MAMQM8GBBXNVZ4BD4G8BBJQ0). Every emulator run
@@ -211,7 +223,6 @@ if [ "$DOOR" = "menu" ]; then
 fi
 
 step "6. the media overview, and what drawing it costs"
-MEM_BEFORE=$(MEM_PSS); echo "MEM_BEFORE_OVERVIEW=${MEM_BEFORE:-unknown} KB"
 adb root >/dev/null 2>&1; sleep 2; adb wait-for-device
 if [ "$DOOR" != "menu" ]; then
   # the door was not reachable, so the screen is opened directly and the log says which of the two it was
@@ -227,14 +238,32 @@ fi
 # LATER. Run 53275428908 loaded five rows (perf.media.rows+5=1431ms) and the health screen came back
 # afterwards, so the old check read "not-open" on a page that had just listed the media. This waits for
 # the app's own line, then takes the screenshot, the dump and the memory in that moment.
+# A PAGE THAT DRAWS NOTHING IS OPENED AGAIN, AND THE MEMORY IS READ AROUND THE OPEN THAT DREW.
+# Run 53282048083 measured 218 MB before and 129 MB after on a page that reported zero rows: the two
+# numbers came from different app states and said nothing about the page. Five attempts, and the pair
+# only counts when the page reports rows.
 ROWS_SIGNAL=""
-for i in $(seq 1 40); do
-  # THE LARGEST, NOT THE LAST: the page logs rows+5 when it draws and rows+0 on a later pass, and the
-  # first run of this read "0" off the second line and called a five-row page empty.
-  ROWS_SIGNAL=$(adb logcat -d 2>/dev/null | sed -n 's/.*perf\.media\.rows+\([0-9][0-9]*\)=.*/\1/p' | sort -n | tail -1)
-  [ -n "$ROWS_SIGNAL" ] && break
-  sleep 1
+MEM_BEFORE=""; MEM_AFTER=""
+for attempt in 1 2 3 4 5; do
+  adb logcat -c >/dev/null 2>&1 || true
+  if [ "$attempt" -gt 1 ]; then
+    adb shell am force-stop "$PKG" >/dev/null 2>&1; sleep 1
+    adb shell am start -n "$MEDIA_ACT" >/dev/null 2>&1
+  fi
+  MEM_BEFORE=$(MEM_PSS)
+  for i in $(seq 1 40); do
+    # THE LARGEST, NOT THE LAST: the page logs rows+5 when it draws and rows+0 on a later pass.
+    ROWS_SIGNAL=$(adb logcat -d 2>/dev/null | sed -n 's/.*perf\.media\.rows+\([0-9][0-9]*\)=.*/\1/p' | sort -n | tail -1)
+    [ -n "$ROWS_SIGNAL" ] && break
+    sleep 1
+  done
+  MEM_AFTER=$(MEM_PSS)
+  echo "MEM_BEFORE_OVERVIEW=${MEM_BEFORE:-unknown} KB attempt=$attempt rows=${ROWS_SIGNAL:-none}"
+  if [ "${ROWS_SIGNAL:-0}" -gt 0 ]; then break; fi
+  echo "attempt $attempt: the page reported ${ROWS_SIGNAL:-no} rows - opening it again"
+  sleep 8
 done
+echo "MEM_AFTER_OVERVIEW=${MEM_AFTER:-unknown} KB"
 MEM_AFTER=$(MEM_PSS); echo "MEM_AFTER_OVERVIEW=${MEM_AFTER:-unknown} KB"
 adb exec-out screencap -p > "$W/media-overview.png"; echo "shot: $(wc -c < "$W/media-overview.png") bytes"
 dump media
@@ -252,8 +281,8 @@ fi
 # intent, the screenshot was taken ten seconds later on whatever was in front, and the script exited
 # 0 - so "the run is green" said nothing about the screen this proof exists to look at. The screen is
 # open only when the media overview is the resumed activity AND its title is on it.
-if [ -n "${ROWS_SIGNAL:-}" ] || { grep -qiE "MediaOverview|media" "$W/top.txt" && grep -qF "All storage use" "$W/media-texts.txt"; }; then
-  echo "SCREEN=open rows=${ROWS_SIGNAL:-unknown}"
+if [ "${ROWS_SIGNAL:-0}" -gt 0 ]; then
+  echo "SCREEN=open rows=$ROWS_SIGNAL"
 else
   echo "SCREEN=not-open (the media overview is not what is in front; the dump is $W/media-texts.txt)"
   exit 1
