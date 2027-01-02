@@ -725,8 +725,38 @@ public class ThumbnailView extends FrameLayout {
       android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
       try {
         retriever.setDataSource(temp.getAbsolutePath());
-        Bitmap frame = retriever.getFrameAtTime(500000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-        if (frame == null) frame = retriever.getFrameAtTime(0);
+        /* DECODED AT THE SIZE THE BUBBLE DRAWS, NOT THE SIZE THE CAMERA SHOT. The old path decoded
+           the full frame and scaled it afterwards, so a 4K clip allocated about 33 MB and then a
+           second bitmap for the scaled copy - on the conversation screen, once per video bubble. */
+        int sourceW = 0;
+        int sourceH = 0;
+        try {
+          String w = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+          String h = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+          if (w != null && h != null) {
+            sourceW = Integer.parseInt(w.trim());
+            sourceH = Integer.parseInt(h.trim());
+          }
+        } catch (Throwable ignored) {
+          /* no metadata: the old full-size decode below is the fallback */
+        }
+        Bitmap frame = null;
+        if (android.os.Build.VERSION.SDK_INT >= 27 && sourceW > 0 && sourceH > 0) {
+          int longest = Math.max(sourceW, sourceH);
+          float ratio = longest > 1600 ? 1600f / longest : 1f;
+          int targetW = Math.max(1, Math.round(sourceW * ratio));
+          int targetH = Math.max(1, Math.round(sourceH * ratio));
+          frame = retriever.getScaledFrameAtTime(500000,
+              android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, targetW, targetH);
+          if (frame == null) {
+            frame = retriever.getScaledFrameAtTime(0,
+                android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, targetW, targetH);
+          }
+        }
+        if (frame == null) {
+          frame = retriever.getFrameAtTime(500000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+          if (frame == null) frame = retriever.getFrameAtTime(0);
+        }
         if (frame == null) return null;
         int longest = Math.max(frame.getWidth(), frame.getHeight());
         if (longest > 1600) {

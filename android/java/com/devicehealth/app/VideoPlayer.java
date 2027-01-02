@@ -212,13 +212,27 @@ public class VideoPlayer extends FrameLayout {
   private MediaItem mediaItem;
 
 
+  private static androidx.media3.exoplayer.DefaultLoadControl loadControl() {
+    /* A CEILING ON WHAT ONE PLAYER MAY HOLD. The default load control buffers by duration alone, so
+       a high-bitrate clip can fill megabytes of RAM per player with nothing to stop it - and the
+       crash Mazen sees is the heap filling while a video is on screen. 5s of buffer to start, 15s
+       at most, and 8 MB of target bytes: enough for smooth playback, small enough that four players
+       cannot eat the heap. */
+    return new androidx.media3.exoplayer.DefaultLoadControl.Builder()
+        .setBufferDurationsMs(5_000, 15_000, 1_000, 2_000)
+        .setTargetBufferBytes(8 * 1024 * 1024)
+        .build();
+  }
+
   public void setVideoSource(@NonNull Uri uri, boolean autoplay, String poolTag) {
     setVideoSource(uri, autoplay, poolTag, 0, 0);
   }
 
   public void setVideoSource(@NonNull Uri uri, boolean autoplay, String poolTag, long clipStartMs, long clipEndMs) {
     if (exoPlayer == null) {
-      exoPlayer = new ExoPlayer.Builder(getContext()).build();
+      exoPlayer = new ExoPlayer.Builder(getContext())
+          .setLoadControl(loadControl())
+          .build();
       exoPlayer.addListener(exoPlayerListener);
       exoPlayer.addListener(playerListener);
       exoPlayer.addAnalyticsListener(analyticsListener);
@@ -330,6 +344,15 @@ public class VideoPlayer extends FrameLayout {
 
       exoPlayer.removeListener(playerListener);
       exoPlayer.removeListener(exoPlayerListener);
+      /* RELEASED, NOT JUST STOPPED. `stop()` + `clearMediaItems()` leave the player's threads, its
+         renderers and the codecs it opened alive until the collector gets to it - which on a phone
+         opening a video is exactly when the heap is already full. cleanup() is the exit path of the
+         editor, the viewer and the view-once page, so releasing here is releasing on every one. */
+      try {
+        exoPlayer.release();
+      } catch (Throwable ignored) {
+        /* a player that will not release is one the collector has to take */
+      }
       /* their scrubbing-mode optimisation is a Kotlin extension on ExoPlayer
          (lib/video/src/main/java/org/signal/video/exo/ExoPlayerExtensions.kt); it only tunes seeks
          while a bar is dragged, so it is left out rather than invented here */

@@ -293,7 +293,22 @@ class MediaOverviewPageFragment : Fragment() {
         val retriever = android.media.MediaMetadataRetriever()
         try {
           retriever.setDataSource(path)
-          retriever.getFrameAtTime(0)
+          /* THE TILE WAS RETURNED AT THE CLIP'S OWN RESOLUTION. The picture branch below samples
+             down with inSampleSize; the video branch handed back a full frame - about 8 MB for a
+             1080p clip and 33 MB for 4K - and a grid holds several tiles at once. Decoded at the
+             tile's size now, with the source's aspect ratio taken from the file itself. */
+          val sourceW = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.trim()?.toIntOrNull() ?: 0
+          val sourceH = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.trim()?.toIntOrNull() ?: 0
+          if (android.os.Build.VERSION.SDK_INT >= 27 && sourceW > 0 && sourceH > 0) {
+            val longest = maxOf(sourceW, sourceH)
+            val cap = maxOf(target, 1) * 2
+            val ratio = if (longest > cap) cap.toFloat() / longest else 1f
+            val tw = maxOf(1, Math.round(sourceW * ratio))
+            val th = maxOf(1, Math.round(sourceH * ratio))
+            retriever.getScaledFrameAtTime(0, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, tw, th)
+          } else {
+            retriever.getFrameAtTime(0)
+          }
         } finally {
           retriever.release()
         }

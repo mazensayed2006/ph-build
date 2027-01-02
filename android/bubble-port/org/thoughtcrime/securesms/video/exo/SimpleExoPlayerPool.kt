@@ -11,6 +11,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
@@ -69,6 +70,16 @@ class SimpleExoPlayerPool(context: Context) : ExoPlayerPool<ExoPlayer>(MAXIMUM_R
   override fun createPlayer(): ExoPlayer {
     return ExoPlayer.Builder(context, renderersFactory)
       .setMediaSourceFactory(mediaSourceFactory)
+      /* A CEILING ON WHAT EACH POOLED PLAYER MAY HOLD. The pool hands out up to
+         getMaxSimultaneousPlayback() players and every one of them was built on the default load
+         control, which buffers by duration alone: a high-bitrate clip could fill megabytes per
+         player with nothing stopping it. 5s to start, 15s at most, 8 MB of target bytes. */
+      .setLoadControl(
+        DefaultLoadControl.Builder()
+          .setBufferDurationsMs(5_000, 15_000, 1_000, 2_000)
+          .setTargetBufferBytes(8 * 1024 * 1024)
+          .build()
+      )
       .setSeekBackIncrementMs(SEEK_INTERVAL.inWholeMilliseconds)
       .setSeekForwardIncrementMs(SEEK_INTERVAL.inWholeMilliseconds)
       .build()
