@@ -144,10 +144,11 @@ class HarnessTearDown : TestRule {
         .setCrashlyticsCollectionEnabled(false)
     } catch (ignored: Throwable) {
     }
-    try {
-      com.google.firebase.FirebaseApp.getInstance().delete()
-    } catch (ignored: Throwable) {
-    }
+    /* NOT delete(): THAT IS THE FLAKY ONE (Main, 2/1). Two runs of the same tree came out 0 crashes
+       and 3 crashes. Deleting the Firebase app shuts its transports down while its own threads are
+       running, and a non-daemon thread that dies from an uncaught exception is exactly how a JVM
+       exits 1 with nothing on stderr. Crashlytics collection is off, which stops the writes this
+       rule exists to stop; the app object itself is left alone. */
 
     /* AND THEN THEY GO (Main, 2/1). This is the failure, named at last: Robolectric's own teardown
        walks this directory and throws DirectoryNotEmptyException when anything is still in it, and
