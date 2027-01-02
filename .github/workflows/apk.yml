@@ -66,9 +66,14 @@ jobs:
       # and the Kotlin compiler needs it (it failed with "Not enough memory to run compilation")
       - name: build settings for the runner
         run: |
-          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/' android/gradle.properties
-          sed -i 's/^kotlin.compiler.execution.strategy=.*/kotlin.compiler.execution.strategy=daemon/' android/gradle.properties
-          echo 'kotlin.daemon.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=512m' >> android/gradle.properties
+          # TWO JVMS CANNOT SHARE SEVEN GIGABYTES (run 53276605269): 4g for gradle plus a 3g kotlin
+          # daemon plus metaspace is more than the box has, and the build died after 34 minutes with
+          # "Not enough memory to run compilation" inside :app:compileReleaseKotlin. The compile gate
+          # builds the same source in one JVM at 6g and is green, so the strategy is the gate's:
+          # compile in process, one heap, no second daemon to starve.
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/' android/gradle.properties
+          sed -i 's/^kotlin.compiler.execution.strategy=.*/kotlin.compiler.execution.strategy=in-process/' android/gradle.properties
+          grep -q '^kotlin.compiler.execution.strategy=' android/gradle.properties || echo 'kotlin.compiler.execution.strategy=in-process' >> android/gradle.properties
           grep -E 'jvmargs|strategy' android/gradle.properties
 
       - name: assemble
