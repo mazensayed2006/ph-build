@@ -29,6 +29,27 @@ import java.util.regex.Pattern;
 public final class ErrorLog {
 
     private static final String FILE = "errors.log";
+
+    /* WHERE THE FILE GOES (Main, 2/1). Null on a phone: the app's own files directory. The unit
+       harness points this outside a Robolectric test's sandbox, because a file written into that
+       directory while the runner is deleting it is the failure this whole day was spent on. */
+    private static volatile java.io.File dirOverride;
+
+    public static void setFileDir(java.io.File dir) {
+        dirOverride = dir;
+        if (dir != null) {
+            try {
+                if (!dir.exists()) dir.mkdirs();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private static java.io.File dir(android.content.Context c) {
+        java.io.File d = dirOverride;
+        if (d != null) return d;
+        return c.getFilesDir();
+    }
     private static final int KEEP = 200;
     private static final int STACK = 5;
 
@@ -81,7 +102,7 @@ public final class ErrorLog {
     static synchronized String text(Context c) {
         InputStream in = null;
         try {
-            File f = new File(c.getFilesDir(), FILE);
+            File f = new File(dir(c), FILE);
             if (!f.isFile()) return "";
             in = new FileInputStream(f);
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -98,13 +119,13 @@ public final class ErrorLog {
 
     static synchronized void clear(Context c) {
         try {
-            new File(c.getFilesDir(), FILE).delete();
+            new File(dir(c), FILE).delete();
         } catch (Throwable t) {}
     }
 
     static boolean has(Context c) {
         try {
-            File f = new File(c.getFilesDir(), FILE);
+            File f = new File(dir(c), FILE);
             return f.isFile() && f.length() > 0;
         } catch (Throwable t) {
             return false;
@@ -124,7 +145,7 @@ public final class ErrorLog {
 
     private static void append(Context c, String entry) {
         try {
-            File f = new File(c.getFilesDir(), FILE);
+            File f = new File(dir(c), FILE);
             List<String> lines = new ArrayList<>();
             String existing = text(c);
             if (existing.length() > 0) {

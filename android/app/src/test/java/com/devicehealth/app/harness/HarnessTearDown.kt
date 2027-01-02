@@ -40,6 +40,17 @@ class HarnessTearDown : TestRule {
   override fun apply(base: Statement, description: Description): Statement =
     object : Statement() {
       override fun evaluate() {
+        /* THE APP'S FILES GO OUTSIDE THIS SANDBOX (Main, 2/1). Trace and ErrorLog are ours and both
+           write into filesDir; a file that appears in a test's data directory while the runner is
+           deleting it is the crash this gate has been red on all day. They are pointed at a JVM temp
+           directory instead. Nothing else about the teardown is changed in this step: no waiting, no
+           shutdown, no deletion - one change, so the next run answers for it alone. */
+        try {
+          val out = File(System.getProperty("java.io.tmpdir") ?: "/tmp", "ph-harness-app")
+          com.devicehealth.app.Trace.setFileDir(out)
+          com.devicehealth.app.ErrorLog.setFileDir(out)
+        } catch (ignored: Throwable) {
+        }
         try {
           base.evaluate()
         } finally {
