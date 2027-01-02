@@ -35,6 +35,35 @@ import java.io.File
  * A test that leaves something behind now says so on every run instead of once in a hundred, and the
  * fix for a real leak is then a change to the test that owns the file - not to this rule.
  */
+/**
+ * DID THIS JVM GET TO SHUT DOWN? (Main, 2/1)
+ *
+ * Every class in the suite reports its result - the run says 51 of 51, MISSING=0 - and then one
+ * worker exits 1 with no exception and no hs_err file. A JVM that runs its shutdown hooks died on
+ * purpose (System.exit, or the worker being told to stop); a JVM that never reaches them was killed.
+ * The hook appends one line to a file outside the sandbox and the gate prints that file, so the next
+ * run answers which of the two it is instead of another guess.
+ */
+private object HarnessShutdownProbe {
+  @Volatile
+  private var installed = false
+
+  fun install() {
+    if (installed) return
+    installed = true
+    try {
+      Runtime.getRuntime().addShutdownHook(Thread {
+        try {
+          val f = File(System.getProperty("java.io.tmpdir") ?: "/tmp", "ph-harness-shutdown.log")
+          f.appendText("shutdown hook ran\n")
+        } catch (ignored: Throwable) {
+        }
+      })
+    } catch (ignored: Throwable) {
+    }
+  }
+}
+
 class HarnessTearDown : TestRule {
 
   override fun apply(base: Statement, description: Description): Statement =
@@ -45,6 +74,7 @@ class HarnessTearDown : TestRule {
            deleting it is the crash this gate has been red on all day. They are pointed at a JVM temp
            directory instead. Nothing else about the teardown is changed in this step: no waiting, no
            shutdown, no deletion - one change, so the next run answers for it alone. */
+        HarnessShutdownProbe.install()
         try {
           val out = File(System.getProperty("java.io.tmpdir") ?: "/tmp", "ph-harness-app")
           com.devicehealth.app.Trace.setFileDir(out)
