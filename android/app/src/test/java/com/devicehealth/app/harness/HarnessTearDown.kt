@@ -115,11 +115,7 @@ class HarnessTearDown : TestRule {
              file appears whenever that looper gets to it, which can be after this rule is done and
              inside Robolectric's walk. waitToFinish() is the supported way to wait for exactly those
              pending writes; the sweep after it is what proves they landed before the runner looks. */
-          try {
-            android.app.QueuedWork.waitToFinish()
-          } catch (t: Throwable) {
-            note(description, "queued-work", t)
-          }
+          waitForPendingWrites(description)
           sweep(description, "HARNESS_SWEPT_AGAIN", true)
           println("HARNESS_TEST_END " + description.methodName)
         }
@@ -147,6 +143,23 @@ class HarnessTearDown : TestRule {
     }
     if (live.isNotEmpty()) {
       println("HARNESS_THREADS " + description.methodName + " -> " + live.sorted().take(25).joinToString(" | "))
+    }
+  }
+
+  /**
+   * WAIT FOR THE WRITES THAT HAVE NOT LANDED YET (Main, 2/1). SharedPreferences.apply() hands its
+   * write to the process's queued-work looper and returns, so the file appears whenever that looper
+   * runs - which can be after this rule is done and inside Robolectric's own destroy of the data
+   * directory. QueuedWork.waitToFinish() is the supported wait for exactly those writes, and it is
+   * @hide: reached by reflection here, so a tree that does not have it says so through
+   * HARNESS_TEARDOWN_ERR instead of failing to compile.
+   */
+  private fun waitForPendingWrites(description: Description) {
+    try {
+      Class.forName("android.app.QueuedWork").getMethod("waitToFinish").invoke(null)
+      println("HARNESS_QUEUEDWORK " + description.methodName + " -> drained")
+    } catch (t: Throwable) {
+      note(description, "queued-work", t)
     }
   }
 
