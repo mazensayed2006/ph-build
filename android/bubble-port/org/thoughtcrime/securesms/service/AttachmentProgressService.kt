@@ -125,7 +125,14 @@ class AttachmentProgressService : SafeForegroundService() {
         Log.w(TAG, "Unable to start foreground service", e)
         stopDueToTimeout()
       } else {
-        throw e
+        /* A CATCH THAT RETHROWS IS STILL A KILL (Main, 2/1). The throwable left this listener, the
+           service stayed up with no notification - and a service Android started with
+           startForegroundService that never calls startForeground is killed five seconds later, with
+           whatever was in flight. It ends the same way the two branches above end instead, and the
+           mark says which failure it was. */
+        Log.w(TAG, "Unable to start the foreground service; stopping it", e)
+        runCatching { com.devicehealth.app.Trace.mark("attachment.fgs-refused") }
+        stopDueToTimeout()
       }
     }
   }

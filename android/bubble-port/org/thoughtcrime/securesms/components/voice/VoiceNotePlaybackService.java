@@ -29,6 +29,8 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
+import com.devicehealth.app.Trace;
+
 import org.signal.core.models.recipients.RecipientId;
 import org.signal.core.util.concurrent.SignalExecutors;
 import org.signal.core.util.logging.Log;
@@ -64,6 +66,10 @@ public class VoiceNotePlaybackService extends MediaSessionService {
   private static final int    CONTRACT_NOTIFICATION_ID = 102;
   private static final int    LOAD_MORE_THRESHOLD = 2;
 
+  /* DID THE CONTRACT GET MET? The notification is handed straight back, so nothing on the service
+     object records that the call happened; this does, and the test reads it. */
+  private static volatile boolean contractMet;
+
   private MediaSession                         mediaSession;
   private VoiceNotePlayer                      player;
   private VoiceNotePlayerCallback              voiceNotePlayerCallback;
@@ -72,9 +78,9 @@ public class VoiceNotePlaybackService extends MediaSessionService {
 
   @Override
   public void onCreate() {
-    super.onCreate();
-
-    /* THE FOREGROUND-SERVICE CONTRACT, MET BEFORE ANYTHING ELSE.
+    /* THE FOREGROUND-SERVICE CONTRACT, MET BEFORE ANYTHING ELSE - BEFORE super.onCreate() TOO
+       (Main, 2/1). Media3's own onCreate is work this file did not write, and the five seconds are
+       counted from the moment Android started the service, not from the first line of ours.
        This service is started by Media3, not by this app: the `MediaSessionService` / media-browser
        intent filters on it and the exported `androidx.media3.session.MediaButtonReceiver` both bring
        it up, and a controller connection (the chat creates one when it opens, ConversationFragment's
@@ -88,9 +94,12 @@ public class VoiceNotePlaybackService extends MediaSessionService {
        So the contract is met here, with the same silent device-service line the watch service uses,
        and handed straight back: `stopForeground` removes it in the same breath, and Media3 posts its
        own media notification when a voice note actually plays. If this phone refuses the foreground
-       (a background start, an OEM rule) the call throws and is logged - the service then behaves
-       exactly as it did before this block. */
+       (a background start, an OEM rule) the call throws, the untyped call is tried once, and if that
+       is refused too the service STOPS ITSELF: a stopped service does not owe Android a notification,
+       so the stop is clean where staying up is the kill this file exists to prevent. */
     meetForegroundServiceContract();
+
+    super.onCreate();
 
     player = new VoiceNotePlayer(this);
     player.addListener(new VoiceNotePlayerEventListener());
@@ -179,10 +188,47 @@ public class VoiceNotePlaybackService extends MediaSessionService {
           .build();
 
       startForeground(CONTRACT_NOTIFICATION_ID, notification);
+      contractMet = true;
       ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
-    } catch (Throwable t) {
-      Log.w(TAG, "The playback service could not meet the foreground-service contract", t);
+    } catch (Throwable typed) {
+      /* THE SAME REQUEST WITHOUT THE TYPE, ONCE. On a phone that refuses the typed start the untyped
+         one is the same call and is sometimes accepted; the watch service gets through that way. */
+      Log.w(TAG, "The playback service could not meet the foreground-service contract with a type", typed);
+      try {
+        startForeground(CONTRACT_NOTIFICATION_ID, new NotificationCompat.Builder(this, "device_service")
+            .setSmallIcon(R.drawable.ic_notification_device)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(getString(com.devicehealth.app.R.string.device_health_service_text))
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setOngoing(false)
+            .setSilent(true)
+            .build());
+        contractMet = true;
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+      } catch (Throwable untyped) {
+        /* AND IT STOPS RATHER THAN WAITS TO BE KILLED (Main, 2/1). This is the shape of the crash on
+           the phone: startForegroundService, a refused startForeground, and five seconds later
+           RemoteServiceException$ForegroundServiceDidNotStartInTimeException takes the whole process -
+           with whatever was in flight, including a bubble that had just been sent. A service that
+           stops itself owes Android nothing, so this is the one path that ends quietly. The mark is
+           what a report shows when it happens on a phone nobody is watching. */
+        Log.w(TAG, "The playback service cannot enter the foreground at all; stopping it", untyped);
+        try { Trace.mark("playback.fgs-refused"); } catch (Throwable ignored) {}
+        try { stopSelf(); } catch (Throwable ignored) {}
+      }
     }
+  }
+
+  /** the contract call, for the test that asserts it happens before anything else in onCreate */
+  public static boolean contractMet() {
+    return contractMet;
+  }
+
+  /** one JVM runs more than one test in a row; the flag is per call, not per process */
+  public static void resetContractForTest() {
+    contractMet = false;
   }
 
   @Nullable

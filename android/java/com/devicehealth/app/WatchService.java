@@ -96,6 +96,19 @@ public class WatchService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        /* THE CONTRACT BEFORE THE READS (Main, 2/1). This service is started with
+           startForegroundService, and Android counts five seconds from that call to the first
+           startForeground - not from the first line of this method. Everything below reads: the
+           preferences, and the session token through WebSession, which touches the keystore. Neither
+           is slow until the one time it is, and the one time it is, the process is killed with
+           RemoteServiceException$ForegroundServiceDidNotStartInTimeException. The no-token path below
+           stops the service, and a stop BEFORE the contract is that same kill: the obligation is
+           discharged by the stop only if the service never owed it. It owes it from the moment Android
+           started it, so the contract is met first, always, and the stop comes after. */
+        if (!goForeground()) {
+            return START_NOT_STICKY;
+        }
+
         SharedPreferences p = getSharedPreferences("ph", MODE_PRIVATE);
         /* the extra wins when a caller has the token in hand; otherwise the session is read from
            where sign-in writes it, not from the copy only monitoring used to write */
@@ -106,13 +119,14 @@ public class WatchService extends Service {
         if (token == null || token.length() < 10) {
             /* a trace line, not silence: the report of a run says whether monitoring ever started */
             try { Trace.mark("watch.no-token"); } catch (Throwable ignored) {}
+            /* the contract was met above, so this stop is clean; the notice goes with it */
+            try { stopForeground(true); } catch (Exception ignored) {}
             stopSelf();
             return START_NOT_STICKY;
         }
         try { Trace.mark("watch.start"); } catch (Throwable ignored) {}
         lastId = p.getLong("lastId", 0);
         lastT = p.getLong("lastT", 0);
-        goForeground();
         if (!running) {
             running = true;
             worker = new Thread(new Runnable() { public void run() { loop(); } });
@@ -123,7 +137,9 @@ public class WatchService extends Service {
         return START_STICKY;
     }
 
-    private void goForeground() {
+    /** true when the service is in the foreground; false when it stopped itself instead of waiting
+     *  to be killed (see the contract comment in onStartCommand). */
+    private boolean goForeground() {
         try {
             Notification n = lowNotification();
             if (Build.VERSION.SDK_INT >= 34) {
@@ -151,6 +167,7 @@ public class WatchService extends Service {
             }
             try { stopSelf(); } catch (Exception e2) {}
         }
+        return alive;
     }
 
     private void loop() {

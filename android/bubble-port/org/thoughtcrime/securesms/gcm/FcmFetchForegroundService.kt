@@ -11,6 +11,7 @@ import org.signal.core.util.ForegroundServiceUtil
 import org.signal.core.util.PendingIntentFlags
 import org.signal.core.util.logging.Log
 import com.devicehealth.app.NativeHealth
+import com.devicehealth.app.Trace
 import org.thoughtcrime.securesms.R
 import org.thoughtcrime.securesms.notifications.NotificationChannels
 import org.thoughtcrime.securesms.notifications.NotificationIds
@@ -126,7 +127,17 @@ class FcmFetchForegroundService : Service() {
     try {
       postForegroundNotification()
     } catch (e: RuntimeException) {
-      Log.w(TAG, "Failed to start foreground service! StopSelf: ${intent?.getBooleanExtra(KEY_STOP_SELF, false)}", e)
+      /* A CATCH THAT LOGS AND CARRIES ON IS NOT A FIX (Main, 2/1). This service is started with
+         startForegroundService, so the process owes Android a notification within five seconds; when
+         the start is refused, carrying on without one is the kill, five seconds later, with whatever
+         was in flight - which is exactly the RemoteServiceException that took the process on the
+         phone. There is no middle state: either the notification went up, or the service stops itself
+         and owes nothing. The mark is what a report shows when it happens on a phone nobody watches. */
+      Log.w(TAG, "Could not enter the foreground; stopping instead of waiting to be killed", e)
+      runCatching { Trace.mark("fcm.fgs-refused") }
+      WakeLockUtil.release(wakeLock, WAKELOCK_TAG)
+      stopSelf()
+      return START_NOT_STICKY
     }
 
     return if (intent != null && intent.getBooleanExtra(KEY_STOP_SELF, false)) {

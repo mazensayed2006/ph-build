@@ -18,6 +18,7 @@ import org.signal.core.util.UnableToStartException
 import org.signal.core.util.logging.Log
 import org.signal.network.util.Preconditions
 import com.devicehealth.app.NativeHealth
+import com.devicehealth.app.Trace
 import com.devicehealth.app.R
 import org.thoughtcrime.securesms.notifications.NotificationChannels
 import org.thoughtcrime.securesms.notifications.NotificationIds
@@ -117,7 +118,17 @@ class GenericForegroundService : Service() {
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    checkNotNull(intent) { "Intent needs to be non-null." }
+    /* NOTHING THROWS BEFORE THE NOTIFICATION (Main, 2/1). This service is started with
+       startForegroundService: from that moment the process owes Android a notification within five
+       seconds, and an exception thrown out of here is the service dying without one - the kill, with
+       whatever was in flight. A null intent and an unknown action both end the command without the
+       throw; what the notification should say is decided below either way. */
+    if (intent == null) {
+      Log.w(TAG, "[onStartCommand] No intent. Meeting the contract and stopping.")
+      updateNotification()
+      return START_NOT_STICKY
+    }
+
     Log.d(TAG, "[onStartCommand] Action: ${intent.action}")
 
     lock.withLock {
@@ -138,13 +149,16 @@ class GenericForegroundService : Service() {
           }
         }
 
-        else -> throw IllegalStateException("Unexpected action: $action")
+        else -> Log.w(TAG, "[onStartCommand] Unexpected action: $action")
       }
-
-      updateNotification()
-
-      return START_NOT_STICKY
     }
+
+    /* OUTSIDE THE LOCK, AND THAT IS THE POINT (Main, 2/1). The notification used to be posted while
+       holding the lock every other entry point takes, so a slow binder thread was between this
+       service and its five seconds. The map is only read here, on the main thread's callback. */
+    updateNotification()
+
+    return START_NOT_STICKY
   }
 
   override fun onCreate() {
@@ -263,8 +277,13 @@ class GenericForegroundService : Service() {
         Log.w(TAG, "Unable to start foreground service", e)
         stop()
       } else {
-        Log.w(TAG, "Unhandled exception being thrown when starting a foreground service.", e)
-        throw e
+        /* A CATCH THAT RETHROWS IS STILL A KILL (Main, 2/1). The throwable left onStartCommand, the
+           service died without the notification Android was waiting for, and five seconds later the
+           process went with it. It stops itself instead - the same clean end the branches above take -
+           and the mark says why. */
+        Log.e(TAG, "Could not enter the foreground; stopping the service", e)
+        runCatching { Trace.mark("generic.fgs-refused") }
+        stop()
       }
     }
   }

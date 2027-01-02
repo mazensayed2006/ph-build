@@ -454,7 +454,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      SOURCE_SHA: fb9abb560e121f704ae38bd7fbb6f2ea6b5642b9
+      SOURCE_SHA: 5de06f8f78d9e0af823d99df59a94135eddfda63
     steps:
       # FULL HISTORY, BECAUSE THE RELEASE NOTES ARE A GIT RANGE (Mazen, 2/1: every build on the GitHub
       # page says what it fixed, one line per fix with its commit). A shallow checkout cannot walk back
