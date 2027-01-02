@@ -343,6 +343,14 @@ jobs:
           # exception, no stderr and no Gradle chain is what a native crash looks like; the JVM writes
           # hs_err_pid<pid>.log beside the working directory when that happens, and nobody had ever
           # looked. Printed here, before the verdict, so the next crash names itself.
+          # DID THE JVM GET TO SHUT DOWN (Main, 2/1): the harness's hook appends a line here when it
+          # runs, so a worker that exits 1 with no exception is either deliberate or killed - and the
+          # difference decides where to look next.
+          if [ -f /tmp/ph-harness-shutdown.log ]; then
+            echo "HARNESS_SHUTDOWN=$(wc -l < /tmp/ph-harness-shutdown.log) JVM(s) ran their shutdown hooks"
+          else
+            echo "HARNESS_SHUTDOWN=none (no JVM in this run reached its shutdown hooks)"
+          fi
           HS=$(find . "$HOME" /tmp -maxdepth 3 -name 'hs_err_pid*.log' 2>/dev/null | head -3)
           if [ -n "$HS" ]; then
             for f in $HS; do
