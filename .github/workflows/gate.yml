@@ -47,7 +47,13 @@ permissions:
 
 concurrency:
   group: compile-gate-${{ github.ref }}
-  cancel-in-progress: true
+  # MAIN'S GATE MUST FINISH (Main, 2/1). cancel-in-progress on every ref meant every push to main
+  # killed the run before it, so main - the branch that is the reference - could never hold a
+  # completed gate result: 53286839690 and 53287380275 were both cancelled by the push after them.
+  # The gate on a feature branch is a pre-merge check and a newer tree supersedes it, so it stays
+  # cancellable; the gate on main is the record that this tree was tested, and a record cannot be
+  # superseded by the next commit before it is written.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   compile:
