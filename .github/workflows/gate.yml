@@ -317,6 +317,20 @@ jobs:
           # is a red suite nobody can read. `set +e` around gradle is the fix; $status is still the
           # only thing that decides this step.
           set +e
+          # THE MEMORY ON THIS MACHINE, BEFORE AND AFTER (Main, 2/1). A worker that exits 1 with no
+          # shutdown hook, no hs_err and no exception on any stream is what a SIGKILL looks like, and
+          # the kernel's OOM killer is the usual SIGKILL. These numbers are the whole point: if
+          # memory.events shows oom_kill going from 0 to anything, the tests are not the suspect.
+          mem() {
+            echo "MEM_$1_FREE_MB=$(free -m | awk '/^Mem:/{print $7}')"
+            echo "MEM_$1_TOTAL_MB=$(free -m | awk '/^Mem:/{print $2}')"
+            echo "MEM_$1_CGROUP_MAX=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo none)"
+            echo "MEM_$1_CGROUP_CURRENT_MB=$(( $(cat /sys/fs/cgroup/memory.current 2>/dev/null || echo 0) / 1048576 ))"
+            echo "MEM_$1_CGROUP_PEAK_MB=$(( $(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo 0) / 1048576 ))"
+            echo "MEM_$1_OOM_EVENTS=$(cat /sys/fs/cgroup/memory.events 2>/dev/null | tr '\n' ' ' || echo none)"
+            echo "MEM_$1_NPROC=$(nproc)"
+          }
+          mem BEFORE
           cd android
           # --stacktrace, because a test executor that dies is reported as "Test process encountered an
           # unexpected problem" with no chain at all; with it, the throwable that killed the process is in
@@ -329,6 +343,17 @@ jobs:
           gradle --no-daemon --console=plain --build-cache --stacktrace --info :app:testDebugUnitTest > /tmp/unit.log 2>&1
           status=$?
           echo "UNIT_EXIT=$status"
+          cd ..
+          mem AFTER
+          # THE KERNEL'S OWN RECORD (Main, 2/1). dmesg is readable on these runners without sudo; if it
+          # is not, the line says so instead of pretending there was nothing to find.
+          OOM_LINES=$( (dmesg -T 2>/dev/null || sudo dmesg -T 2>/dev/null || echo "dmesg unavailable") | grep -icE 'killed process|out of memory' || true)
+          echo "OOM_KERNEL_LINES=$OOM_LINES"
+          (dmesg -T 2>/dev/null || sudo dmesg -T 2>/dev/null || true) | grep -iE 'killed process|out of memory' | tail -10 || true
+          # THE TEST TASK'S OWN LIMITS, READ FROM THE BUILD (Main, 2/1): a 2g heap per forked JVM, one
+          # JVM per class, and how many of those run at once.
+          grep -nE "maxHeapSize|forkEvery|maxParallelForks|org.gradle.jvmargs" android/app/build.gradle android/gradle.properties 2>/dev/null | head -10 || true
+          cd android
           # `|| true` IS LOAD-BEARING. A grep that matches nothing exits 1 and would abort the step,
           # which is what made this job red on every build where the tests PASSED: UNIT_EXIT=0 and
           # "Process completed with exit code 1" in the same log, on 51863991168 and 51867540260.
@@ -454,7 +479,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      SOURCE_SHA: 5de06f8f78d9e0af823d99df59a94135eddfda63
+      SOURCE_SHA: 05e000f04bcbc0df2e773e39539ea1f420cfdc2e
     steps:
       # FULL HISTORY, BECAUSE THE RELEASE NOTES ARE A GIT RANGE (Mazen, 2/1: every build on the GitHub
       # page says what it fixed, one line per fix with its commit). A shallow checkout cannot walk back

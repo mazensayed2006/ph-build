@@ -78,6 +78,12 @@ class HarnessTearDown : TestRule {
   override fun apply(base: Statement, description: Description): Statement =
     object : Statement() {
       override fun evaluate() {
+        /* WHICH TEST WAS RUNNING WHEN THE JVM WENT (Main, 2/1). The last runs lost an executor that
+           printed nothing at all - no test name, no HARNESS line, no stack - so the class it was given
+           and the test it was in were both guesses. A start line and an end line per test make that a
+           fact: the test whose START has no END is the one the JVM died in, and a JVM that dies before
+           any START never got as far as a test. */
+        println("HARNESS_TEST_START " + description.methodName)
         /* THE APP'S FILES GO OUTSIDE THIS SANDBOX (Main, 2/1). Trace and ErrorLog are ours and both
            write into filesDir; a file that appears in a test's data directory while the runner is
            deleting it is the crash this gate has been red on all day. They are pointed at a JVM temp
@@ -101,6 +107,21 @@ class HarnessTearDown : TestRule {
             note(description, "store-close", t)
           }
           sweep(description)
+          /* THE WRITE THAT LANDS AFTER THE SWEEP (Main, 2/1). The sweep proves the directory empty
+             and the runner's own destroy still throws DirectoryNotEmptyException on it, on files that
+             are all preferences: com.devicehealth.app_preferences.xml, SecureSMS-Preferences.xml,
+             keys, user-data, internal-keys. Those are written by SharedPreferences.apply(), which is
+             asynchronous - it hands the write to the process's queued-work looper and returns - so the
+             file appears whenever that looper gets to it, which can be after this rule is done and
+             inside Robolectric's walk. waitToFinish() is the supported way to wait for exactly those
+             pending writes; the sweep after it is what proves they landed before the runner looks. */
+          try {
+            android.app.QueuedWork.waitToFinish()
+          } catch (t: Throwable) {
+            note(description, "queued-work", t)
+          }
+          sweep(description, "HARNESS_SWEPT_AGAIN", true)
+          println("HARNESS_TEST_END " + description.methodName)
         }
       }
     }
@@ -129,15 +150,15 @@ class HarnessTearDown : TestRule {
     }
   }
 
-  private fun sweep(description: Description) {
+  private fun sweep(description: Description, label: String = "HARNESS_SWEPT", always: Boolean = false): List<String> {
     val dataDir: File? = try {
       RuntimeEnvironment.getApplication().filesDir?.parentFile
     } catch (t: Throwable) {
       note(description, "data-dir", t)
       null
     }
-    val dir = dataDir ?: return
-    if (!dir.exists()) return
+    val dir = dataDir ?: return ArrayList()
+    if (!dir.exists()) return ArrayList()
     val left = ArrayList<String>()
     try {
       dir.walkTopDown().forEach { f -> if (f.isFile) left.add(f.name) }
@@ -218,14 +239,15 @@ class HarnessTearDown : TestRule {
     } catch (t: Throwable) {
       note(description, "walk-after", t)
     }
-    if (removed > 0 || still.isNotEmpty()) {
-      println("HARNESS_SWEPT " + description.methodName + " -> removed=" + removed
+    if (always || removed > 0 || still.isNotEmpty()) {
+      println(label + " " + description.methodName + " -> removed=" + removed
         + " rounds=" + rounds + " quiet=" + quiet
-        + " left=" + still.size + (if (still.isEmpty()) "" else ": " + still.take(8).joinToString(",")))
+        + " left=" + still.size + (if (still.isEmpty()) "" else ": " + still.take(12).joinToString(",")))
     }
     if (left.isNotEmpty()) {
       println("HARNESS_SWEEP_END " + description.methodName + " -> removed=" + removed + " left=" + still.size)
     }
+    return still
   }
 
   /**
