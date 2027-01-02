@@ -106,9 +106,15 @@ else
   if command -v ffmpeg >/dev/null 2>&1; then
     # 6 seconds at 1080p and a high bitrate: the point is a file in the tens of megabytes, so the frame
     # it decodes is a real frame and the difference between full-size and scaled is visible.
-    ffmpeg -y -loglevel error -f lavfi -i "color=c=0x203040:s=1920x1080:d=6:r=30" \
+    # A SOLID COLOUR COMPRESSES TO NOTHING: the first attempt asked for 55 Mbit and produced a 67 KB
+    # file (run 53277473917), which is not a video a frame decode can be measured on. testsrc2 is a
+    # moving pattern, noise on top defeats the encoder, and minrate=maxrate pins the bitrate so the
+    # file lands where the measurement needs it: tens of megabytes for six seconds.
+    ffmpeg -y -loglevel error -f lavfi -i "testsrc2=s=1920x1080:d=6:r=30" \
       -f lavfi -i "sine=frequency=440:duration=6" \
-      -c:v libx264 -preset ultrafast -b:v 55M -pix_fmt yuv420p -c:a aac -shortest "$W/seed.mp4" \
+      -vf "noise=alls=24:allf=t" \
+      -c:v libx264 -preset ultrafast -b:v 45M -minrate 45M -maxrate 45M -bufsize 90M \
+      -pix_fmt yuv420p -g 30 -c:a aac -shortest "$W/seed.mp4" \
       || echo "ffmpeg could not make the video"
     if [ -s "$W/seed.mp4" ]; then
       echo "seed.mp4 $(wc -c < "$W/seed.mp4") bytes"
