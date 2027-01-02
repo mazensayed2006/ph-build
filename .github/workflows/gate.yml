@@ -9,6 +9,12 @@ on:
       - 'integration/**'
       - 'fix/**'
       - 'build/**'
+      # MAIN IS NOT ABOVE THE GATE (QA, 2/1). The branch carrying the exception fix sat on
+      # diag/media-overview-empty, which is not one of the three patterns, so it was never compiled
+      # unless somebody opened a pull request - and a tree that reaches main without a gate is the
+      # thing this workflow exists to prevent.
+      - 'main'
+      - 'diag/**'
   pull_request:
   # OURS (30/12): the build lives in this file so it can NEED the gate. A release that could publish
   # before its own gate finished is a release that will one day publish a red tree; the ordering is
@@ -48,7 +54,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # FULL HISTORY, BECAUSE THE CRASH CHECK READS HEAD^ (QA, 2/1). ci/unit-result.py attributes an
+      # executor crash to the files the commit touched, and it reads them with `git diff HEAD^ HEAD`.
+      # A depth-1 checkout has no HEAD^, the diff came back empty, and the branch that fails on a crash
+      # never ran: EXECUTOR_CRASHES=1 printed and the run stayed green. A check that cannot fail is
+      # worse than no check.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # OURS (30/12): the workflow's own shell, checked before the twenty-minute build instead of
       # after it. The release step shipped with backticks inside a notes string, which the shell read
@@ -183,7 +196,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # FULL HISTORY, BECAUSE THE CRASH CHECK READS HEAD^ (QA, 2/1). ci/unit-result.py attributes an
+      # executor crash to the files the commit touched, and it reads them with `git diff HEAD^ HEAD`.
+      # A depth-1 checkout has no HEAD^, the diff came back empty, and the branch that fails on a crash
+      # never ran: EXECUTOR_CRASHES=1 printed and the run stayed green. A check that cannot fail is
+      # worse than no check.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: the tree against SOURCE_SHA
         env:
           PH_APP_TOKEN: ${{ secrets.PH_APP_TOKEN }}
@@ -193,7 +213,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      # FULL HISTORY, BECAUSE THE CRASH CHECK READS HEAD^ (QA, 2/1). ci/unit-result.py attributes an
+      # executor crash to the files the commit touched, and it reads them with `git diff HEAD^ HEAD`.
+      # A depth-1 checkout has no HEAD^, the diff came back empty, and the branch that fails on a crash
+      # never ran: EXECUTOR_CRASHES=1 printed and the run stayed green. A check that cannot fail is
+      # worse than no check.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:

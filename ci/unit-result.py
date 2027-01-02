@@ -166,13 +166,44 @@ def registered_exclusions():
 
 
 def changed_sources():
-    """Files touched by the commit(s) under test, best effort - used only to attribute a crash."""
+    """Files touched by the commit under test, and whether the diff could be read at all.
+
+    THE EMPTY ANSWER AND THE UNREADABLE ANSWER ARE DIFFERENT (QA, 2/1). `git diff HEAD^ HEAD` in a
+    depth-1 checkout has no HEAD^, so it returns nothing - and the crash attribution below then found
+    no class in the change and stayed green while EXECUTOR_CRASHES=1 sat on the line. The second
+    return value says which of the two it was, so the caller can fail on "unknown" instead of reading
+    it as "nothing changed".
+    """
+    for rev in ('HEAD^', 'HEAD~1'):
+        try:
+            out = subprocess.run(['git', 'diff', '--name-only', rev, 'HEAD'],
+                                 capture_output=True, text=True, timeout=30)
+            if out.returncode == 0:
+                return [line.strip() for line in out.stdout.splitlines() if line.strip()], True
+        except Exception:
+            continue
+    return [], False
+
+
+def crash_context(lines=60):
+    """The lines around the crash phrase, printed whatever the verdict is.
+
+    The artifact is a thing nobody remembers to open; the log is the thing they read.
+    """
     try:
-        out = subprocess.run(['git', 'diff', '--name-only', 'HEAD^', 'HEAD'],
-                             capture_output=True, text=True, timeout=30).stdout
-        return [line.strip() for line in out.splitlines() if line.strip()]
+        text = open(log_path(), errors='ignore').read().splitlines()
     except Exception:
-        return []
+        return
+    at = [i for i, line in enumerate(text)
+          if 'non-zero exit value' in line or 'Gradle Test Executor' in line]
+    if not at:
+        print('CRASH_CONTEXT: the crash phrase is in the count but not in the log - the count and the '
+              'log disagree')
+        return
+    first = at[0]
+    print('CRASH_CONTEXT (from line %d of the gradle log):' % (first + 1))
+    for line in text[max(0, first - lines // 2): first + lines // 2]:
+        print('  | ' + line)
 
 
 def main(attempt):
@@ -247,13 +278,14 @@ def main(attempt):
     # lost, so a run that lost them is TRUNCATED - and if the crash check ran first it would answer
     # FAILED and never print which classes are missing. The incomplete run is the stronger statement,
     # and it is the one that names what is missing.
-    touched = changed_sources()
+    touched, touched_known = changed_sources()
     crashed_in_change = []
     if crash_count > 0:
         # A dead executor names no class, so the attribution is a test class the change itself
         # touched: when one exists, that class is the suspect.
         crashed_in_change = sorted(c for c in expected
                                    if any(c.split('.')[-1] == os.path.basename(t).split('.')[0] for t in touched))
+        crash_context()
 
     if not_expected:
         # THE DENOMINATOR IS WRONG, SO NOTHING THIS RUN SAYS CAN BE CALLED GREEN. The tests may all
@@ -267,9 +299,22 @@ def main(attempt):
         if inside:
             print('TRUNCATED_IN_CHANGE: %s' % ', '.join(inside))
         verdict, code = 'TRUNCATED', 3
-    elif crashed_in_change:
-        print('CRASH_IN_CHANGE: %s (an executor died and the change touches this class)'
-              % ', '.join(crashed_in_change))
+    elif crash_count > 0:
+        # A CRASH IS A FAILURE, FULL STOP (Main, 2/1). It used to fail only when a test class in the
+        # diff could be named, and the diff was empty in every CI run, so this branch never ran and a
+        # run with a dead executor came out GREEN. The three lines below are the three states that can
+        # be known, and none of them is green: the crash is in the change, the change could not be
+        # read, or the change is known and does not explain it. Only evidence that this is noise may
+        # move it back, and there is none yet.
+        if crashed_in_change:
+            print('CRASH_IN_CHANGE: %s (an executor died and the change touches this class)'
+                  % ', '.join(crashed_in_change))
+        elif not touched_known:
+            print('CRASH_UNATTRIBUTED: %d executor crash(es) and the changed files could not be read '
+                  '(git diff found no parent) - unknown is not green' % crash_count)
+        else:
+            print('CRASH_UNEXPLAINED: %d executor crash(es); the %d changed file(s) name no test class'
+                  % (crash_count, len(touched)))
         verdict, code = 'FAILED', 1
     elif failed + errors > 0:
         verdict, code = 'FAILED', 1
