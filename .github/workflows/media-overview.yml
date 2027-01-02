@@ -71,7 +71,12 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p apk dl
-          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name phone-health-apk --dir dl
+          # TWO BUILDERS, TWO ARTIFACT NAMES: apk.yml calls its artifact phone-health-apk, and the gate
+          # uploads one per abi (apk-x86_64). Whichever the run has is the one that is read.
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name phone-health-apk --dir dl 2>/dev/null \
+            || gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name apk-x86_64 --dir dl 2>/dev/null \
+            || gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --dir dl 2>/dev/null \
+            || true
           FOUND=$(find dl -name '*.apk' | head -1)
           [ -n "$FOUND" ] || { echo "::error::no apk in run $RUN_ID"; exit 1; }
           cp "$FOUND" apk/final.apk
