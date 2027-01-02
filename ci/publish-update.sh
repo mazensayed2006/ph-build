@@ -189,10 +189,25 @@ echo "publish: verified - the endpoint offers exactly this build ($VN / $VC / $S
 # says so in one line and carries on - the commit comparison above already passed. Never a silent
 # pass: SHA_VERIFIED is printed either way.
 SHA_CODE=$(curl -sS --max-time 30 -o /tmp/manifest.json -w '%{http_code}' "$URL/api/update" -H "x-key: $KEY" || echo "000")
-SEEN=$(python3 -c "import json;d=json.load(open('/tmp/manifest.json'));print(d.get('sha256') or (d.get('build') or {}).get('sha256') or '')" 2>/dev/null || true)
-if [ "$SHA_CODE" = "200" ] && [ "$SEEN" = "$SHA" ]; then
-  echo "SHA_VERIFIED=yes (the endpoint reads with this key and names $SHA)"
+# BOTH NUMBERS, AND BOTH FROM THE FILE ON DISK (Main, 2/1). $SHA and $SIZE are sha256sum and wc -c of
+# the APK this job built - not of anything it uploaded. Comparing them with what the endpoint serves
+# is the difference between proving what a phone will download and proving what the job thinks it
+# sent.
+SEEN=$(python3 - <<'PYSEEN'
+import json
+try:
+    d = json.load(open('/tmp/manifest.json'))
+except Exception:
+    print("  ")
+    raise SystemExit
+b = d.get('build') or {}
+print("%s %s" % (d.get('sha256') or b.get('sha256') or '', d.get('size') or b.get('size') or ''))
+PYSEEN
+)
+echo "publish: the endpoint serves [${SEEN}]"
+if [ "$SHA_CODE" = "200" ] && [ "$SEEN" = "$SHA $SIZE" ]; then
+  echo "SHA_VERIFIED=yes (the endpoint serves this build: sha256 $SHA, $SIZE bytes)"
 else
-  echo "SHA_VERIFIED=no (GET /api/update answered $SHA_CODE with this key; the manifest comparison above is what verified this publish)"
+  echo "SHA_VERIFIED=no (GET /api/update answered $SHA_CODE with this key, or its numbers are not [$SHA $SIZE]; the commit comparison above is what verified this publish, and the sha is unconfirmed)"
 fi
 echo "publish: done - the row will offer $VN ($VC) to anyone on a lower build"
