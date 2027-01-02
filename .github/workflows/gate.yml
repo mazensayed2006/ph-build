@@ -613,7 +613,16 @@ jobs:
           cp "$APK" /tmp/final.apk
           SIZE=$(wc -c < /tmp/final.apk)
           SHA=$(sha256sum /tmp/final.apk | cut -d' ' -f1)
-          if [ "${{ matrix.abi }}" = "arm64-v8a" ]; then TAG="apk-$SOURCE_SHA"; else TAG="apk-$SOURCE_SHA-${{ matrix.abi }}"; fi
+          # THE TAG NAMES THE FILE, NOT THE SOURCE (Mazen, 2/1). It was apk-$SOURCE_SHA, so a second
+          # build of the same source wrote over the first one's asset: same size, same signature,
+          # different bytes - and the release page said nothing about it. Anyone comparing builds by
+          # that page was comparing the wrong thing. The key is now the digest of the file being
+          # uploaded, so a rebuild of the same source is a NEW release, and the old one keeps the
+          # bytes it was published with.
+          CODE=$(sed -n 's/^VERSION_CODE=//p' android/version.properties | head -1)
+          NAME=$(sed -n 's/^VERSION_NAME=//p' android/version.properties | head -1)
+          if [ "${{ matrix.abi }}" = "arm64-v8a" ]; then TAG="apk-${CODE}-${NAME}-${SHA:0:16}"; else TAG="apk-${CODE}-${NAME}-${SHA:0:16}-${{ matrix.abi }}"; fi
+          echo "tag: $TAG (sha256 $SHA, $SIZE bytes)" 
           NOTES="DELIVERY BUILD - signed with the app key (cert SHA-256 81bb37e69289183583060d3ea43d340e0e03d3acc7b43484473373ef0272cc6e, the same key every installed copy has). source $SOURCE_SHA, build tree ${GITHUB_SHA:0:8}, $SIZE bytes, sha256 $SHA. abi ${{ matrix.abi }}."
           NOTES="$NOTES"$'\n\n'"The crash header reads: sha <x> tree <y>. x is BuildConfig.GIT_SHA, which CI sets to SOURCE_SHA, the source commit this release is tagged with; y is BuildConfig.TREE_SHA, the short sha of the build tree commit the APK was assembled in. Quote both when a header is read: they name different commits and neither substitutes for the other."
           # WHAT THIS BUILD FIXES, ONE LINE PER FIX WITH ITS COMMIT (Mazen, 2/1: "so we do not fix the
@@ -632,10 +641,19 @@ jobs:
           fi
           [ -n "$FIXES" ] || FIXES="- (no tree commits between the previous release and this one)"
           NOTES="$NOTES"$'\n\n'"Fixes in this build (previous release: ${PREV_TAG:-none}):"$'\n'"$FIXES"
+          NOTES="$NOTES"$'\n\n'"The tag names the file: apk-<versionCode>-<versionName>-<first 16 of its sha256>. Two builds of the same source are two releases, and the full digest above is the only thing to compare."
           TITLE="phone-health ${SOURCE_SHA:0:8} - delivery build (${{ matrix.abi }})"
-          # a re-run of the same tree must not fail on its own earlier release: replace the asset and
-          # the notes instead of trying to create a tag that is already there.
+          # A DIFFERENT FILE UNDER AN EXISTING TAG IS A FAILURE, NOT AN OVERWRITE (Mazen, 2/1). The
+          # tag carries the digest now, so this should be impossible; if it ever is not, the run stops
+          # and says so instead of quietly replacing bytes somebody may already have downloaded.
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            OLD=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets \
+              --jq '[.assets[].digest] | map(select(. != null)) | first // ""' 2>/dev/null || true)
+            if [ -n "$OLD" ] && [ "$OLD" != "sha256:$SHA" ]; then
+              echo "::error::release $TAG already exists with $OLD and this build is sha256:$SHA - refusing to replace one file with another under the same name"
+              exit 1
+            fi
+            echo "release $TAG exists with the same digest - replacing it is a no-op for the bytes"
             gh release upload "$TAG" /tmp/final.apk --clobber --repo "$GITHUB_REPOSITORY"
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES"
           else
