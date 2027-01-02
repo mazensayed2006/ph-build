@@ -321,7 +321,12 @@ jobs:
           # --stacktrace, because a test executor that dies is reported as "Test process encountered an
           # unexpected problem" with no chain at all; with it, the throwable that killed the process is in
           # the log. It costs nothing on a green run.
-          gradle --no-daemon --console=plain --build-cache --stacktrace :app:testDebugUnitTest > /tmp/unit.log 2>&1
+          # --info, BECAUSE THE WORKER EXITS 1 AND NOBODY SAYS WHY (Main, 2/1). The harness proved the
+          # JVM reaches its shutdown hooks (HARNESS_SHUTDOWN=19) and wrote no hs_err, so it exited on
+          # purpose - Gradle's "Test process encountered an unexpected problem" path - and the reason is
+          # only printed above the default log level. The log grows; it is archived as unit-log and the
+          # lines that matter are grepped below, so the job stays readable.
+          gradle --no-daemon --console=plain --build-cache --stacktrace --info :app:testDebugUnitTest > /tmp/unit.log 2>&1
           status=$?
           echo "UNIT_EXIT=$status"
           # `|| true` IS LOAD-BEARING. A grep that matches nothing exits 1 and would abort the step,
@@ -360,6 +365,12 @@ jobs:
           else
             echo "HS_ERR=none (no JVM wrote a fatal-error log)"
           fi
+          echo "===== the worker's own words ====="
+          # THE REASON THE WORKER LEFT. Printed by class of line, not by dumping the log: --info writes
+          # tens of thousands of lines and the job would drown. These are the lines Gradle writes when a
+          # worker cannot report something, plus the worker's exit.
+          grep -nE "unexpected problem|Gradle Test Executor|Test worker|failed to|Could not|could not be|worker process|exit value" /tmp/unit.log | tail -25 || true
+          echo "UNIT_LOG_LINES=$(wc -l < /tmp/unit.log)"
           echo "===== results, from app/build/test-results ====="
           python3 "$GITHUB_WORKSPACE/ci/unit-result.py" 1
           unit_verdict=$?
